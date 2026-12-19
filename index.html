@@ -46,13 +46,21 @@
         th { background: #1e293b; color: #fff; }
         tr:nth-child(even) { background: #f8fafc; }
         
-        .alert { padding: 14px; border-radius: 8px; margin-bottom: 15px; text-align: center; font-weight: bold; display: none; font-size: 17px; }
+        /* شريط تنبيه عائم يظهر بوضوح في أي مكان بالصفحة */
+        .alert-toast { 
+            position: fixed; top: 20px; left: 50%; transform: translateX(-50%); 
+            z-index: 9999; padding: 15px 25px; border-radius: 10px; 
+            font-weight: bold; font-size: 18px; box-shadow: 0 8px 25px rgba(0,0,0,0.2); 
+            display: none; text-align: center; min-width: 280px; max-width: 90%;
+        }
         .doc-thumb { width: 55px; height: 55px; object-fit: cover; border-radius: 6px; border: 1px solid #cbd5e1; cursor: pointer; }
         .card-box { background: #f8fafc; border: 1px solid #cbd5e1; padding: 14px; border-radius: 10px; margin-top: 12px; }
         .live-list-box { margin-top: 22px; border-top: 2px dashed #cbd5e1; padding-top: 15px; }
     </style>
 </head>
 <body>
+
+<div id="alertBox" class="alert-toast"></div>
 
 <div class="container">
     <!-- شريط الساعة والتقويم الفعال -->
@@ -67,8 +75,6 @@
         <h1 id="displaySchoolName">🏫 منظومة إدارة المدرسة الذكية</h1>
         <div class="subtitle">الإدارة • الملاك التدريسي • بوابة أولياء الأمور</div>
     </div>
-
-    <div id="alertBox" class="alert"></div>
 
     <!-- ================= الشاشة الرئيسية ================= -->
     <div id="view-home" class="section active">
@@ -92,23 +98,23 @@
         <input type="text" id="loginUser" placeholder="اكتب اسم المستخدم">
         <label>كلمة المرور (Password):</label>
         <input type="password" id="loginPass" placeholder="اكتب كلمة المرور">
-        <button class="btn btn-blue" onclick="handleLogin()">دخول للنظام 🔐</button>
-        <button class="btn btn-gray" onclick="switchView('home')">⬅️ رجوع للرئيسية</button>
+        <button type="button" class="btn btn-blue" onclick="handleLogin()">دخول للنظام 🔐</button>
+        <button type="button" class="btn btn-gray" onclick="switchView('home')">⬅️ رجوع للرئيسية</button>
     </div>
 
     <!-- ================= بوابة الإدارة ================= -->
     <div id="view-admin" class="section">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
             <strong>🏛️ لوحة الإدارة وواجهة الإدخال</strong>
-            <button onclick="switchView('home')" style="padding:6px 12px; border-radius:6px; border:1px solid #ccc; cursor:pointer; font-size:15px;">خروج</button>
+            <button type="button" onclick="switchView('home')" style="padding:6px 12px; border-radius:6px; border:1px solid #ccc; cursor:pointer; font-size:15px;">خروج</button>
         </div>
 
         <div class="tabs">
-            <button class="tab-btn active" id="atab-students" onclick="switchAdminTab('students')">شؤون الطلبة</button>
-            <button class="tab-btn" id="atab-staff" onclick="switchAdminTab('staff')">الملاك</button>
-            <button class="tab-btn" id="atab-science" onclick="switchAdminTab('science')">الشعبة العلمية</button>
-            <button class="tab-btn" id="atab-master" onclick="switchAdminTab('master')">📊 الجدول الرئيسي</button>
-            <button class="tab-btn" id="atab-settings" onclick="switchAdminTab('settings')">⚙️ الضبط</button>
+            <button type="button" class="tab-btn active" id="atab-students" onclick="switchAdminTab('students')">شؤون الطلبة</button>
+            <button type="button" class="tab-btn" id="atab-staff" onclick="switchAdminTab('staff')">الملاك</button>
+            <button type="button" class="tab-btn" id="atab-science" onclick="switchAdminTab('science')">الشعبة العلمية</button>
+            <button type="button" class="tab-btn" id="atab-master" onclick="switchAdminTab('master')">📊 الجدول الرئيسي</button>
+            <button type="button" class="tab-btn" id="atab-settings" onclick="switchAdminTab('settings')">⚙️ الضبط</button>
         </div>
 
         <!-- 1. شعبة شؤون الطلبة -->
@@ -119,10 +125,10 @@
                 <div id="searchStudentResult"></div>
             </div>
 
-            <form id="studentForm" onsubmit="event.preventDefault(); saveStudent();">
+            <div id="studentFormBox">
                 <h3>➕ إدخال قيد طالب جديد</h3>
                 <div class="row-2">
-                    <div><label>الاسم الثلاثي واللقب:</label><input type="text" id="stName" required></div>
+                    <div><label>الاسم الثلاثي واللقب:</label><input type="text" id="stName"></div>
                     <div><label>المرحلة الدراسية:</label><input type="text" id="stStage" placeholder="مثال: الخامس الابتدائي"></div>
                 </div>
                 <div class="row-2">
@@ -153,8 +159,8 @@
                     <div><label>صورة هوية الأب:</label><input type="file" id="fileFatherId" accept="image/*"></div>
                     <div><label>مستمسكات أخرى (صورة):</label><input type="file" id="fileOtherDoc" accept="image/*"></div>
                 </div>
-                <button type="submit" id="btnSaveStudent" class="btn btn-green">حفظ والانتقال للقيد التالي ⏭️</button>
-            </form>
+                <button type="button" id="btnSaveStudent" class="btn btn-green" onclick="saveStudent()">حفظ والانتقال للقيد التالي ⏭️</button>
+            </div>
 
             <div class="live-list-box">
                 <h4>📋 آخر قيود الطلاب المحفوظة في قاعدة البيانات:</h4>
@@ -167,10 +173,10 @@
 
         <!-- 2. شعبة الملاك -->
         <div id="asec-staff" class="section">
-            <form id="teacherForm" onsubmit="event.preventDefault(); saveTeacher();">
+            <div id="teacherFormBox">
                 <h3>➕ إدخال قيد أستاذ / موظف ملاك جديد</h3>
                 <div class="row-2">
-                    <div><label>اسم الأستاذ الكامل:</label><input type="text" id="tcName" required></div>
+                    <div><label>اسم الأستاذ الكامل:</label><input type="text" id="tcName"></div>
                     <div><label>الاختصاص العلمي:</label><input type="text" id="tcSpec" placeholder="رياضيات، عربي..."></div>
                 </div>
                 <div class="row-2">
@@ -197,8 +203,8 @@
                     <div><label>صورة هوية الوظيفة:</label><input type="file" id="fileTcJobId" accept="image/*"></div>
                     <div><label>مستمسكات أخرى:</label><input type="file" id="fileTcOther" accept="image/*"></div>
                 </div>
-                <button type="submit" id="btnSaveTeacher" class="btn btn-green">حفظ والانتقال للقيد التالي ⏭️</button>
-            </form>
+                <button type="button" id="btnSaveTeacher" class="btn btn-green" onclick="saveTeacher()">حفظ والانتقال للقيد التالي ⏭️</button>
+            </div>
 
             <div class="live-list-box">
                 <h4>📋 آخر قيود الملاك المحفوظة في قاعدة البيانات:</h4>
@@ -211,23 +217,21 @@
 
         <!-- 3. الشعبة العلمية -->
         <div id="asec-science" class="section">
-            <form id="subjectForm" onsubmit="event.preventDefault(); saveSubject();">
-                <h3>📚 إضافة مادة دراسية وتوزيعها</h3>
-                <label>اسم المادة الدراسية:</label>
-                <input type="text" id="subName" placeholder="مثال: العلوم" required>
-                <label>المرحلة الدراسية:</label>
-                <input type="text" id="subStage" placeholder="مثال: الخامس الابتدائي">
-                <label>اسم المدرس:</label>
-                <input type="text" id="subTeacher" placeholder="اسم مدرس المادة">
-                <button type="submit" class="btn btn-blue">حفظ المادة والانتقال للقيد التالي ⏭️</button>
-            </form>
+            <h3>📚 إضافة مادة دراسية وتوزيعها</h3>
+            <label>اسم المادة الدراسية:</label>
+            <input type="text" id="subName" placeholder="مثال: العلوم">
+            <label>المرحلة الدراسية:</label>
+            <input type="text" id="subStage" placeholder="مثال: الخامس الابتدائي">
+            <label>اسم المدرس:</label>
+            <input type="text" id="subTeacher" placeholder="اسم مدرس المادة">
+            <button type="button" class="btn btn-blue" onclick="saveSubject()">حفظ المادة والانتقال للقيد التالي ⏭️</button>
             <div id="subjectsList" style="margin-top:15px;"></div>
         </div>
 
         <!-- 4. الجدول الرئيسي الشامل -->
         <div id="asec-master" class="section">
             <h3>📊 الجدول الرئيسي الشامل (الدرجات والسعي + الطلاب + الملاك)</h3>
-            <button class="btn btn-blue" onclick="loadAllMasterData()">تحديث عرض الجدول الرئيسي 🔄</button>
+            <button type="button" class="btn btn-blue" onclick="loadAllMasterData()">تحديث عرض الجدول الرئيسي 🔄</button>
 
             <h4 style="margin-top:20px;">1️⃣ الجدول الرئيسي للدرجات المعتمدة والسعي السنوي</h4>
             <div style="overflow-x:auto;">
@@ -272,7 +276,7 @@
                     <div><label>يوزر المدير:</label><input type="text" id="setAdminUser"></div>
                     <div><label>باسورد المدير:</label><input type="text" id="setAdminPass"></div>
                 </div>
-                <button class="btn btn-green" onclick="saveAdminSettings()">حفظ إعدادات المدرسة والمدير 💾</button>
+                <button type="button" class="btn btn-green" onclick="saveAdminSettings()">حفظ إعدادات المدرسة والمدير 💾</button>
             </div>
 
             <h3 style="margin-top:20px;">🔑 إدارة يوزرات الأساتذة</h3>
@@ -283,7 +287,7 @@
                     <div><label>يوزر الأستاذ الجديد:</label><input type="text" id="setTcNewUser"></div>
                     <div><label>باسورد الأستاذ الجديد:</label><input type="text" id="setTcNewPass"></div>
                 </div>
-                <button class="btn btn-blue" onclick="updateTeacherCredentials()">تحديث حساب الأستاذ ✅</button>
+                <button type="button" class="btn btn-blue" onclick="updateTeacherCredentials()">تحديث حساب الأستاذ ✅</button>
             </div>
 
             <h3 style="margin-top:20px;">🔑 إدارة يوزرات أولياء الأمور</h3>
@@ -294,7 +298,7 @@
                     <div><label>يوزر ولي الأمر الجديد:</label><input type="text" id="setStNewUser"></div>
                     <div><label>باسورد ولي الأمر الجديد:</label><input type="text" id="setStNewPass"></div>
                 </div>
-                <button class="btn btn-blue" onclick="updateParentCredentials()">تحديث حساب ولي الأمر ✅</button>
+                <button type="button" class="btn btn-blue" onclick="updateParentCredentials()">تحديث حساب ولي الأمر ✅</button>
             </div>
         </div>
     </div>
@@ -303,13 +307,13 @@
     <div id="view-teacher" class="section">
         <div style="display:flex; justify-content:space-between; align-items:center;">
             <strong id="teacherWelcome">👨‍🏫 أهلاً أستاذ</strong>
-            <button onclick="switchView('home')" style="padding:6px 12px; border-radius:6px; border:1px solid #ccc; cursor:pointer;">خروج</button>
+            <button type="button" onclick="switchView('home')" style="padding:6px 12px; border-radius:6px; border:1px solid #ccc; cursor:pointer;">خروج</button>
         </div>
         <p id="teacherMeta" style="color:#2563eb; font-weight:bold; font-size:16px;"></p>
 
         <div class="tabs">
-            <button class="tab-btn active" id="ttab-att" onclick="switchTeacherTab('att')">الحضور والغياب</button>
-            <button class="tab-btn" id="ttab-grades" onclick="switchTeacherTab('grades')">الدرجات والتصدير</button>
+            <button type="button" class="tab-btn active" id="ttab-att" onclick="switchTeacherTab('att')">الحضور والغياب</button>
+            <button type="button" class="tab-btn" id="ttab-grades" onclick="switchTeacherTab('grades')">الدرجات والتصدير</button>
         </div>
 
         <div id="tsec-att" class="section active">
@@ -318,27 +322,25 @@
         </div>
 
         <div id="tsec-grades" class="section">
-            <form id="teacherGradeForm" onsubmit="event.preventDefault(); saveTeacherDraftGrade();">
-                <h3>📝 إدخال الدرجات (يومي / شهري / نصف سنة)</h3>
-                <label>اختر الطالب:</label>
-                <select id="tSelectStudent"></select>
-                <div class="row-2">
-                    <div><label>الدرجة اليومية:</label><input type="number" id="gDaily" value="0"></div>
-                    <div><label>الشهر الأول:</label><input type="number" id="gMonth1" value="0"></div>
-                </div>
-                <div class="row-2">
-                    <div><label>الشهر الثاني:</label><input type="number" id="gMonth2" value="0"></div>
-                    <div><label>نصف السنة:</label><input type="number" id="gMid" value="0"></div>
-                </div>
-                <button type="submit" class="btn btn-blue">حفظ والانتقال للطالب التالي ⏭️</button>
-            </form>
+            <h3>📝 إدخال الدرجات (يومي / شهري / نصف سنة)</h3>
+            <label>اختر الطالب:</label>
+            <select id="tSelectStudent"></select>
+            <div class="row-2">
+                <div><label>الدرجة اليومية:</label><input type="number" id="gDaily" value="0"></div>
+                <div><label>الشهر الأول:</label><input type="number" id="gMonth1" value="0"></div>
+            </div>
+            <div class="row-2">
+                <div><label>الشهر الثاني:</label><input type="number" id="gMonth2" value="0"></div>
+                <div><label>نصف السنة:</label><input type="number" id="gMid" value="0"></div>
+            </div>
+            <button type="button" class="btn btn-blue" onclick="saveTeacherDraftGrade()">حفظ والانتقال للطالب التالي ⏭️</button>
 
             <div class="card-box" style="background:#fff7ed; border-color:#ea580c; margin-top:20px;">
                 <h4 style="margin:0 0 8px 0; color:#9a3412;">🔐 تصدير الدرجات إلى القاعدة الرئيسية</h4>
                 <p style="font-size:15px; margin:0 0 10px 0;">يتطلب التصدير إدخال <b>باسورد الأستاذ + باسورد المدير</b> معاً:</p>
                 <input type="password" id="exportTcPass" placeholder="كلمة مرور الأستاذ">
                 <input type="password" id="exportAdminPass" placeholder="كلمة مرور المدير">
-                <button class="btn btn-orange" onclick="exportGradesToMaster()">اعتماد وتصدير للقاعدة الرئيسية 🚀</button>
+                <button type="button" class="btn btn-orange" onclick="exportGradesToMaster()">اعتماد وتصدير للقاعدة الرئيسية 🚀</button>
             </div>
         </div>
     </div>
@@ -347,7 +349,7 @@
     <div id="view-parent" class="section">
         <div style="display:flex; justify-content:space-between; align-items:center;">
             <strong>👨‍👩‍👦 ملف الطالب (عرض لولي الأمر)</strong>
-            <button onclick="switchView('home')" style="padding:6px 12px; border-radius:6px; border:1px solid #ccc; cursor:pointer;">خروج</button>
+            <button type="button" onclick="switchView('home')" style="padding:6px 12px; border-radius:6px; border:1px solid #ccc; cursor:pointer;">خروج</button>
         </div>
         <div id="parentStudentInfo" class="card-box"></div>
         <h3>📊 الدرجات المعتمدة والسعي السنوي</h3>
@@ -374,17 +376,16 @@
     setInterval(updateClockAndDate, 1000);
     updateClockAndDate();
 
-    // 2. تحميل مكتبة Supabase والاتصال بأمان دون أي اختصار
+    // 2. الاتصال الصحيح بقاعدة بياناتك (mjaqbngehvxmvldqjawu)
     let db = null;
-    const p1 = 'https://';
-    const p2 = 'mjaqbngehvxmvidqjawu';
-    const p3 = '.supabase.co';
-    const SUPABASE_URL = p1 + p2 + p3;
+    const proto = 'https://';
+    const projRef = 'mjaqbngehvxmvldqjawu';
+    const SUPABASE_URL = proto + projRef + '.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_ImKWOviF5IoxIPhD1VLiMg_x14gcfIe';
 
     (function loadSupabaseLib() {
         const s = document.createElement('script');
-        s.src = p1 + 'cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
+        s.src = proto + 'cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
         s.onload = function() {
             db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
             loadSchoolBranding();
@@ -414,11 +415,10 @@
     function showAlert(msg, isErr = false) {
         const box = document.getElementById('alertBox');
         box.style.display = 'block';
-        box.style.background = isErr ? '#fee2e2' : '#dcfce7';
-        box.style.color = isErr ? '#991b1b' : '#166534';
+        box.style.background = isErr ? '#dc2626' : '#16a34a';
+        box.style.color = '#ffffff';
         box.innerText = msg;
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-        setTimeout(() => box.style.display = 'none', 4000);
+        setTimeout(() => { box.style.display = 'none'; }, 4000);
     }
 
     function switchView(viewId) {
@@ -474,7 +474,7 @@
                 showAlert('بيانات دخول الإدارة غير صحيحة!', true);
             }
         } else if (currentRole === 'teacher') {
-            if (!db) return showAlert('جاري تحميل الاتصال، حاول مرة أخرى بعد ثانية', true);
+            if (!db) return showAlert('جاري تحميل الاتصال، حاول بعد ثانية', true);
             const { data } = await db.from('teachers').select('*').eq('username', u).eq('password', p).single();
             if (data) {
                 loggedTeacher = data;
@@ -486,7 +486,7 @@
                 showAlert('يوزر أو باسورد الأستاذ غير صحيح!', true);
             }
         } else if (currentRole === 'parent') {
-            if (!db) return showAlert('جاري تحميل الاتصال، حاول مرة أخرى بعد ثانية', true);
+            if (!db) return showAlert('جاري تحميل الاتصال، حاول بعد ثانية', true);
             const { data } = await db.from('students').select('*').eq('parent_username', u).eq('parent_password', p).single();
             if (data) {
                 loggedStudent = data;
@@ -502,19 +502,23 @@
         if (!db) return null;
         const fileInput = document.getElementById(fileInputId);
         if (!fileInput || !fileInput.files || fileInput.files.length === 0) return null;
-        const file = fileInput.files[0];
-        const fileName = Date.now() + '_' + Math.random().toString(36).substring(2, 8) + '.' + file.name.split('.').pop();
-        const { error } = await db.storage.from('school-docs').upload(fileName, file);
-        if (error) { console.error(error); return null; }
-        const { data } = db.storage.from('school-docs').getPublicUrl(fileName);
-        return data.publicUrl;
+        try {
+            const file = fileInput.files[0];
+            const fileName = Date.now() + '_' + Math.random().toString(36).substring(2, 8) + '.' + file.name.split('.').pop();
+            const { error } = await db.storage.from('school-docs').upload(fileName, file);
+            if (error) { console.error("Upload error:", error); return null; }
+            const { data } = db.storage.from('school-docs').getPublicUrl(fileName);
+            return data.publicUrl;
+        } catch (e) {
+            return null;
+        }
     }
 
     // --- 1. حفظ الطالب والانتقال للقيد التالي تلقائياً ---
     async function saveStudent() {
-        if (!db) return showAlert('يرجى الانتظار ثانية حتى يكتمل الاتصال بقاعدة البيانات', true);
+        if (!db) return showAlert('جاري الاتصال بقاعدة البيانات، اضغط مرة أخرى', true);
         const full_name = document.getElementById('stName').value.trim();
-        if (!full_name) return showAlert('يرجى كتابة اسم الطالب', true);
+        if (!full_name) return showAlert('يرجى كتابة اسم الطالب أولاً!', true);
         
         const btn = document.getElementById('btnSaveStudent');
         btn.disabled = true;
@@ -546,9 +550,12 @@
 
         if (error) return showAlert('خطأ في الحفظ: ' + error.message, true);
         
-        document.getElementById('studentForm').reset();
+        // تفريغ جميع الحقول تلقائياً للانتقال للقيد التالي
+        ['stName', 'stAge', 'stPhone', 'stAddress', 'stParentUser', 'stParentPass', 'fileStPhoto', 'fileStId', 'fileFatherId', 'fileOtherDoc'].forEach(id => {
+            document.getElementById(id).value = '';
+        });
         document.getElementById('stName').focus();
-        showAlert('✅ تم حفظ قيد الطالب بنجاح! النموذج جاهز لإدخال القيد التالي');
+        showAlert('✅ تم حفظ قيد الطالب بنجاح! جاهز لإدخال القيد التالي');
         loadRecentStudents();
     }
 
@@ -585,9 +592,9 @@
 
     // --- 2. حفظ الأستاذ والانتقال للقيد التالي تلقائياً ---
     async function saveTeacher() {
-        if (!db) return showAlert('يرجى الانتظار ثانية للاتصال بقاعدة البيانات', true);
+        if (!db) return showAlert('جاري الاتصال بقاعدة البيانات، اضغط مرة أخرى', true);
         const full_name = document.getElementById('tcName').value.trim();
-        if (!full_name) return showAlert('يرجى كتابة اسم الأستاذ', true);
+        if (!full_name) return showAlert('يرجى كتابة اسم الأستاذ أولاً!', true);
         
         const btn = document.getElementById('btnSaveTeacher');
         btn.disabled = true;
@@ -615,11 +622,13 @@
         btn.disabled = false;
         btn.innerText = 'حفظ والانتقال للقيد التالي ⏭️';
 
-        if (error) return showAlert('خطأ: ' + error.message, true);
+        if (error) return showAlert('خطأ في الحفظ: ' + error.message, true);
         
-        document.getElementById('teacherForm').reset();
+        ['tcName', 'tcSpec', 'tcStage', 'tcSubject', 'tcLessons', 'tcAddress', 'tcUser', 'tcPass', 'fileTcPhoto', 'fileTcNatId', 'fileTcJobId', 'fileTcOther'].forEach(id => {
+            document.getElementById(id).value = '';
+        });
         document.getElementById('tcName').focus();
-        showAlert('✅ تم حفظ قيد الأستاذ بنجاح! النموذج جاهز لإدخال القيد التالي');
+        showAlert('✅ تم حفظ قيد الأستاذ بنجاح! جاهز لإدخال القيد التالي');
         loadRecentTeachers();
     }
 
@@ -643,7 +652,7 @@
         }]);
         if (error) return showAlert('خطأ: ' + error.message, true);
         
-        document.getElementById('subjectForm').reset();
+        ['subName', 'subStage', 'subTeacher'].forEach(id => document.getElementById(id).value = '');
         document.getElementById('subName').focus();
         showAlert('✅ تمت إضافة المادة بنجاح! جاهز لإضافة المادة التالية');
         loadSubjects();
@@ -751,8 +760,8 @@
             <div style="display:flex; justify-content:space-between; align-items:center; padding:8px; border-bottom:1px solid #e2e8f0;">
                 <span>${s.full_name}</span>
                 <div>
-                    <button onclick="markAtt(${s.id}, '${s.full_name}', 'حاضر')" style="background:#16a34a; color:#fff; border:none; padding:6px 10px; border-radius:6px; cursor:pointer;">حاضر</button>
-                    <button onclick="markAtt(${s.id}, '${s.full_name}', 'غائب')" style="background:#dc2626; color:#fff; border:none; padding:6px 10px; border-radius:6px; cursor:pointer;">غائب</button>
+                    <button type="button" onclick="markAtt(${s.id}, '${s.full_name}', 'حاضر')" style="background:#16a34a; color:#fff; border:none; padding:6px 10px; border-radius:6px; cursor:pointer;">حاضر</button>
+                    <button type="button" onclick="markAtt(${s.id}, '${s.full_name}', 'غائب')" style="background:#dc2626; color:#fff; border:none; padding:6px 10px; border-radius:6px; cursor:pointer;">غائب</button>
                 </div>
             </div>
         `).join('') || '<p>لا يوجد طلاب مسجلون في هذه المرحلة حالياً.</p>';
