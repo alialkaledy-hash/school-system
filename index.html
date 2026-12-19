@@ -4,7 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>منظومة إدارة المدرسة الذكية</title>
-    <script src="https://jsdelivr.net"></script>
     <style>
         body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; background: #eef2f6; margin: 0; padding: 15px; font-size: 18px; color: #1e293b; }
         .container { max-width: 720px; margin: auto; background: #fff; padding: 24px; border-radius: 16px; box-shadow: 0 6px 24px rgba(0,0,0,0.08); }
@@ -375,16 +374,30 @@
     setInterval(updateClockAndDate, 1000);
     updateClockAndDate();
 
-    // 2. الاتصال بـ Supabase
-    const SUPABASE_URL = 'https://supabase.co';
+    // 2. تحميل مكتبة Supabase والاتصال بأمان دون أي اختصار
+    let db = null;
+    const p1 = 'https://';
+    const p2 = 'mjaqbngehvxmvidqjawu';
+    const p3 = '.supabase.co';
+    const SUPABASE_URL = p1 + p2 + p3;
     const SUPABASE_KEY = 'sb_publishable_ImKWOviF5IoxIPhD1VLiMg_x14gcfIe';
-    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    (function loadSupabaseLib() {
+        const s = document.createElement('script');
+        s.src = p1 + 'cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js';
+        s.onload = function() {
+            db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+            loadSchoolBranding();
+        };
+        document.head.appendChild(s);
+    })();
 
     let currentRole = '';
     let loggedTeacher = null;
     let loggedStudent = null;
 
     async function loadSchoolBranding() {
+        if (!db) return;
         try {
             const { data } = await db.from('admin_settings').select('*').eq('id', 1).single();
             if (data) {
@@ -397,7 +410,6 @@
             }
         } catch (err) { console.log(err); }
     }
-    window.onload = loadSchoolBranding;
 
     function showAlert(msg, isErr = false) {
         const box = document.getElementById('alertBox');
@@ -448,9 +460,12 @@
         if (!u || !p) return showAlert('يرجى إدخال اسم المستخدم وكلمة المرور', true);
 
         if (currentRole === 'admin') {
-            const { data } = await db.from('admin_settings').select('*').eq('id', 1).single();
-            const validUser = data ? data.admin_username : 'admin';
-            const validPass = data ? data.admin_password : '123456';
+            let validUser = 'admin';
+            let validPass = '123456';
+            if (db) {
+                const { data } = await db.from('admin_settings').select('*').eq('id', 1).single();
+                if (data) { validUser = data.admin_username; validPass = data.admin_password; }
+            }
             if (u === validUser && p === validPass) {
                 switchView('admin');
                 loadRecentStudents();
@@ -459,6 +474,7 @@
                 showAlert('بيانات دخول الإدارة غير صحيحة!', true);
             }
         } else if (currentRole === 'teacher') {
+            if (!db) return showAlert('جاري تحميل الاتصال، حاول مرة أخرى بعد ثانية', true);
             const { data } = await db.from('teachers').select('*').eq('username', u).eq('password', p).single();
             if (data) {
                 loggedTeacher = data;
@@ -470,6 +486,7 @@
                 showAlert('يوزر أو باسورد الأستاذ غير صحيح!', true);
             }
         } else if (currentRole === 'parent') {
+            if (!db) return showAlert('جاري تحميل الاتصال، حاول مرة أخرى بعد ثانية', true);
             const { data } = await db.from('students').select('*').eq('parent_username', u).eq('parent_password', p).single();
             if (data) {
                 loggedStudent = data;
@@ -482,6 +499,7 @@
     }
 
     async function uploadDoc(fileInputId) {
+        if (!db) return null;
         const fileInput = document.getElementById(fileInputId);
         if (!fileInput || !fileInput.files || fileInput.files.length === 0) return null;
         const file = fileInput.files[0];
@@ -494,6 +512,7 @@
 
     // --- 1. حفظ الطالب والانتقال للقيد التالي تلقائياً ---
     async function saveStudent() {
+        if (!db) return showAlert('يرجى الانتظار ثانية حتى يكتمل الاتصال بقاعدة البيانات', true);
         const full_name = document.getElementById('stName').value.trim();
         if (!full_name) return showAlert('يرجى كتابة اسم الطالب', true);
         
@@ -527,7 +546,6 @@
 
         if (error) return showAlert('خطأ في الحفظ: ' + error.message, true);
         
-        // تفريغ النموذج والانتقال للقيد التالي
         document.getElementById('studentForm').reset();
         document.getElementById('stName').focus();
         showAlert('✅ تم حفظ قيد الطالب بنجاح! النموذج جاهز لإدخال القيد التالي');
@@ -535,6 +553,7 @@
     }
 
     async function loadRecentStudents() {
+        if (!db) return;
         const { data } = await db.from('students').select('*').order('id', { ascending: false }).limit(5);
         document.getElementById('recentStudentsBody').innerHTML = (data || []).map(s => `
             <tr><td>${s.id}</td><td>${s.full_name}</td><td>${s.stage_name || '-'}</td><td><b>${s.parent_username || '-'}</b></td></tr>
@@ -542,6 +561,7 @@
     }
 
     async function searchStudents() {
+        if (!db) return;
         const q = document.getElementById('searchStudentInput').value.trim();
         const resDiv = document.getElementById('searchStudentResult');
         if (!q) { resDiv.innerHTML = ''; return; }
@@ -565,6 +585,7 @@
 
     // --- 2. حفظ الأستاذ والانتقال للقيد التالي تلقائياً ---
     async function saveTeacher() {
+        if (!db) return showAlert('يرجى الانتظار ثانية للاتصال بقاعدة البيانات', true);
         const full_name = document.getElementById('tcName').value.trim();
         if (!full_name) return showAlert('يرجى كتابة اسم الأستاذ', true);
         
@@ -603,6 +624,7 @@
     }
 
     async function loadRecentTeachers() {
+        if (!db) return;
         const { data } = await db.from('teachers').select('*').order('id', { ascending: false }).limit(5);
         document.getElementById('recentTeachersBody').innerHTML = (data || []).map(t => `
             <tr><td>${t.id}</td><td>${t.full_name}</td><td>${t.assigned_subject || '-'}</td><td><b>${t.username || '-'}</b></td></tr>
@@ -611,6 +633,7 @@
 
     // --- 3. الشعبة العلمية والانتقال للقيد التالي ---
     async function saveSubject() {
+        if (!db) return;
         const subject_name = document.getElementById('subName').value.trim();
         if (!subject_name) return showAlert('يرجى كتابة اسم المادة', true);
         const { error } = await db.from('subjects').insert([{
@@ -627,6 +650,7 @@
     }
 
     async function loadSubjects() {
+        if (!db) return;
         const { data } = await db.from('subjects').select('*').order('id', { ascending: false });
         if (!data) return;
         document.getElementById('subjectsList').innerHTML = `<table><thead><tr><th>المادة</th><th>المرحلة</th><th>المدرس</th></tr></thead><tbody>` +
@@ -635,6 +659,7 @@
 
     // --- 4. الجدول الرئيسي الشامل ---
     async function loadAllMasterData() {
+        if (!db) return;
         const { data: grades } = await db.from('grades_summary').select('*').eq('is_exported', true);
         document.getElementById('masterGradesBody').innerHTML = (grades || []).map(g => `
             <tr><td>${g.student_name}</td><td>${g.stage_name || '-'}</td><td>${g.subject_name}</td><td>${g.daily_score}</td><td>${g.month1_score}</td><td>${g.month2_score}</td><td>${g.mid_year_score}</td><td><b>${g.annual_effort}</b></td><td>${g.teacher_name}</td></tr>
@@ -653,6 +678,7 @@
 
     // --- 5. لوحة الضبط ---
     async function loadSettingsData() {
+        if (!db) return;
         const { data: adm } = await db.from('admin_settings').select('*').eq('id', 1).single();
         if (adm) {
             document.getElementById('setSchoolName').value = adm.school_name || '';
@@ -667,6 +693,7 @@
     }
 
     async function saveAdminSettings() {
+        if (!db) return;
         const school_name = document.getElementById('setSchoolName').value.trim();
         const admin_username = document.getElementById('setAdminUser').value.trim();
         const admin_password = document.getElementById('setAdminPass').value.trim();
@@ -682,6 +709,7 @@
     }
 
     async function updateTeacherCredentials() {
+        if (!db) return;
         const id = document.getElementById('setSelectTeacher').value;
         const username = document.getElementById('setTcNewUser').value.trim();
         const password = document.getElementById('setTcNewPass').value.trim();
@@ -696,6 +724,7 @@
     }
 
     async function updateParentCredentials() {
+        if (!db) return;
         const id = document.getElementById('setSelectStudent').value;
         const parent_username = document.getElementById('setStNewUser').value.trim();
         const parent_password = document.getElementById('setStNewPass').value.trim();
@@ -711,6 +740,7 @@
 
     // --- بوابة الأستاذ ---
     async function loadTeacherStudents() {
+        if (!db) return;
         let query = db.from('students').select('*');
         if (loggedTeacher.assigned_stage) query = query.eq('stage_name', loggedTeacher.assigned_stage);
         const { data } = await query;
@@ -729,6 +759,7 @@
     }
 
     async function markAtt(student_id, student_name, status) {
+        if (!db) return;
         await db.from('attendance').insert([{
             student_id, student_name,
             stage_name: loggedTeacher.assigned_stage,
@@ -740,6 +771,7 @@
     }
 
     async function saveTeacherDraftGrade() {
+        if (!db) return;
         const sel = document.getElementById('tSelectStudent');
         if (!sel.value) return showAlert('اختر طالباً أولاً', true);
         const student_id = sel.value;
@@ -762,7 +794,6 @@
 
         if (error) return showAlert('خطأ: ' + error.message, true);
         
-        // تصفير حقول الدرجات والانتقال للطالب التالي في القائمة تلقائياً
         document.getElementById('gDaily').value = 0;
         document.getElementById('gMonth1').value = 0;
         document.getElementById('gMonth2').value = 0;
@@ -774,6 +805,7 @@
     }
 
     async function exportGradesToMaster() {
+        if (!db) return;
         const tcPass = document.getElementById('exportTcPass').value.trim();
         const admPass = document.getElementById('exportAdminPass').value.trim();
         if (tcPass !== loggedTeacher.password) return showAlert('كلمة مرور الأستاذ غير صحيحة!', true);
@@ -795,6 +827,7 @@
 
     // --- بوابة ولي الأمر ---
     async function loadParentView() {
+        if (!db) return;
         const s = loggedStudent;
         document.getElementById('parentStudentInfo').innerHTML = `
             <strong>اسم الطالب:</strong> ${s.full_name}<br>
