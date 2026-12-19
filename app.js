@@ -82,7 +82,12 @@ function switchAdminTab(tab) {
     document.getElementById('asec-' + tab).classList.add('active');
     document.getElementById('atab-' + tab).classList.add('active');
     if (tab === 'students') renderStudentSubjectsGrid();
-    if (tab === 'sections') renderSectionExcelTable(currentSelectedSection);
+    if (tab === 'sections') {
+        // تفريغ الفلتر الافتراضي عند فتح التبويب لعرض جميع طلاب الشعبة فوراً
+        const stageInput = document.getElementById('secTabStageInput');
+        if (stageInput && stageInput.value === 'الخامس الابتدائي') stageInput.value = '';
+        renderSectionExcelTable(currentSelectedSection);
+    }
     if (tab === 'staff') loadTeachersCards();
     if (tab === 'stats') loadSchoolStatistics();
     if (tab === 'settings') { loadSubjects(); loadSettingsData(); }
@@ -245,7 +250,7 @@ async function renderStudentSubjectsGrid(existingGrades = []) {
     let subList = ['اللغة العربية', 'الرياضيات', 'العلوم', 'اللغة الإنجليزية', 'التربية الإسلامية', 'الاجتماعيات'];
     
     if (db && stage) {
-        const { data: dbSubs } = await db.from('subjects').select('*').eq('stage_name', stage);
+        const { data: dbSubs } = await db.from('subjects').select('*').ilike('stage_name', `%${stage}%`);
         if (dbSubs && dbSubs.length > 0) subList = dbSubs.map(x => x.subject_name);
     }
 
@@ -382,46 +387,60 @@ async function saveStudentAndGrades() {
 }
 
 // =========================================================================
-// 2. نافذة الشُعب
+// 2. نافذة الشُعب (استدعاء مرن ومضمون لطلاب كل شعبة)
 // =========================================================================
 
 function selectSectionTab(secName, btnEl) {
     currentSelectedSection = secName;
     document.querySelectorAll('#sectionsButtonsBar .sec-pill').forEach(b => b.classList.remove('active'));
-    btnEl.classList.add('active');
+    if (btnEl) btnEl.classList.add('active');
     renderSectionExcelTable(secName);
 }
 
 async function renderSectionExcelTable(sectionName) {
     if (!db) return;
-    const stage = document.getElementById('secTabStageInput').value.trim();
-    document.getElementById('sectionSheetTitle').innerText = `📋 سجل درجات (${stage || 'المرحلة'}) — شعبة (${sectionName})`;
+    const stageInputEl = document.getElementById('secTabStageInput');
+    const stage = stageInputEl ? stageInputEl.value.trim() : '';
+    document.getElementById('sectionSheetTitle').innerText = `📋 سجل درجات (${stage || 'جميع المراحل'}) — شعبة (${sectionName})`;
 
+    // جلب جميع طلاب الشعبة المختارة مع فلترة مرنة للمرحلة إن كُتبت
     let stQuery = db.from('students').select('*').eq('section_name', sectionName).order('full_name');
-    if (stage) stQuery = stQuery.eq('stage_name', stage);
+    if (stage) stQuery = stQuery.ilike('stage_name', `%${stage}%`);
     const { data: students } = await stQuery;
 
     let subQuery = db.from('subjects').select('*');
-    if (stage) subQuery = subQuery.eq('stage_name', stage);
+    if (stage) subQuery = subQuery.ilike('stage_name', `%${stage}%`);
     const { data: subjects } = await subQuery;
 
     const { data: grades } = await db.from('grades_summary').select('*').eq('section_name', sectionName).eq('is_exported', true);
 
     const wrap = document.getElementById('sectionExcelTableWrap');
     if (!students || students.length === 0) {
-        wrap.innerHTML = `<p style="padding:18px; text-align:center; color:#64748b;">لا يوجد طلاب مسجلون في شعبة (${sectionName}) لهذه المرحلة حالياً.</p>`;
+        // عرض المراحل الموجودة فعلياً في قاعدة البيانات لمساعدة المستخدم
+        const { data: allSt } = await db.from('students').select('stage_name, section_name');
+        const existingInfo = (allSt && allSt.length > 0) 
+            ? [...new Set(allSt.map(x => `${x.stage_name || 'بدون مرحلة'} (شعبة ${x.section_name || 'أ'})`))].join(' ، ')
+            : 'لا يوجد طلاب مسجلون في النظام بعد';
+
+        wrap.innerHTML = `<div style="padding:18px; text-align:center; color:#64748b;">
+            <p style="margin:0 0 8px 0;">لا يوجد طلاب مسجلون في شعبة (<b>${sectionName}</b>) ${stage ? `للمرحلة (${stage})` : ''} حالياً.</p>
+            <p style="font-size:14px; color:#2563eb; margin:0;">💡 القيود المتوفرة حالياً في النظام: <b>${existingInfo}</b></p>
+        </div>`;
         return;
     }
 
-    const subList = (subjects && subjects.length > 0) ? subjects.map(s => s.subject_name) : ['اللغة العربية', 'الرياضيات', 'العلوم', 'اللغة الإنجليزية', 'التربية الإسلامية', 'الاجتماعيات'];
+    const subList = (subjects && subjects.length > 0) ? [...new Set(subjects.map(s => s.subject_name))] : ['اللغة العربية', 'الرياضيات', 'العلوم', 'اللغة الإنجليزية', 'التربية الإسلامية', 'الاجتماعيات'];
 
-    let html = `<table><thead><tr><th>ت</th><th>اسم الطالب الكامل</th>`;
+    let html = `<table><thead><tr><th>ت</th><th>اسم الطالب الكامل</th><th>المرحلة</th>`;
     subList.forEach(sub => { html += `<th>${sub}</th>`; });
     html += `<th style="background:#0369a1;">المجموع الكلي</th><th style="background:#15803d;">المعدل النهائي</th></tr></thead><tbody>`;
 
     students.forEach((st, idx) => {
         let total = 0, count = 0;
-        html += `<tr><td>${idx + 1}</td><td style="font-weight:bold; text-align:right; cursor:pointer; color:#2563eb;" onclick="switchAdminTab('students'); loadStudentIntoForm(${st.id});">${st.full_name}</td>`;
+        html += `<tr>
+            <td>${idx + 1}</td>
+            <td style="font-weight:bold; text-align:right; cursor:pointer; color:#2563eb;" onclick="switchAdminTab('students'); loadStudentIntoForm(${st.id});">${st.full_name}</td>
+            <td>${st.stage_name || '-'}</td>`;
         
         subList.forEach(sub => {
             const rec = (grades || []).find(g => g.student_id === st.id && g.subject_name === sub);
@@ -589,7 +608,7 @@ async function loadSchoolStatistics() {
     const stageFilter = document.getElementById('statsStageFilter').value.trim();
 
     let stQuery = db.from('students').select('*').order('full_name');
-    if (stageFilter) stQuery = stQuery.eq('stage_name', stageFilter);
+    if (stageFilter) stQuery = stQuery.ilike('stage_name', `%${stageFilter}%`);
     const { data: students } = await stQuery;
     const allStudents = students || [];
 
@@ -715,7 +734,7 @@ async function renderTeacherSectionTable() {
     const mySubject = loggedTeacher.assigned_subject || '';
 
     let stQuery = db.from('students').select('*').eq('section_name', selectedSection).order('full_name');
-    if (stage) stQuery = stQuery.eq('stage_name', stage);
+    if (stage) stQuery = stQuery.ilike('stage_name', `%${stage}%`);
     const { data: students } = await stQuery;
 
     const { data: myGrades } = await db.from('grades_summary').select('*').eq('teacher_name', loggedTeacher.full_name).eq('subject_name', mySubject).eq('section_name', selectedSection);
@@ -751,7 +770,7 @@ async function loadTeacherStudents() {
     if (!db || !loggedTeacher) return;
     const selectedSection = document.getElementById('teacherViewSectionSelect').value || loggedTeacher.assigned_section || 'أ';
     let query = db.from('students').select('*').eq('section_name', selectedSection);
-    if (loggedTeacher.assigned_stage) query = query.eq('stage_name', loggedTeacher.assigned_stage);
+    if (loggedTeacher.assigned_stage) query = query.ilike('stage_name', `%${loggedTeacher.assigned_stage}%`);
     const { data } = await query;
     const students = data || [];
     document.getElementById('tSelectStudent').innerHTML = students.map(s => `<option value="${s.id}" data-name="${s.full_name}">${s.full_name}</option>`).join('');
