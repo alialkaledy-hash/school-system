@@ -31,6 +31,7 @@ let currentRole = '';
 let loggedTeacher = null;
 let loggedStudent = null;
 let currentSelectedSection = 'أ';
+let cachedTeachersList = [];
 
 async function loadSchoolBranding() {
     if (!db) return;
@@ -166,7 +167,7 @@ async function uploadDoc(fileInputId) {
 }
 
 // =========================================================================
-// 1. نافذة ملف الطالب والإدخال والبحث المباشر (تعبئة تلقائية عند البحث)
+// 1. نافذة ملف الطالب والإدخال والبحث المباشر
 // =========================================================================
 
 async function searchStudentsLive() {
@@ -203,7 +204,6 @@ function resetStudentFormForNew() {
     document.getElementById('stName').focus();
 }
 
-// جلب معلومات الطالب ودرجاته السابقة وحضوره وغيابه إلى الاستمارة مباشرة
 async function loadStudentIntoForm(studentId) {
     if (!db) return;
     document.getElementById('searchStudentDropdown').innerHTML = '';
@@ -228,11 +228,9 @@ async function loadStudentIntoForm(studentId) {
     document.getElementById('stNotes').value = s.notes || '';
     document.getElementById('stPhotoPreview').src = s.student_photo || defaultPhotoSVG;
 
-    // جلب الدرجات السابقة للطالب
     const { data: grades } = await db.from('grades_summary').select('*').eq('student_id', s.id);
     await renderStudentSubjectsGrid(grades || []);
 
-    // جلب محصلة الحضور والغياب
     const { data: att } = await db.from('attendance').select('*').eq('student_id', s.id);
     const presentCount = (att || []).filter(a => a.status === 'حاضر').length;
     const absentCount = (att || []).filter(a => a.status === 'غائب').length;
@@ -242,7 +240,6 @@ async function loadStudentIntoForm(studentId) {
     showAlert(`تم جلب ملف الطالب (${s.full_name}) ودرجاته السابقة`);
 }
 
-// بناء جدول المواد الدراسية وبجانبها مربعات إدخال الدرجات داخل استمارة الطالب
 async function renderStudentSubjectsGrid(existingGrades = []) {
     const stage = document.getElementById('stStage').value.trim();
     let subList = ['اللغة العربية', 'الرياضيات', 'العلوم', 'اللغة الإنجليزية', 'التربية الإسلامية', 'الاجتماعيات'];
@@ -253,7 +250,7 @@ async function renderStudentSubjectsGrid(existingGrades = []) {
     }
 
     const tbody = document.getElementById('studentSubjectsGradesBody');
-    tbody.innerHTML = subList.map((sub, idx) => {
+    tbody.innerHTML = subList.map((sub) => {
         const g = existingGrades.find(item => item.subject_name === sub) || {};
         return `<tr data-subject="${sub}">
             <td style="font-weight:bold; background:#f8fafc;">${sub}</td>
@@ -313,7 +310,6 @@ function recalcAllRows() {
     document.getElementById('stFinalAvgBadge').innerText = `المجموع: ${total.toFixed(1)} | المعدل: ${avg}% | النتيجة: ${res}`;
 }
 
-// حفظ معلومات الطالب + درجات المواد معاً والانتقال للقيد التالي
 async function saveStudentAndGrades() {
     if (!db) return showAlert('جاري الاتصال، اضغط مرة أخرى', true);
     const full_name = document.getElementById('stName').value.trim();
@@ -352,7 +348,6 @@ async function saveStudentAndGrades() {
         studentId = inserted.id;
     }
 
-    // حفظ درجات المواد المدخلة في الجدول
     const rows = document.querySelectorAll('#studentSubjectsGradesBody tr');
     for (const tr of rows) {
         const sub = tr.dataset.subject;
@@ -387,7 +382,7 @@ async function saveStudentAndGrades() {
 }
 
 // =========================================================================
-// 2. نافذة الشُعب (سجل الدرجات الكلي لكل شعبة + المجموع والمعدل + الطباعة)
+// 2. نافذة الشُعب
 // =========================================================================
 
 function selectSectionTab(secName, btnEl) {
@@ -445,8 +440,18 @@ async function renderSectionExcelTable(sectionName) {
 }
 
 // =========================================================================
-// 3. نافذة المدرسين والملاك (الصورة أعلى اليسار وتحتها الاختصاص والمادة والحصص)
+// 3. نافذة المدرسين والملاك (البحث + الإضافة والتعديل والحذف + البطاقات)
 // =========================================================================
+
+function resetTeacherFormForNew() {
+    document.getElementById('editingTeacherId').value = '';
+    document.getElementById('teacherFormHeader').innerText = '➕ إضافة أستاذ / مدرس جديد للملاك';
+    document.getElementById('btnSaveTeacher').innerText = 'حفظ بيانات الأستاذ والانتقال للقيد التالي ⏭️';
+    ['tcName', 'tcSpec', 'tcSubject', 'tcLessons', 'tcStage', 'tcAddress', 'tcUser', 'tcPass', 'fileTcPhoto'].forEach(id => {
+        document.getElementById(id).value = '';
+    });
+    document.getElementById('tcName').focus();
+}
 
 async function saveTeacher() {
     if (!db) return;
@@ -454,10 +459,11 @@ async function saveTeacher() {
     if (!full_name) return showAlert('يرجى كتابة اسم الأستاذ', true);
 
     const btn = document.getElementById('btnSaveTeacher');
+    const editId = document.getElementById('editingTeacherId').value;
     btn.disabled = true; btn.innerText = 'جاري الحفظ... ⏳';
 
     const teacher_photo = await uploadDoc('fileTcPhoto');
-    const { error } = await db.from('teachers').insert([{
+    const payload = {
         full_name,
         specialization: document.getElementById('tcSpec').value.trim(),
         assigned_subject: document.getElementById('tcSubject').value.trim(),
@@ -468,29 +474,88 @@ async function saveTeacher() {
         marital_status: document.getElementById('tcMarital').value,
         address: document.getElementById('tcAddress').value.trim(),
         username: document.getElementById('tcUser').value.trim() || null,
-        password: document.getElementById('tcPass').value.trim() || null,
-        teacher_photo
-    }]);
+        password: document.getElementById('tcPass').value.trim() || null
+    };
+    if (teacher_photo) payload.teacher_photo = teacher_photo;
 
-    btn.disabled = false; btn.innerText = 'حفظ بيانات الأستاذ والانتقال للقيد التالي ⏭️';
-    if (error) return showAlert('خطأ: ' + error.message, true);
+    let error = null;
+    if (editId) {
+        const res = await db.from('teachers').update(payload).eq('id', editId);
+        error = res.error;
+    } else {
+        const res = await db.from('teachers').insert([payload]);
+        error = res.error;
+    }
 
-    ['tcName', 'tcSpec', 'tcSubject', 'tcLessons', 'tcStage', 'tcAddress', 'tcUser', 'tcPass', 'fileTcPhoto'].forEach(id => document.getElementById(id).value = '');
-    document.getElementById('tcName').focus();
-    showAlert('✅ تم حفظ بيانات الأستاذ بنجاح!');
+    btn.disabled = false;
+    if (error) {
+        btn.innerText = editId ? 'حفظ التعديلات ✅' : 'حفظ بيانات الأستاذ والانتقال للقيد التالي ⏭️';
+        return showAlert('خطأ: ' + error.message, true);
+    }
+
+    resetTeacherFormForNew();
+    showAlert(editId ? '✅ تم تحديث بيانات الأستاذ بنجاح!' : '✅ تم حفظ بيانات الأستاذ بنجاح!');
     loadTeachersCards();
+}
+
+async function editTeacherRecord(teacherId) {
+    const t = cachedTeachersList.find(item => item.id === teacherId);
+    if (!t) return;
+
+    document.getElementById('editingTeacherId').value = t.id;
+    document.getElementById('teacherFormHeader').innerText = `✏️ تعديل بيانات الأستاذ: ${t.full_name}`;
+    document.getElementById('btnSaveTeacher').innerText = 'حفظ التعديلات على الأستاذ ✅';
+
+    document.getElementById('tcName').value = t.full_name || '';
+    document.getElementById('tcSpec').value = t.specialization || '';
+    document.getElementById('tcSubject').value = t.assigned_subject || '';
+    document.getElementById('tcLessons').value = t.weekly_lessons || '';
+    document.getElementById('tcStage').value = t.assigned_stage || '';
+    document.getElementById('tcSection').value = t.assigned_section || 'أ';
+    document.getElementById('tcDegree').value = t.degree || 'بكالوريوس';
+    document.getElementById('tcMarital').value = t.marital_status || 'متزوج';
+    document.getElementById('tcAddress').value = t.address || '';
+    document.getElementById('tcUser').value = t.username || '';
+    document.getElementById('tcPass').value = t.password || '';
+
+    document.getElementById('teacherFormContainer').scrollIntoView({ behavior: 'smooth' });
+    showAlert(`تم جلب بيانات (${t.full_name}) للتعديل`);
+}
+
+async function deleteTeacherRecord(teacherId, teacherName) {
+    if (!db) return;
+    if (!confirm(`هل أنت متأكد من حذف قيد الأستاذ (${teacherName})؟`)) return;
+    await db.from('teachers').delete().eq('id', teacherId);
+    showAlert('تم حذف قيد الأستاذ بنجاح');
+    loadTeachersCards();
+}
+
+function filterTeachersLive() {
+    const q = document.getElementById('searchTeacherInput').value.trim().toLowerCase();
+    if (!q) return renderTeachersGrid(cachedTeachersList);
+    const filtered = cachedTeachersList.filter(t => 
+        (t.full_name && t.full_name.toLowerCase().includes(q)) ||
+        (t.assigned_subject && t.assigned_subject.toLowerCase().includes(q)) ||
+        (t.specialization && t.specialization.toLowerCase().includes(q))
+    );
+    renderTeachersGrid(filtered);
 }
 
 async function loadTeachersCards() {
     if (!db) return;
     const { data: teachers } = await db.from('teachers').select('*').order('id', { ascending: false });
+    cachedTeachersList = teachers || [];
+    renderTeachersGrid(cachedTeachersList);
+}
+
+function renderTeachersGrid(list) {
     const grid = document.getElementById('printableStaffList');
-    if (!teachers || teachers.length === 0) {
-        grid.innerHTML = '<p style="color:#64748b;">لا يوجد مدرسون مسجلون في الملاك بعد.</p>';
+    if (!list || list.length === 0) {
+        grid.innerHTML = '<p style="color:#64748b;">لا توجد نتائج مطابقة للبحث في الملاك.</p>';
         return;
     }
 
-    grid.innerHTML = teachers.map(t => `
+    grid.innerHTML = list.map(t => `
         <div class="teacher-card">
             <div class="teacher-card-top">
                 <div style="flex:1;">
@@ -507,12 +572,16 @@ async function loadTeachersCards() {
                 <div><b>🏠 السكن والهاتف:</b> ${t.address || '-'}</div>
                 <div class="no-print" style="color:#16a34a; font-size:14px;"><b>🔑 اليوزر:</b> ${t.username || '-'} | <b>الباسورد:</b> ${t.password || '-'}</div>
             </div>
+            <div class="no-print" style="display:flex; gap:8px; margin-top:10px; border-top:1px dashed #cbd5e1; padding-top:8px;">
+                <button type="button" class="btn-sm" style="flex:1; background:#2563eb;" onclick="editTeacherRecord(${t.id})">✏️ تعديل البيانات</button>
+                <button type="button" class="btn-sm" style="background:#dc2626;" onclick="deleteTeacherRecord(${t.id}, '${t.full_name}')">🗑️ حذف</button>
+            </div>
         </div>
     `).join('');
 }
 
 // =========================================================================
-// 4. نافذة الإحصاء والسجلات والنتائج (النظام العراقي)
+// 4. نافذة الإحصاء والسجلات والنتائج
 // =========================================================================
 
 async function loadSchoolStatistics() {
@@ -527,7 +596,6 @@ async function loadSchoolStatistics() {
     const { data: grades } = await db.from('grades_summary').select('*').eq('is_exported', true);
     const allGrades = grades || [];
 
-    // 1. إحصاء الأعداد الكلية وحسب الشُعب العشر
     const sections = ['أ', 'ب', 'ج', 'د', 'هـ', 'و', 'ز', 'ح', 'ط', 'ي'];
     let secRowHtml = '<tr><th>العدد</th>';
     sections.forEach(sec => {
@@ -537,7 +605,6 @@ async function loadSchoolStatistics() {
     secRowHtml += `<td style="background:#e0f2fe;"><b>${allStudents.length}</b></td></tr>`;
     document.getElementById('statsSectionsCountBody').innerHTML = secRowHtml;
 
-    // 2. إحصائية النتائج النهائية (المتميزين، الناجحين، المكملين، الراسبين) + السجل النهائي
     let distinguished = 0, passed = 0, supplement = 0, failed = 0;
     let regRows = '';
 
@@ -638,7 +705,7 @@ async function saveAdminSettings() {
 }
 
 // =========================================================================
-// بوابة الأساتذة وبوابة أولياء الأمور (تعمل بنفس الكفاءة والترابط)
+// بوابة الأساتذة وبوابة أولياء الأمور
 // =========================================================================
 
 async function renderTeacherSectionTable() {
