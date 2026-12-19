@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام إدارة المدرسة الذكي</title>
+    <script src="https://jsdelivr.net"></script>
+    <style>
+        body { font-family: Tahoma, Arial, sans-serif; background: #f4f7f6; margin: 0; padding: 20px; }
+        .container { max-width: 900px; margin: auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        h1 { color: #2c3e50; text-align: center; }
+        .card { border: 1px solid #e0e0e0; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+        input, select, button { padding: 10px; margin: 5px 0; width: 100%; box-sizing: border-box; border-radius: 5px; border: 1px solid #ccc; }
+        button { background: #27ae60; color: white; border: none; font-weight: bold; cursor: pointer; }
+        button:hover { background: #219150; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
+        th { background: #2c3e50; color: white; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🏫 نظام إدارة المدرسة والسعي السنوي</h1>
+
+    <!-- قسم إضافة مرحلة دراسية -->
+    <div class="card">
+        <h3>1. إضافة مرحلة دراسية جديدة</h3>
+        <input type="text" id="stageName" placeholder="مثال: الأول المتوسط، الرابع العلمي...">
+        <button onclick="addStage()">حفظ المرحلة</button>
+    </div>
+
+    <!-- قسم إضافة طالب -->
+    <div class="card">
+        <h3>2. تسجيل طالب جديد</h3>
+        <input type="text" id="studentName" placeholder="اسم الطالب الرباعي">
+        <input type="text" id="parentPhone" placeholder="رقم هاتف ولي الأمر">
+        <button onclick="addStudent()">إضافة الطالب</button>
+    </div>
+
+    <!-- عرض الطلاب المسجلين -->
+    <div class="card">
+        <h3>📋 قائمة الطلاب المسجلين في قاعدة البيانات</h3>
+        <button onclick="loadStudents()" style="background:#2980b9;">تحديث القائمة</button>
+        <table>
+            <thead>
+                <tr>
+                    <th>الرقم</th>
+                    <th>اسم الطالب</th>
+                    <th>هاتف ولي الأمر</th>
+                </tr>
+            </thead>
+            <tbody id="studentsTable"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // إعدادات الربط مع Supabase
+    const SUPABASE_URL = 'https://supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_ImKWOviF5IoxIPhD1VLiMg_x14gcfIe';
+    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // إضافة مرحلة
+    async function addStage() {
+        const name = document.getElementById('stageName').value;
+        if (!name) return alert('يرجى كتابة اسم المرحلة');
+        const { error } = await supabaseClient.from('stages').insert([{ stage_name: name }]);
+        if (error) alert('خطأ: ' + error.message);
+        else { alert('تمت إضافة المرحلة بنجاح!'); document.getElementById('stageName').value = ''; }
+    }
+
+    // إضافة طالب
+    async function addStudent() {
+        const full_name = document.getElementById('studentName').value;
+        const parent_phone = document.getElementById('parentPhone').value;
+        if (!full_name) return alert('يرجى كتابة اسم الطالب');
+        const { error } = await supabaseClient.from('students').insert([{ full_name, parent_phone }]);
+        if (error) alert('خطأ: ' + error.message);
+        else {
+            alert('تم تسجيل الطالب بنجاح!');
+            document.getElementById('studentName').value = '';
+            document.getElementById('parentPhone').value = '';
+            loadStudents();
+        }
+    }
+
+    // جلب الطلاب
+    async function loadStudents() {
+        const { data, error } = await supabaseClient.from('students').select('*').order('id', { ascending: false });
+        if (error) return console.error(error);
+        const tbody = document.getElementById('studentsTable');
+        tbody.innerHTML = data.map(s => `<tr><td>${s.id}</td><td>${s.full_name}</td><td>${s.parent_phone || '-'}</td></tr>`).join('');
+    }
+
+    // تحميل البيانات عند فتح الصفحة
+    loadStudents();
+</script>
+
+</body>
+</html>
