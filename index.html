@@ -63,9 +63,8 @@
             <button type="button" class="tab-btn" id="atab-settings" onclick="switchAdminTab('settings')">⚙️ الضبط</button>
         </div>
 
-        <!-- 1. نافذة إدخال وبحث معلومات الطالب + جدول المواد والدرجات + الحضور والملاحظات -->
+        <!-- 1. نافذة إدخال وبحث معلومات الطالب -->
         <div id="asec-students" class="section active">
-            <!-- شريط البحث عن اسم الطالب -->
             <div class="card-box no-print" style="border-color:#2563eb; background:#eff6ff;">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                     <label style="margin:0; color:#1e40af;">🔍 البحث عن اسم الطالب (لجلب معلوماته ودرجاته السابقة فوراً):</label>
@@ -75,14 +74,12 @@
                 <div id="searchStudentDropdown"></div>
             </div>
 
-            <!-- بطاقة الطالب القابلة للطباعة لوحده -->
             <div id="printableStudentSheet" class="card-box" style="background:#fff; border:2px solid #cbd5e1;">
                 <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #e2e8f0; padding-bottom:8px; margin-bottom:12px;">
                     <h3 id="studentFormHeader" style="margin:0; color:#0f172a;">📋 استمارة معلومات ودرجات الطالب</h3>
                     <button type="button" class="btn-sm no-print" style="background:#0f172a;" onclick="printElement('printableStudentSheet')">طباعة الطالب مع نتيجته 🖨️</button>
                 </div>
 
-                <!-- الأعلى: المعلومات على اليمين والصورة في أعلى الجهة اليسرى -->
                 <div class="student-top-layout">
                     <div class="student-fields-area">
                         <input type="hidden" id="editingStudentId" value="">
@@ -119,7 +116,6 @@
                         </div>
                     </div>
 
-                    <!-- الصورة في أعلى الجهة اليسرى -->
                     <div class="student-photo-box">
                         <img id="stPhotoPreview" class="student-photo-preview" src="data:image/svg+xml,%3Csvg xmlns='http://w3.org' width='135' height='150'%3E%3Crect width='100%25' height='100%25' fill='%23e2e8f0'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2364748b' font-size='14'%3Eصورة الطالب%3C/text%3E%3C/svg%3E" alt="صورة الطالب">
                         <div class="no-print" style="margin-top:8px;">
@@ -129,7 +125,6 @@
                     </div>
                 </div>
 
-                <!-- أسفل المعلومات والصورة: جدول بالمواد الدراسية وبجانبها مربعات الدرجات -->
                 <h4 style="margin:18px 0 6px 0; color:#1e293b;">📊 جدول المواد الدراسية والدرجات لكل امتحان:</h4>
                 <div class="table-wrap">
                     <table>
@@ -152,7 +147,6 @@
                     </table>
                 </div>
 
-                <!-- الأسفل: محصلة الحضور والغياب + حقل الملاحظات -->
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-top:15px; background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #cbd5e1;">
                     <div style="display:flex; gap:12px; flex-wrap:wrap;">
                         <span class="badge-present" id="stPresentCountBadge">✅ عدد أيام الحضور: 0</span>
@@ -168,7 +162,7 @@
             </div>
         </div>
 
-        <!-- 2. نافذة الشُعب (سجل الدرجات الكلي لكل شعبة + المجموع والمعدل + الطباعة) -->
+        <!-- 2. نافذة الشُعب -->
         <div id="asec-sections" class="section">
             <div class="card-box no-print">
                 <h3>🏫 نافذة الشُعب (اختر المرحلة واضغط على الشعبة لعرض السجل الكلي)</h3>
@@ -202,10 +196,19 @@
             </div>
         </div>
 
-        <!-- 3. نافذة أسماء المدرسين ومعلوماتهم (الصورة أعلى اليسار وتحتها الاختصاص والمادة والحصص) -->
+        <!-- 3. نافذة أسماء المدرسين ومعلوماتهم (البحث + الإضافة والتعديل + البطاقات) -->
         <div id="asec-staff" class="section">
-            <div class="card-box no-print">
-                <h3>➕ إضافة أستاذ / مدرس جديد للملاك</h3>
+            <div class="card-box no-print" style="border-color:#2563eb; background:#eff6ff;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                    <label style="margin:0; color:#1e40af;">🔍 البحث عن أستاذ / مدرس (بالاسم أو المادة أو الاختصاص):</label>
+                    <button type="button" class="btn-sm" style="background:#16a34a;" onclick="resetTeacherFormForNew()">➕ قيد أستاذ جديد فارغ</button>
+                </div>
+                <input type="text" id="searchTeacherInput" placeholder="اكتب اسم الأستاذ أو المادة للبحث..." oninput="filterTeachersLive()">
+            </div>
+
+            <div class="card-box no-print" id="teacherFormContainer">
+                <h3 id="teacherFormHeader">➕ إضافة أستاذ / مدرس جديد للملاك</h3>
+                <input type="hidden" id="editingTeacherId" value="">
                 <div class="row-3">
                     <div><label>اسم الأستاذ الكامل:</label><input type="text" id="tcName"></div>
                     <div><label>الاختصاص العلمي:</label><input type="text" id="tcSpec" placeholder="رياضيات، لغة عربية..."></div>
@@ -244,7 +247,7 @@
             <div id="printableStaffList" class="teacher-cards-grid"></div>
         </div>
 
-        <!-- 4. نافذة الإحصاء والسجلات والنتائج (النظام العراقي) -->
+        <!-- 4. نافذة الإحصاء والسجلات والنتائج -->
         <div id="asec-stats" class="section">
             <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:#f8fafc; padding:12px; border-radius:10px; border:1px solid #cbd5e1;">
                 <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
@@ -258,7 +261,6 @@
             <div id="printableStatsReport" style="margin-top:15px;">
                 <h3 style="text-align:center; color:#0f172a;">📊 الإحصائية الرسمية لأعداد الطلبة والنتائج النهائية (النظام العراقي)</h3>
                 
-                <!-- بطاقات الإحصاء الكبرى -->
                 <div class="stats-grid">
                     <div class="stat-card" style="background:#1e293b;">إجمالي عدد الطلبة<span class="stat-num" id="statTotalStudents">0</span></div>
                     <div class="stat-card" style="background:#0284c7;">🌟 المتميزون (90%+)<span class="stat-num" id="statDistinguished">0</span></div>
@@ -282,7 +284,7 @@
             </div>
         </div>
 
-        <!-- 5. لوحة الضبط وإدارة المواد واليوزرات -->
+        <!-- 5. لوحة الضبط وإدارة المواد -->
         <div id="asec-settings" class="section">
             <div class="card-box">
                 <h3>📚 إدارة المواد الدراسية للمراحل</h3>
