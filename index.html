@@ -29,7 +29,7 @@
                 🏛️ بوابة الإدارة المدرسية<br><span style="font-size:14px; color:#64748b; font-weight:normal;">شؤون الطلبة والبحث الشامل • الملاك • الشعبة العلمية • سجل الإكسل • الضبط</span>
             </div>
             <div class="portal-card" onclick="openLogin('teacher')" style="border-right: 6px solid #2563eb;">
-                👨‍🏫 بوابة الأساتذة<br><span style="font-size:14px; color:#64748b; font-weight:normal;">الحضور والغياب • إدخال درجات الفصول والسعي وتصديرها للسجل النهائي</span>
+                👨‍🏫 بوابة الأساتذة<br><span style="font-size:14px; color:#64748b; font-weight:normal;">استعراض الشُعب بخصوصية • الحضور والغياب • إدخال الدرجات وتصديرها</span>
             </div>
             <div class="portal-card" onclick="openLogin('parent')" style="border-right: 6px solid #16a34a;">
                 👨‍👩‍👦 بوابة أولياء الأمور<br><span style="font-size:14px; color:#64748b; font-weight:normal;">عرض بطاقة درجات الطالب التفصيلية والمعدل والحضور</span>
@@ -265,7 +265,7 @@
         </div>
     </div>
 
-    <!-- بوابة الأساتذة -->
+    <!-- بوابة الأساتذة المعزولة -->
     <div id="view-teacher" class="section">
         <div style="display:flex; justify-content:space-between; align-items:center;">
             <strong id="teacherWelcome">👨‍🏫 أهلاً أستاذ</strong>
@@ -274,15 +274,41 @@
         <p id="teacherMeta" style="color:#2563eb; font-weight:bold; font-size:15px;"></p>
 
         <div class="tabs">
-            <button type="button" class="tab-btn active" id="ttab-att" onclick="switchTeacherTab('att')">الحضور والغياب</button>
-            <button type="button" class="tab-btn" id="ttab-grades" onclick="switchTeacherTab('grades')">إدخال الدرجات والتصدير</button>
+            <button type="button" class="tab-btn active" id="ttab-sections" onclick="switchTeacherTab('sections')">📊 استعراض الشُعب</button>
+            <button type="button" class="tab-btn" id="ttab-att" onclick="switchTeacherTab('att')">📅 الحضور والغياب</button>
+            <button type="button" class="tab-btn" id="ttab-grades" onclick="switchTeacherTab('grades')">📝 إدخال الدرجات والتصدير</button>
         </div>
 
-        <div id="tsec-att" class="section active">
+        <!-- 1. تبويب استعراض الشُعب المعزول للأستاذ -->
+        <div id="tsec-sections" class="section active">
+            <div class="card-box">
+                <h3>📊 سجل الشعبة الخاص بمادتك (معزول لخصوصية الأستاذ)</h3>
+                <div class="row-2">
+                    <div>
+                        <label>اختر الشعبة لاستعراض طلابها ودرجاتهم:</label>
+                        <select id="teacherViewSectionSelect" onchange="renderTeacherSectionTable()">
+                            <option value="أ">شعبة أ</option><option value="ب">شعبة ب</option><option value="ج">شعبة ج</option>
+                            <option value="د">شعبة د</option><option value="هـ">شعبة هـ</option><option value="و">شعبة و</option>
+                            <option value="ز">شعبة ز</option><option value="ح">شعبة ح</option><option value="ط">شعبة ط</option>
+                            <option value="ي">شعبة ي</option>
+                        </select>
+                    </div>
+                    <div style="display:flex; align-items:flex-end;">
+                        <button type="button" class="btn btn-blue" style="margin-top:0;" onclick="renderTeacherSectionTable()">عرض جدول الشعبة 🔄</button>
+                    </div>
+                </div>
+                <p style="font-size:14px; color:#64748b; margin-top:8px;">💡 انقر على <b>اسم أي طالب</b> في الجدول لفتح نافذة بمعلوماته ودرجاته في مادتك فقط.</p>
+                <div id="teacherSectionTableWrap" class="table-wrap"></div>
+            </div>
+        </div>
+
+        <!-- 2. تبويب الحضور والغياب -->
+        <div id="tsec-att" class="section">
             <h3>📅 سجل الحضور والغياب اليومي</h3>
             <div id="teacherAttList"></div>
         </div>
 
+        <!-- 3. تبويب إدخال الدرجات والتصدير -->
         <div id="tsec-grades" class="section">
             <h3>📝 إدخال درجات المادة التفصيلية للطالب</h3>
             <label>اختر الطالب:</label>
@@ -304,6 +330,17 @@
                 <p style="font-size:15px; margin:0 0 10px 0; color:#475569;">اضغط على الزر أدناه لترحيل الدرجات مباشرة إلى السجل النهائي:</p>
                 <button type="button" id="btnExportGrades" class="btn btn-orange" onclick="exportGradesToMaster()">تصدير الدرجات إلى السجل النهائي للنتائج 🚀</button>
             </div>
+        </div>
+    </div>
+
+    <!-- نافذة منبثقة (Modal) لعرض معلومات الطالب ودرجاته للأستاذ -->
+    <div id="teacherStudentModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.7); z-index:10000; padding:15px; overflow-y:auto;">
+        <div style="max-width:720px; margin:30px auto; background:#fff; padding:22px; border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,0.3);">
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #e2e8f0; padding-bottom:10px;">
+                <h3 style="margin:0; color:#0f172a;">👤 ملف الطالب ودرجات المادة</h3>
+                <button type="button" onclick="document.getElementById('teacherStudentModal').style.display='none'" style="background:#dc2626; color:#fff; border:none; padding:6px 14px; border-radius:8px; font-weight:bold; cursor:pointer;">إغلاق ✖</button>
+            </div>
+            <div id="teacherModalBody" style="margin-top:14px;"></div>
         </div>
     </div>
 
