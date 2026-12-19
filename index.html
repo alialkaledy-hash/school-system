@@ -9,18 +9,16 @@
         body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; background: #eef2f6; margin: 0; padding: 15px; font-size: 18px; color: #1e293b; }
         .container { max-width: 680px; margin: auto; background: #fff; padding: 24px; border-radius: 16px; box-shadow: 0 6px 24px rgba(0,0,0,0.08); }
         
-        /* شريط الساعة والتقويم */
         .top-bar { display: flex; justify-content: space-between; align-items: center; background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 15px; margin-bottom: 18px; flex-wrap: wrap; gap: 8px; }
         .clock-badge { background: #2563eb; padding: 4px 10px; border-radius: 6px; font-weight: bold; direction: ltr; }
         
-        /* ترويسة المدرسة */
         .school-header { text-align: center; margin-bottom: 20px; }
         .school-logo { width: 90px; height: 90px; object-fit: cover; border-radius: 50%; border: 3px solid #2563eb; margin-bottom: 10px; display: none; margin-left: auto; margin-right: auto; }
         h1 { text-align: center; font-size: 26px; color: #0f172a; margin: 4px 0; }
         .subtitle { text-align: center; color: #64748b; font-size: 16px; }
         
         .portal-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 15px; }
-        .portal-card { padding: 18px; border-radius: 12px; border: 2px solid #e2e8f0; cursor: pointer; text-align: center; font-weight: bold; font-size: 20px; transition: 0.2s; background: #fff; }
+        .portal-card { padding: 18px; border-radius: 12px; border: 2px solid #e2e8f0; cursor: pointer; text-align: center; font-weight: bold; font-size: 20px; transition: 0.2s; background: #fff; user-select: none; }
         .portal-card:hover { transform: translateY(-2px); border-color: #2563eb; background: #f8fafc; }
         
         .tabs { display: flex; flex-wrap: wrap; gap: 5px; background: #f1f5f9; padding: 6px; border-radius: 10px; margin-bottom: 18px; }
@@ -70,14 +68,14 @@
 
     <div id="alertBox" class="alert"></div>
 
-    <!-- ================= الشاشة الرئيسية لاختيار البوابة ================= -->
+    <!-- الشاشة الرئيسية لاختيار البوابة -->
     <div id="view-home" class="section active">
         <div class="portal-grid">
             <div class="portal-card" onclick="openLogin('admin')" style="border-right: 6px solid #1e293b;">
-                🏛️ بوابة الإدارة المدرسية<br><span style="font-size:15px; color:#64748b; font-weight:normal;">شؤون الطلبة • الملاك • الشعبة العلمية • الضبط واليوزرات</span>
+                🏛️ بوابة الإدارة المدرسية (واجهة الإدخال الرئيسية)<br><span style="font-size:15px; color:#64748b; font-weight:normal;">شؤون الطلبة • الملاك • الشعبة العلمية • القاعدة الرئيسية • الضبط</span>
             </div>
             <div class="portal-card" onclick="openLogin('teacher')" style="border-right: 6px solid #2563eb;">
-                👨‍🏫 بوابة الأساتذة<br><span style="font-size:15px; color:#64748b; font-weight:normal;">الحضور والغياب • إدخال الدرجات وتصديرها</span>
+                👨‍🏫 بوابة الأساتذة<br><span style="font-size:15px; color:#64748b; font-weight:normal;">الحضور والغياب • إدخال الدرجات وتصديرها للقاعدة الرئيسية</span>
             </div>
             <div class="portal-card" onclick="openLogin('parent')" style="border-right: 6px solid #16a34a;">
                 👨‍👩‍👦 بوابة أولياء الأمور<br><span style="font-size:15px; color:#64748b; font-weight:normal;">الاطلاع على درجات الطالب والسعي والحضور</span>
@@ -85,7 +83,7 @@
         </div>
     </div>
 
-    <!-- ================= شاشة تسجيل الدخول الموحدة ================= -->
+    <!-- شاشة تسجيل الدخول الموحدة -->
     <div id="view-login" class="section">
         <h2 id="loginTitle" style="text-align:center;">تسجيل الدخول</h2>
         <label>اسم المستخدم (User):</label>
@@ -96,10 +94,10 @@
         <button class="btn btn-gray" onclick="switchView('home')">⬅️ رجوع للرئيسية</button>
     </div>
 
-    <!-- ================= بوابة الإدارة ================= -->
+    <!-- بوابة الإدارة (واجهة الإدخال الرئيسية) -->
     <div id="view-admin" class="section">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <strong>🏛️ لوحة الإدارة</strong>
+            <strong>🏛️ لوحة الإدارة وواجهة الإدخال</strong>
             <button onclick="switchView('home')" style="padding:6px 12px; border-radius:6px; border:1px solid #ccc; cursor:pointer; font-size:15px;">خروج</button>
         </div>
 
@@ -205,7 +203,7 @@
         <!-- 4. القاعدة الرئيسية للدرجات المعتمدة -->
         <div id="asec-master" class="section">
             <h3>🔒 القاعدة الرئيسية للدرجات المعتمدة</h3>
-            <p style="font-size:15px; color:#64748b;">تعرض الدرجات التي قام الأساتذة بتصديرها واعتمادها باستخدام كلمتي المرور.</p>
+            <p style="font-size:15px; color:#64748b;">هذا هو الجدول الرئيسي الذي يستقبل الدرجات التي يصدرها الأساتذة بعد إدخال كلمتي المرور.</p>
             <button class="btn btn-blue" onclick="loadMasterGrades()">تحديث عرض القاعدة الرئيسية 🔄</button>
             <div style="overflow-x:auto;">
                 <table>
@@ -256,7 +254,7 @@
         </div>
     </div>
 
-    <!-- ================= بوابة الأساتذة ================= -->
+    <!-- بوابة الأساتذة -->
     <div id="view-teacher" class="section">
         <div style="display:flex; justify-content:space-between; align-items:center;">
             <strong id="teacherWelcome">👨‍🏫 أهلاً أستاذ</strong>
@@ -298,7 +296,7 @@
         </div>
     </div>
 
-    <!-- ================= بوابة أولياء الأمور ================= -->
+    <!-- بوابة أولياء الأمور -->
     <div id="view-parent" class="section">
         <div style="display:flex; justify-content:space-between; align-items:center;">
             <strong>👨‍👩‍👦 ملف الطالب (عرض لولي الأمر)</strong>
@@ -319,7 +317,7 @@
 </div>
 
 <script>
-    // 1. تشغيل الساعة والتقويم الفعال فوراً
+    // 1. الساعة والتقويم الفعال
     function updateClockAndDate() {
         const now = new Date();
         document.getElementById('liveClock').innerText = now.toLocaleTimeString('en-US', { hour12: true });
@@ -329,25 +327,26 @@
     setInterval(updateClockAndDate, 1000);
     updateClockAndDate();
 
-    // 2. تهيئة الاتصال بـ Supabase بأمان
+    // 2. الاتصال بـ Supabase
     const SUPABASE_URL = 'https://supabase.co';
     const SUPABASE_KEY = 'sb_publishable_ImKWOviF5IoxIPhD1VLiMg_x14gcfIe';
     let db = null;
-    try {
-        if (window.supabase) {
+    function getDB() {
+        if (!db && window.supabase) {
             db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         }
-    } catch (e) { console.error("Supabase init error:", e); }
+        return db;
+    }
 
     let currentRole = '';
     let loggedTeacher = null;
     let loggedStudent = null;
 
-    // تحميل اسم المدرسة وشعارها عند فتح الصفحة
     async function loadSchoolBranding() {
-        if (!db) return;
+        const client = getDB();
+        if (!client) return;
         try {
-            const { data } = await db.from('admin_settings').select('*').eq('id', 1).single();
+            const { data } = await client.from('admin_settings').select('*').eq('id', 1).single();
             if (data) {
                 if (data.school_name) document.getElementById('displaySchoolName').innerText = '🏫 ' + data.school_name;
                 if (data.school_logo) {
@@ -358,7 +357,7 @@
             }
         } catch (err) { console.log(err); }
     }
-    loadSchoolBranding();
+    window.onload = loadSchoolBranding;
 
     function showAlert(msg, isErr = false) {
         const box = document.getElementById('alertBox');
@@ -401,23 +400,27 @@
     }
 
     async function handleLogin() {
-        if (!db) return showAlert('تعذر الاتصال بقاعدة البيانات، تأكد من الإنترنت', true);
+        const client = getDB();
         const u = document.getElementById('loginUser').value.trim();
         const p = document.getElementById('loginPass').value.trim();
         if (!u || !p) return showAlert('يرجى إدخال اسم المستخدم وكلمة المرور', true);
 
         if (currentRole === 'admin') {
-            const { data } = await db.from('admin_settings').select('*').eq('id', 1).single();
-            const validUser = data ? data.admin_username : 'admin';
-            const validPass = data ? data.admin_password : '123456';
+            let validUser = 'admin';
+            let validPass = '123456';
+            if (client) {
+                const { data } = await client.from('admin_settings').select('*').eq('id', 1).single();
+                if (data) { validUser = data.admin_username; validPass = data.admin_password; }
+            }
             if (u === validUser && p === validPass) {
                 switchView('admin');
-                showAlert('مرحباً بك في لوحة الإدارة');
+                showAlert('مرحباً بك في لوحة الإدارة وواجهة الإدخال');
             } else {
                 showAlert('بيانات دخول الإدارة غير صحيحة!', true);
             }
         } else if (currentRole === 'teacher') {
-            const { data } = await db.from('teachers').select('*').eq('username', u).eq('password', p).single();
+            if (!client) return showAlert('جاري تحميل الاتصال، حاول مرة أخرى', true);
+            const { data } = await client.from('teachers').select('*').eq('username', u).eq('password', p).single();
             if (data) {
                 loggedTeacher = data;
                 document.getElementById('teacherWelcome').innerText = '👨‍🏫 أ. ' + data.full_name;
@@ -428,7 +431,8 @@
                 showAlert('يوزر أو باسورد الأستاذ غير صحيح!', true);
             }
         } else if (currentRole === 'parent') {
-            const { data } = await db.from('students').select('*').eq('parent_username', u).eq('parent_password', p).single();
+            if (!client) return showAlert('جاري تحميل الاتصال، حاول مرة أخرى', true);
+            const { data } = await client.from('students').select('*').eq('parent_username', u).eq('parent_password', p).single();
             if (data) {
                 loggedStudent = data;
                 switchView('parent');
@@ -440,32 +444,35 @@
     }
 
     async function uploadDoc(fileInputId) {
+        const client = getDB();
         const fileInput = document.getElementById(fileInputId);
-        if (!fileInput || !fileInput.files || fileInput.files.length === 0) return null;
+        if (!client || !fileInput || !fileInput.files || fileInput.files.length === 0) return null;
         const file = fileInput.files[0];
         const fileName = Date.now() + '_' + Math.random().toString(36).substring(2, 8) + '.' + file.name.split('.').pop();
-        const { error } = await db.storage.from('school-docs').upload(fileName, file);
+        const { error } = await client.storage.from('school-docs').upload(fileName, file);
         if (error) { console.error(error); return null; }
-        const { data } = db.storage.from('school-docs').getPublicUrl(fileName);
+        const { data } = client.storage.from('school-docs').getPublicUrl(fileName);
         return data.publicUrl;
     }
 
-    // --- لوحة الضبط واليوزرات ---
     async function loadSettingsData() {
-        const { data: adm } = await db.from('admin_settings').select('*').eq('id', 1).single();
+        const client = getDB();
+        if (!client) return;
+        const { data: adm } = await client.from('admin_settings').select('*').eq('id', 1).single();
         if (adm) {
             document.getElementById('setSchoolName').value = adm.school_name || '';
             document.getElementById('setAdminUser').value = adm.admin_username || 'admin';
             document.getElementById('setAdminPass').value = adm.admin_password || '123456';
         }
-        const { data: teachers } = await db.from('teachers').select('*');
-        document.getElementById('setSelectTeacher').innerHTML = (teachers || []).map(t => `<option value="${t.id}">${t.full_name} (اليوزر الحالي: ${t.username || 'لا يوجد'})</option>`).join('');
+        const { data: teachers } = await client.from('teachers').select('*');
+        document.getElementById('setSelectTeacher').innerHTML = (teachers || []).map(t => `<option value="${t.id}">${t.full_name} (${t.username || 'بدون يوزر'})</option>`).join('');
         
-        const { data: students } = await db.from('students').select('*');
-        document.getElementById('setSelectStudent').innerHTML = (students || []).map(s => `<option value="${s.id}">${s.full_name} (اليوزر الحالي: ${s.parent_username || 'لا يوجد'})</option>`).join('');
+        const { data: students } = await client.from('students').select('*');
+        document.getElementById('setSelectStudent').innerHTML = (students || []).map(s => `<option value="${s.id}">${s.full_name} (${s.parent_username || 'بدون يوزر'})</option>`).join('');
     }
 
     async function saveAdminSettings() {
+        const client = getDB();
         const school_name = document.getElementById('setSchoolName').value.trim();
         const admin_username = document.getElementById('setAdminUser').value.trim();
         const admin_password = document.getElementById('setAdminPass').value.trim();
@@ -474,38 +481,40 @@
         const updateData = { school_name, admin_username, admin_password };
         if (logoUrl) updateData.school_logo = logoUrl;
 
-        const { error } = await db.from('admin_settings').update(updateData).eq('id', 1);
+        const { error } = await client.from('admin_settings').update(updateData).eq('id', 1);
         if (error) return showAlert('خطأ: ' + error.message, true);
         showAlert('تم حفظ إعدادات المدرسة والمدير بنجاح ✅');
         loadSchoolBranding();
     }
 
     async function updateTeacherCredentials() {
+        const client = getDB();
         const id = document.getElementById('setSelectTeacher').value;
         const username = document.getElementById('setTcNewUser').value.trim();
         const password = document.getElementById('setTcNewPass').value.trim();
         if (!id || !username || !password) return showAlert('يرجى اختيار الأستاذ وكتابة اليوزر والباسورد', true);
 
-        const { error } = await db.from('teachers').update({ username, password }).eq('id', id);
+        const { error } = await client.from('teachers').update({ username, password }).eq('id', id);
         if (error) return showAlert('خطأ: ' + error.message, true);
         showAlert('تم تحديث حساب الأستاذ بنجاح ✅');
         loadSettingsData();
     }
 
     async function updateParentCredentials() {
+        const client = getDB();
         const id = document.getElementById('setSelectStudent').value;
         const parent_username = document.getElementById('setStNewUser').value.trim();
         const parent_password = document.getElementById('setStNewPass').value.trim();
         if (!id || !parent_username || !parent_password) return showAlert('يرجى اختيار الطالب وكتابة اليوزر والباسورد', true);
 
-        const { error } = await db.from('students').update({ parent_username, parent_password }).eq('id', id);
+        const { error } = await client.from('students').update({ parent_username, parent_password }).eq('id', id);
         if (error) return showAlert('خطأ: ' + error.message, true);
         showAlert('تم تحديث حساب ولي الأمر بنجاح ✅');
         loadSettingsData();
     }
 
-    // --- بقية الدوال (الطلاب، الملاك، الشعبة العلمية، الأساتذة، أولياء الأمور) ---
     async function saveStudent() {
+        const client = getDB();
         const full_name = document.getElementById('stName').value.trim();
         if (!full_name) return showAlert('يرجى كتابة اسم الطالب', true);
         showAlert('جاري رفع المستمسكات وحفظ البيانات...');
@@ -515,7 +524,7 @@
         const father_id_photo = await uploadDoc('fileFatherId');
         const other_docs_photo = await uploadDoc('fileOtherDoc');
 
-        const { error } = await db.from('students').insert([{
+        const { error } = await client.from('students').insert([{
             full_name,
             stage_name: document.getElementById('stStage').value.trim(),
             gender: document.getElementById('stGender').value,
@@ -536,10 +545,11 @@
     }
 
     async function searchStudents() {
+        const client = getDB();
         const q = document.getElementById('searchStudentInput').value.trim();
         const resDiv = document.getElementById('searchStudentResult');
-        if (!q) { resDiv.innerHTML = ''; return; }
-        const { data } = await db.from('students').select('*').ilike('full_name', `%${q}%`);
+        if (!q || !client) { resDiv.innerHTML = ''; return; }
+        const { data } = await client.from('students').select('*').ilike('full_name', `%${q}%`);
         if (!data || data.length === 0) { resDiv.innerHTML = '<p style="color:#64748b;">لا توجد نتائج مطابقة.</p>'; return; }
         
         resDiv.innerHTML = data.map(s => `
@@ -558,6 +568,7 @@
     }
 
     async function saveTeacher() {
+        const client = getDB();
         const full_name = document.getElementById('tcName').value.trim();
         if (!full_name) return showAlert('يرجى كتابة اسم الأستاذ', true);
         showAlert('جاري رفع المستمسكات وحفظ ملف الأستاذ...');
@@ -567,7 +578,7 @@
         const job_id_photo = await uploadDoc('fileTcJobId');
         const other_docs_photo = await uploadDoc('fileTcOther');
 
-        const { error } = await db.from('teachers').insert([{
+        const { error } = await client.from('teachers').insert([{
             full_name,
             specialization: document.getElementById('tcSpec').value.trim(),
             degree: document.getElementById('tcDegree').value,
@@ -586,9 +597,10 @@
     }
 
     async function saveSubject() {
+        const client = getDB();
         const subject_name = document.getElementById('subName').value.trim();
         if (!subject_name) return showAlert('يرجى كتابة اسم المادة', true);
-        await db.from('subjects').insert([{
+        await client.from('subjects').insert([{
             subject_name,
             stage_name: document.getElementById('subStage').value.trim(),
             teacher_name: document.getElementById('subTeacher').value.trim()
@@ -598,14 +610,16 @@
     }
 
     async function loadSubjects() {
-        const { data } = await db.from('subjects').select('*');
+        const client = getDB();
+        const { data } = await client.from('subjects').select('*');
         if (!data) return;
         document.getElementById('subjectsList').innerHTML = `<table><thead><tr><th>المادة</th><th>المرحلة</th><th>المدرس</th></tr></thead><tbody>` +
             data.map(s => `<tr><td>${s.subject_name}</td><td>${s.stage_name || '-'}</td><td>${s.teacher_name || '-'}</td></tr>`).join('') + `</tbody></table>`;
     }
 
     async function loadTeacherStudents() {
-        let query = db.from('students').select('*');
+        const client = getDB();
+        let query = client.from('students').select('*');
         if (loggedTeacher.assigned_stage) query = query.eq('stage_name', loggedTeacher.assigned_stage);
         const { data } = await query;
         const students = data || [];
@@ -623,7 +637,8 @@
     }
 
     async function markAtt(student_id, student_name, status) {
-        await db.from('attendance').insert([{
+        const client = getDB();
+        await client.from('attendance').insert([{
             student_id, student_name,
             stage_name: loggedTeacher.assigned_stage,
             subject_name: loggedTeacher.assigned_subject,
@@ -634,6 +649,7 @@
     }
 
     async function saveTeacherDraftGrade() {
+        const client = getDB();
         const sel = document.getElementById('tSelectStudent');
         if (!sel.value) return showAlert('اختر طالباً أولاً', true);
         const student_id = sel.value;
@@ -644,7 +660,7 @@
         const mid = parseFloat(document.getElementById('gMid').value) || 0;
         const effort = (((m1 + m2) / 2 + mid) / 2).toFixed(1);
 
-        await db.from('grades_summary').insert([{
+        await client.from('grades_summary').insert([{
             student_id, student_name,
             stage_name: loggedTeacher.assigned_stage,
             subject_name: loggedTeacher.assigned_subject,
@@ -657,14 +673,15 @@
     }
 
     async function exportGradesToMaster() {
+        const client = getDB();
         const tcPass = document.getElementById('exportTcPass').value.trim();
         const admPass = document.getElementById('exportAdminPass').value.trim();
         if (tcPass !== loggedTeacher.password) return showAlert('كلمة مرور الأستاذ غير صحيحة!', true);
 
-        const { data: adm } = await db.from('admin_settings').select('*').eq('id', 1).single();
+        const { data: adm } = await client.from('admin_settings').select('*').eq('id', 1).single();
         if (!adm || admPass !== adm.admin_password) return showAlert('كلمة مرور المدير غير صحيحة! لا يمكن التصدير.', true);
 
-        const { error } = await db.from('grades_summary')
+        const { error } = await client.from('grades_summary')
             .update({ is_exported: true })
             .eq('teacher_name', loggedTeacher.full_name)
             .eq('is_exported', false);
@@ -676,24 +693,26 @@
     }
 
     async function loadMasterGrades() {
-        const { data } = await db.from('grades_summary').select('*').eq('is_exported', true);
+        const client = getDB();
+        const { data } = await client.from('grades_summary').select('*').eq('is_exported', true);
         document.getElementById('masterGradesBody').innerHTML = (data || []).map(g => `
             <tr><td>${g.student_name}</td><td>${g.subject_name}</td><td>${g.daily_score}</td><td>${g.month1_score}</td><td>${g.month2_score}</td><td>${g.mid_year_score}</td><td><b>${g.annual_effort}</b></td><td>${g.teacher_name}</td></tr>
         `).join('');
     }
 
     async function loadParentView() {
+        const client = getDB();
         const s = loggedStudent;
         document.getElementById('parentStudentInfo').innerHTML = `
             <strong>اسم الطالب:</strong> ${s.full_name}<br>
             <strong>المرحلة:</strong> ${s.stage_name || '-'} | <strong>العمر:</strong> ${s.age || '-'}
         `;
-        const { data: grades } = await db.from('grades_summary').select('*').eq('student_id', s.id).eq('is_exported', true);
+        const { data: grades } = await client.from('grades_summary').select('*').eq('student_id', s.id).eq('is_exported', true);
         document.getElementById('parentGradesBody').innerHTML = (grades || []).map(g => `
             <tr><td>${g.subject_name}</td><td>${g.daily_score}</td><td>${g.month1_score}</td><td>${g.month2_score}</td><td>${g.mid_year_score}</td><td><b>${g.annual_effort}</b></td></tr>
         `).join('') || '<tr><td colspan="6">لا توجد درجات معتمدة منشورة بعد</td></tr>';
 
-        const { data: att } = await db.from('attendance').select('*').eq('student_id', s.id);
+        const { data: att } = await client.from('attendance').select('*').eq('student_id', s.id);
         document.getElementById('parentAttBody').innerHTML = (att || []).map(a => `
             <tr><td>${a.att_date}</td><td>${a.subject_name || '-'}</td><td>${a.status}</td></tr>
         `).join('') || '<tr><td colspan="3">لا توجد سجلات حضور مسجلة</td></tr>';
