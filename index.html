@@ -4,97 +4,270 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>نظام إدارة المدرسة الذكي</title>
-    <script src="https://jsdelivr.net"></script>
+    <script src="https://unpkg.com"></script>
     <style>
-        body { font-family: Tahoma, Arial, sans-serif; background: #f4f7f6; margin: 0; padding: 20px; }
-        .container { max-width: 900px; margin: auto; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
-        h1 { color: #2c3e50; text-align: center; }
-        .card { border: 1px solid #e0e0e0; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
-        input, select, button { padding: 10px; margin: 5px 0; width: 100%; box-sizing: border-box; border-radius: 5px; border: 1px solid #ccc; }
-        button { background: #27ae60; color: white; border: none; font-weight: bold; cursor: pointer; }
-        button:hover { background: #219150; }
-        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-        th, td { border: 1px solid #ddd; padding: 10px; text-align: center; }
-        th { background: #2c3e50; color: white; }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Arial, sans-serif; 
+            background: #eef2f5; 
+            margin: 0; 
+            padding: 15px; 
+            font-size: 18px;
+        }
+        .container { 
+            max-width: 560px; /* نافذة مدمجة وأنيقة في المنتصف */
+            margin: auto; 
+            background: white; 
+            padding: 22px; 
+            border-radius: 14px; 
+            box-shadow: 0 4px 18px rgba(0,0,0,0.09); 
+        }
+        h1 { 
+            color: #1e293b; 
+            text-align: center; 
+            font-size: 24px; 
+            margin-bottom: 18px;
+        }
+        /* شريط التنقل بين الصفحات */
+        .nav-tabs {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            background: #f1f5f9;
+            padding: 6px;
+            border-radius: 10px;
+        }
+        .nav-btn {
+            flex: 1;
+            padding: 10px 5px;
+            background: transparent;
+            color: #475569;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            margin: 0;
+        }
+        .nav-btn.active {
+            background: #2563eb;
+            color: white;
+        }
+        .page { display: none; }
+        .page.active { display: block; }
+        
+        h3 { font-size: 20px; color: #1e293b; margin-top: 0; margin-bottom: 14px; }
+        label { display: block; margin-top: 10px; font-weight: bold; color: #334155; font-size: 17px; }
+        input, select, button { 
+            padding: 12px 14px; 
+            margin: 6px 0; 
+            width: 100%; 
+            box-sizing: border-box; 
+            border-radius: 8px; 
+            border: 1px solid #94a3b8; 
+            font-size: 18px; 
+        }
+        .btn-primary { background: #16a34a; color: white; border: none; font-weight: bold; cursor: pointer; margin-top: 14px; }
+        .btn-primary:hover { background: #15803d; }
+        .btn-next { background: #2563eb; color: white; border: none; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 17px; }
+        th, td { border: 1px solid #cbd5e1; padding: 10px 6px; text-align: center; }
+        th { background: #1e293b; color: white; }
+        .status-msg { padding: 10px; border-radius: 8px; margin-top: 10px; text-align: center; font-weight: bold; display: none; }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <h1>🏫 نظام إدارة المدرسة والسعي السنوي</h1>
+    <h1>🏫 نظام إدارة المدرسة</h1>
 
-    <!-- قسم إضافة مرحلة دراسية -->
-    <div class="card">
-        <h3>1. إضافة مرحلة دراسية جديدة</h3>
-        <input type="text" id="stageName" placeholder="مثال: الأول المتوسط، الرابع العلمي...">
-        <button onclick="addStage()">حفظ المرحلة</button>
+    <!-- أزرار التنقل بين الصفحات -->
+    <div class="nav-tabs">
+        <button class="nav-btn active" id="tab-stages" onclick="showPage('stages')">1. المراحل والمواد</button>
+        <button class="nav-btn" id="tab-students" onclick="showPage('students')">2. تسجيل الطلاب</button>
+        <button class="nav-btn" id="tab-grades" onclick="showPage('grades')">3. الدرجات والسعي</button>
     </div>
 
-    <!-- قسم إضافة طالب -->
-    <div class="card">
-        <h3>2. تسجيل طالب جديد</h3>
-        <input type="text" id="studentName" placeholder="اسم الطالب الرباعي">
-        <input type="text" id="parentPhone" placeholder="رقم هاتف ولي الأمر">
-        <button onclick="addStudent()">إضافة الطالب</button>
+    <div id="msgBox" class="status-msg"></div>
+
+    <!-- الصفحة 1: المراحل والمواد -->
+    <div id="page-stages" class="page active">
+        <h3>الخطوة 1: إضافة مرحلة دراسية</h3>
+        <label>اسم المرحلة:</label>
+        <input type="text" id="stageName" placeholder="مثال: الخامس الابتدائي">
+        <button class="btn-primary" onclick="addStage()">حفظ المرحلة والانتقال للطلاب ⬅️</button>
+
+        <hr style="margin: 20px 0; border: 0; border-top: 1px solid #e2e8f0;">
+        <h3>إضافة مادة دراسية</h3>
+        <label>اسم المادة:</label>
+        <input type="text" id="subjectName" placeholder="مثال: الرياضيات، اللغة العربية...">
+        <button class="btn-next" onclick="addSubject()">حفظ المادة</button>
     </div>
 
-    <!-- عرض الطلاب المسجلين -->
-    <div class="card">
-        <h3>📋 قائمة الطلاب المسجلين في قاعدة البيانات</h3>
-        <button onclick="loadStudents()" style="background:#2980b9;">تحديث القائمة</button>
+    <!-- الصفحة 2: تسجيل الطلاب -->
+    <div id="page-students" class="page">
+        <h3>الخطوة 2: تسجيل بيانات الطالب</h3>
+        <label>اسم الطالب الرباعي:</label>
+        <input type="text" id="studentName" placeholder="اكتب اسم الطالب هنا">
+        <label>هاتف ولي الأمر:</label>
+        <input type="text" id="parentPhone" placeholder="0780...">
+        <button class="btn-primary" onclick="addStudent()">حفظ الطالب ✅</button>
+
         <table>
             <thead>
                 <tr>
-                    <th>الرقم</th>
+                    <th>ت</th>
                     <th>اسم الطالب</th>
-                    <th>هاتف ولي الأمر</th>
+                    <th>الهاتف</th>
                 </tr>
             </thead>
             <tbody id="studentsTable"></tbody>
         </table>
+        <button class="btn-next" onclick="showPage('grades')">الانتقال إلى إدخال الدرجات ⬅️</button>
+    </div>
+
+    <!-- الصفحة 3: الدرجات وحساب السعي السنوي -->
+    <div id="page-grades" class="page">
+        <h3>الخطوة 3: حساب السعي السنوي</h3>
+        <label>اختر الطالب:</label>
+        <select id="selectStudent"></select>
+
+        <label>اختر المادة:</label>
+        <select id="selectSubject"></select>
+
+        <label>معدل الفصل الأول:</label>
+        <input type="number" id="term1" placeholder="من 100" oninput="calcEffort()">
+
+        <label>درجة نصف السنة:</label>
+        <input type="number" id="midYear" placeholder="من 100" oninput="calcEffort()">
+
+        <label>معدل الفصل الثاني:</label>
+        <input type="number" id="term2" placeholder="من 100" oninput="calcEffort()">
+
+        <div style="background: #f0fdf4; border: 2px solid #16a34a; padding: 12px; border-radius: 8px; margin-top: 12px; text-align: center;">
+            السعي السنوي المحسوب: <strong id="effortResult" style="font-size: 22px; color: #15803d;">0</strong>
+        </div>
+
+        <button class="btn-primary" onclick="saveEffort()">حفظ السعي السنوي في قاعدة البيانات 💾</button>
     </div>
 </div>
 
 <script>
-    // إعدادات الربط مع Supabase
+    // إعدادات الاتصال بقاعدة بياناتك في Supabase
     const SUPABASE_URL = 'https://supabase.co';
     const SUPABASE_KEY = 'sb_publishable_ImKWOviF5IoxIPhD1VLiMg_x14gcfIe';
-    const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-    // إضافة مرحلة
-    async function addStage() {
-        const name = document.getElementById('stageName').value;
-        if (!name) return alert('يرجى كتابة اسم المرحلة');
-        const { error } = await supabaseClient.from('stages').insert([{ stage_name: name }]);
-        if (error) alert('خطأ: ' + error.message);
-        else { alert('تمت إضافة المرحلة بنجاح!'); document.getElementById('stageName').value = ''; }
+    // دالة إظهار التنبيهات
+    function notify(text, isError = false) {
+        const box = document.getElementById('msgBox');
+        box.style.display = 'block';
+        box.style.background = isError ? '#fee2e2' : '#dcfce7';
+        box.style.color = isError ? '#991b1b' : '#166534';
+        box.innerText = text;
+        setTimeout(() => { box.style.display = 'none'; }, 3500);
     }
 
-    // إضافة طالب
+    // دالة التنقل بين الصفحات
+    function showPage(pageName) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById('page-' + pageName).classList.add('active');
+        document.getElementById('tab-' + pageName).classList.add('active');
+        
+        if (pageName === 'students') loadStudents();
+        if (pageName === 'grades') loadDropdowns();
+    }
+
+    // 1. إضافة مرحلة والانتقال تلقائياً لصفحة الطلاب
+    async function addStage() {
+        const stage_name = document.getElementById('stageName').value.trim();
+        if (!stage_name) return notify('يرجى كتابة اسم المرحلة أولاً', true);
+        
+        const { error } = await db.from('stages').insert([{ stage_name }]);
+        if (error) return notify('خطأ في الحفظ: ' + error.message, true);
+        
+        document.getElementById('stageName').value = '';
+        notify('تم حفظ المرحلة بنجاح! جاري الانتقال...');
+        setTimeout(() => showPage('students'), 800);
+    }
+
+    // إضافة مادة دراسية
+    async function addSubject() {
+        const subject_name = document.getElementById('subjectName').value.trim();
+        if (!subject_name) return notify('يرجى كتابة اسم المادة', true);
+        
+        const { error } = await db.from('subjects').insert([{ subject_name }]);
+        if (error) return notify('خطأ: ' + error.message, true);
+        
+        document.getElementById('subjectName').value = '';
+        notify('تم حفظ المادة الدراسية بنجاح!');
+    }
+
+    // 2. إضافة طالب
     async function addStudent() {
-        const full_name = document.getElementById('studentName').value;
-        const parent_phone = document.getElementById('parentPhone').value;
-        if (!full_name) return alert('يرجى كتابة اسم الطالب');
-        const { error } = await supabaseClient.from('students').insert([{ full_name, parent_phone }]);
-        if (error) alert('خطأ: ' + error.message);
-        else {
-            alert('تم تسجيل الطالب بنجاح!');
-            document.getElementById('studentName').value = '';
-            document.getElementById('parentPhone').value = '';
-            loadStudents();
+        const full_name = document.getElementById('studentName').value.trim();
+        const parent_phone = document.getElementById('parentPhone').value.trim();
+        if (!full_name) return notify('يرجى كتابة اسم الطالب', true);
+        
+        const { error } = await db.from('students').insert([{ full_name, parent_phone }]);
+        if (error) return notify('خطأ: ' + error.message, true);
+        
+        document.getElementById('studentName').value = '';
+        document.getElementById('parentPhone').value = '';
+        notify('تم تسجيل الطالب بنجاح!');
+        loadStudents();
+    }
+
+    // جلب قائمة الطلاب
+    async function loadStudents() {
+        const { data, error } = await db.from('students').select('*').order('id', { ascending: false });
+        if (error) return;
+        document.getElementById('studentsTable').innerHTML = data.map(s => 
+            `<tr><td>${s.id}</td><td>${s.full_name}</td><td>${s.parent_phone || '-'}</td></tr>`
+        ).join('');
+    }
+
+    // جلب الطلاب والمواد للقوائم المنسدلة في صفحة الدرجات
+    async function loadDropdowns() {
+        const { data: students } = await db.from('students').select('*');
+        const { data: subjects } = await db.from('subjects').select('*');
+        
+        if (students) {
+            document.getElementById('selectStudent').innerHTML = students.map(s => `<option value="${s.id}">${s.full_name}</option>`).join('');
+        }
+        if (subjects) {
+            document.getElementById('selectSubject').innerHTML = subjects.map(sub => `<option value="${sub.id}">${sub.subject_name}</option>`).join('');
         }
     }
 
-    // جلب الطلاب
-    async function loadStudents() {
-        const { data, error } = await supabaseClient.from('students').select('*').order('id', { ascending: false });
-        if (error) return console.error(error);
-        const tbody = document.getElementById('studentsTable');
-        tbody.innerHTML = data.map(s => `<tr><td>${s.id}</td><td>${s.full_name}</td><td>${s.parent_phone || '-'}</td></tr>`).join('');
+    // حساب السعي السنوي تلقائياً أثناء الكتابة
+    function calcEffort() {
+        const t1 = parseFloat(document.getElementById('term1').value) || 0;
+        const mid = parseFloat(document.getElementById('midYear').value) || 0;
+        const t2 = parseFloat(document.getElementById('term2').value) || 0;
+        const effort = ((t1 + mid + t2) / 3).toFixed(1);
+        document.getElementById('effortResult').innerText = effort;
     }
 
-    // تحميل البيانات عند فتح الصفحة
-    loadStudents();
+    // حفظ السعي السنوي في قاعدة البيانات
+    async function saveEffort() {
+        const student_id = document.getElementById('selectStudent').value;
+        const subject_id = document.getElementById('selectSubject').value;
+        const term1_avg = parseFloat(document.getElementById('term1').value) || 0;
+        const mid_year_score = parseFloat(document.getElementById('midYear').value) || 0;
+        const term2_avg = parseFloat(document.getElementById('term2').value) || 0;
+        const annual_effort = parseFloat(document.getElementById('effortResult').innerText) || 0;
+
+        if (!student_id || !subject_id) return notify('يرجى إضافة طالب ومادة أولاً', true);
+
+        const { error } = await db.from('final_results').insert([{
+            student_id, subject_id, term1_avg, mid_year_score, term2_avg, annual_effort
+        }]);
+
+        if (error) return notify('خطأ في الحفظ: ' + error.message, true);
+        notify('تم حفظ السعي السنوي بنجاح في قاعدة البيانات!');
+    }
 </script>
 
 </body>
