@@ -51,10 +51,10 @@
                     
                     <div class="student-top-layout">
                         <div class="student-fields-area">
-                            <div><label>الاسم الثلاثي واللقب:</label><input type="text" id="stName"></div>
+                            <div><label>الاسم الثلاثي واللقب:</label><input type="text" id="stName" oninput="updateStudentResultHeader()"></div>
                             <div class="row-2">
-                                <div><label>المرحلة الدراسية:</label><select id="stStage"></select></div>
-                                <div><label>الشعبة:</label><select id="stSection"></select></div>
+                                <div><label>المرحلة الدراسية:</label><select id="stStage" onchange="updateStudentResultHeader()"></select></div>
+                                <div><label>الشعبة:</label><select id="stSection" onchange="updateStudentResultHeader()"></select></div>
                             </div>
                             <div class="row-3">
                                 <div><label>الجنس:</label><select id="stGender"><option>ذكر</option><option>أنثى</option></select></div>
@@ -90,6 +90,22 @@
                     <div class="no-print" style="display:flex; gap:6px;">
                         <button type="button" class="btn-sm" style="background:#2563eb;" onclick="togglePaneFullscreen('pane-st-left', this)">⛶ شاشة كاملة</button>
                         <button type="button" class="btn-sm" style="background:#0f172a;" onclick="printElement('pane-st-left')">طباعة النتيجة 🖨️</button>
+                    </div>
+                </div>
+
+                <!-- ترويسة معلومات الطالب الأساسية أعلى الجدول (تظهر في الشاشة الكاملة والطباعة دائماً) -->
+                <div id="studentResultHeaderCard" style="background:#eff6ff; border:2px solid #93c5fd; border-radius:10px; padding:10px 14px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                    <div>
+                        <span style="color:#475569; font-size:13px;">اسم الطالب:</span>
+                        <strong id="resHeaderName" style="font-size:17px; color:#0f172a; margin-right:4px;">طالب جديد</strong>
+                    </div>
+                    <div>
+                        <span style="color:#475569; font-size:13px;">المرحلة:</span>
+                        <strong id="resHeaderStage" style="font-size:16px; color:#1e40af; margin-right:4px;">-</strong>
+                    </div>
+                    <div>
+                        <span style="color:#475569; font-size:13px;">الشعبة:</span>
+                        <strong id="resHeaderSection" style="font-size:16px; color:#15803d; margin-right:4px;">-</strong>
                     </div>
                 </div>
 
