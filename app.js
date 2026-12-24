@@ -10,6 +10,8 @@ let cachedStages = [];
 let cachedSections = [];
 let cachedSubjects = [];
 let cachedTeachers = [];
+let cachedStageFees = [];
+let cachedFinanceTxs = [];
 
 let currentStage = 'السادس';
 let currentSection = 'أ';
@@ -122,42 +124,21 @@ function exitAllFullscreenPanes() {
     s.onload = async function() {
         db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         await syncAllLookups();
-        await updateGlobalStatsStrip();
         activeStudentCardStage = document.getElementById('stStage').value || currentStage;
         renderStudentCardStagePills();
         renderStudentGradesGrid([]);
         updateStudentResultHeader();
+        setTodayDatesForFinance();
     };
     document.head.appendChild(s);
 })();
 
-// تحديث شريط الإحصائيات الموحد في سطر واحد تحت شريط الأزرار الرئيسية
-async function updateGlobalStatsStrip(preloadedStudents = null) {
-    const strip = document.getElementById('globalStatsStrip');
-    if (!strip || !db) return;
-
-    let studentsList = preloadedStudents;
-    if (!studentsList) {
-        const { data } = await db.from('students').select('id, stage_name, section_name');
-        studentsList = data || [];
-    }
-
-    let html = '<span class="stat-chip total-chip">👥 المجموع الكلي: ' + studentsList.length + ' طالب</span>';
-
-    cachedStages.forEach(st => {
-        const inStage = studentsList.filter(s => normalizeArabic(s.stage_name) === normalizeArabic(st.stage_name));
-        const secParts = cachedSections.map(sec => {
-            const cnt = inStage.filter(s => (s.section_name || 'أ').trim() === sec.section_name).length;
-            return cnt > 0 ? (sec.section_name + ': ' + cnt) : null;
-        }).filter(Boolean).join('، ');
-
-        html += '<span class="stat-chip">' +
-            '<b style="color:#1e40af;">' + st.stage_name + ': ' + inStage.length + '</b>' +
-            (secParts ? ' <span style="color:#475569; font-size:12px;">(' + secParts + ')</span>' : '') +
-        '</span>';
-    });
-
-    strip.innerHTML = html;
+function setTodayDatesForFinance() {
+    const today = new Date().toISOString().split('T')[0];
+    const incDate = document.getElementById('finIncomeDate');
+    const expDate = document.getElementById('finExpenseDate');
+    if (incDate && !incDate.value) incDate.value = today;
+    if (expDate && !expDate.value) expDate.value = today;
 }
 
 function showAlert(msg, isErr = false) {
@@ -203,6 +184,11 @@ function toEnglishDigits(str) {
     return str.toString().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 }
 
+function formatMoney(num) {
+    const n = parseFloat(num) || 0;
+    return n.toLocaleString('en-US');
+}
+
 function previewLocalImage(input, imgId) {
     if (input.files && input.files[0]) {
         const reader = new FileReader();
@@ -225,8 +211,6 @@ function switchTab(tabName) {
     document.getElementById('sec-' + tabName).classList.add('active');
     document.getElementById('tab-' + tabName).classList.add('active');
 
-    updateGlobalStatsStrip();
-
     if (tabName === 'students') {
         activeStudentCardStage = document.getElementById('stStage').value || currentStage;
         renderStudentCardStagePills();
@@ -236,6 +220,8 @@ function switchTab(tabName) {
     if (tabName === 'teachers') loadTeachersList();
     if (tabName === 'subjects') initSubjectsTab();
     if (tabName === 'results') initResultsTab();
+    if (tabName === 'finance') initFinanceTab();
+    if (tabName === 'backup') initBackupTab();
 }
 
 async function uploadPhoto(fileInputId) {
@@ -281,7 +267,7 @@ async function syncAllLookups() {
     const secOptions = cachedSections.map(s => '<option value="' + s.section_name + '">شعبة ' + s.section_name + '</option>').join('');
     const subOptions = cachedSubjects.map(s => '<option value="' + s.subject_name + '">' + s.subject_name + '</option>').join('');
 
-    ['stStage', 'subTabStageSelect'].forEach(id => {
+    ['stStage', 'subTabStageSelect', 'finStageSelect'].forEach(id => {
         const el = document.getElementById(id);
         if (el) {
             const prev = el.value;
@@ -376,7 +362,6 @@ async function quickAddStageFromStudentCard() {
     const clean = name.trim();
     await db.from('stages').insert([{ stage_name: clean }]);
     await syncAllLookups();
-    await updateGlobalStatsStrip();
     document.getElementById('stStage').value = clean;
     await switchStudentCardStage(clean);
     showAlert('✅ تمت إضافة مرحلة (' + clean + ') وتفعيلها للطالب');
@@ -420,7 +405,6 @@ async function deleteStudentRecord(studentId, studentName) {
     if (!db || !confirm('هل أنت متأكد من حذف قيد الطالب (' + studentName + ') نهائياً؟')) return;
     await db.from('students').delete().eq('id', studentId);
     showAlert('تم حذف قيد الطالب (' + studentName + ') بنجاح');
-    await updateGlobalStatsStrip();
     searchStudentsLive();
     if (document.getElementById('editingStudentId').value == studentId) resetStudentForm();
 }
@@ -608,13 +592,12 @@ async function saveStudentAndGrades() {
 
     btn.disabled = false;
     btn.innerText = 'حفظ درجات المرحلة والبطاقة والانتقال للقيد التالي ⏭️';
-    await updateGlobalStatsStrip();
     resetStudentForm();
     showAlert('✅ تم حفظ البطاقة ودرجات مرحلة (' + targetStage + ') بنجاح! جاهز للقيد التالي');
 }
 
 // =========================================================================
-// الواجهة 2: تفاصيل الشُعب والمراحل
+// الواجهة 2: تفاصيل الشُعب والمراحل (بطاقات ومستطيلات إحصاء المراحل والشُعب حصراً)
 // =========================================================================
 
 async function loadSectionsDashboard() {
@@ -623,7 +606,27 @@ async function loadSectionsDashboard() {
     const { data: allStudents } = await db.from('students').select('*').order('full_name');
     const studentsList = allStudents || [];
 
-    await updateGlobalStatsStrip(studentsList);
+    const totalBadge = document.getElementById('totalSchoolStudentsBadge');
+    if (totalBadge) totalBadge.innerText = 'إجمالي طلاب المدرسة: ' + studentsList.length;
+
+    const rectContainer = document.getElementById('stagesRectanglesContainer');
+    if (rectContainer) {
+        rectContainer.innerHTML = cachedStages.map(st => {
+            const inStage = studentsList.filter(s => normalizeArabic(s.stage_name) === normalizeArabic(st.stage_name));
+            const secsHtml = cachedSections.map(sec => {
+                const cnt = inStage.filter(s => (s.section_name || 'أ').trim() === sec.section_name).length;
+                return '<span class="sec-mini-pill">شعبة ' + sec.section_name + ': <b>' + cnt + '</b></span>';
+            }).join('');
+
+            return '<div class="stage-stat-rect">' +
+                '<div class="stage-stat-rect-head">' +
+                    '<span>🎓 مرحلة ' + st.stage_name + '</span>' +
+                    '<span class="stage-stat-badge">' + inStage.length + ' طالب</span>' +
+                '</div>' +
+                '<div>' + secsHtml + '</div>' +
+            '</div>';
+        }).join('');
+    }
 
     const stagesBar = document.getElementById('stagesButtonsBar');
     stagesBar.innerHTML = cachedStages.map(st => {
@@ -695,7 +698,7 @@ async function renderSectionTable(stageName, secName, stageStudents) {
     const students = stageStudents.filter(s => (s.section_name || 'أ').trim() === secName);
 
     document.getElementById('sectionSheetTitle').innerText = '📋 سجل درجات: مرحلة (' + stageName + ') — شعبة (' + secName + ')';
-    document.getElementById('sectionStudentCountBadge').innerText = 'العدد: ' + students.length;
+    document.getElementById('sectionStudentCountBadge').innerText = 'عدد الشعبة: ' + students.length;
 
     const { data: allGrades } = await db.from('student_grades').select('*');
     const gradesList = allGrades || [];
@@ -1016,7 +1019,6 @@ async function quickAddStudentFromSubTab() {
     if (error) return showAlert('خطأ: ' + error.message, true);
 
     input.value = '';
-    await updateGlobalStatsStrip();
     showAlert('✅ تمت إضافة الطالب (' + full_name + ') إلى مرحلة (' + stage_name + ') — شعبة (' + section_name + ')');
     await renderSubjectBulkTable();
 }
@@ -1137,7 +1139,6 @@ async function saveBulkSubjectGrades() {
     btn.innerText = 'حفظ الإضافات والتعديلات لجميع الطلاب 💾';
     showAlert('✅ تم حفظ درجات مادة (' + subjectName + ') لجميع الطلاب بنجاح!');
 }
-
 // =========================================================================
 // الواجهة 5: نافذة النتائج النهائية
 // =========================================================================
@@ -1344,4 +1345,419 @@ async function generateResultsReport() {
 
     html += '</tbody></table>';
     wrap.innerHTML = html;
+}
+
+// =========================================================================
+// الواجهة 6: القسم المالي (أقساط المراحل والدفعات + الرواتب والمشتريات + الإحصاء)
+// =========================================================================
+
+async function initFinanceTab() {
+    if (!db) return;
+    await syncAllLookups();
+    setTodayDatesForFinance();
+
+    const [feesRes, txRes, tcRes] = await Promise.all([
+        db.from('stage_fees').select('*'),
+        db.from('financial_transactions').select('*').order('tx_date', { ascending: false }).order('id', { ascending: false }),
+        db.from('teachers').select('*').order('full_name')
+    ]);
+
+    cachedStageFees = feesRes.data || [];
+    cachedFinanceTxs = txRes.data || [];
+    cachedTeachers = tcRes.data || [];
+
+    loadSelectedStageFee();
+
+    const tcDrop = document.getElementById('finTeacherDropdown');
+    if (tcDrop) {
+        tcDrop.innerHTML = '<option value="">-- اختر مدرساً من القائمة --</option>' +
+            cachedTeachers.map(t => '<option value="' + t.full_name + '">' + t.full_name + ' (' + (t.assigned_subject || '') + ')</option>').join('');
+    }
+
+    renderFinanceSummaryStats();
+    renderFinanceTransactionsTable();
+}
+
+function loadSelectedStageFee() {
+    const stName = document.getElementById('finStageSelect').value;
+    const found = cachedStageFees.find(f => normalizeArabic(f.stage_name) === normalizeArabic(stName));
+    document.getElementById('finStageAnnualFee').value = found ? found.annual_fee : '';
+    document.getElementById('finStageInstallments').value = found ? found.installments_count : 4;
+}
+
+async function saveStageFeeConfig() {
+    if (!db) return;
+    const stage_name = document.getElementById('finStageSelect').value;
+    const annual_fee = parseFloat(toEnglishDigits(document.getElementById('finStageAnnualFee').value)) || 0;
+    const installments_count = parseInt(toEnglishDigits(document.getElementById('finStageInstallments').value)) || 1;
+
+    const existing = cachedStageFees.find(f => normalizeArabic(f.stage_name) === normalizeArabic(stage_name));
+    if (existing) {
+        await db.from('stage_fees').update({ annual_fee, installments_count }).eq('id', existing.id);
+    } else {
+        await db.from('stage_fees').insert([{ stage_name, annual_fee, installments_count }]);
+    }
+
+    showAlert('✅ تم حفظ قسط وعدد دفعات مرحلة (' + stage_name + ') بنجاح!');
+    await initFinanceTab();
+}
+
+async function searchFinanceStudent() {
+    if (!db) return;
+    const rawQ = document.getElementById('finStudentSearch').value.trim();
+    const drop = document.getElementById('finStudentDropdown');
+    if (!rawQ) { drop.innerHTML = ''; return; }
+
+    const { data } = await db.from('students').select('*').order('full_name');
+    const normQ = normalizeArabic(rawQ);
+    const matches = (data || []).filter(s => normalizeArabic(s.full_name).includes(normQ));
+
+    if (matches.length === 0) {
+        drop.innerHTML = '<p style="color:#64748b; font-size:12px; margin:4px 0 0 0;">لا يوجد طالب مطابق.</p>';
+        return;
+    }
+
+    drop.innerHTML = matches.slice(0, 6).map(s =>
+        '<div style="background:#fff; border:1px solid #86efac; padding:6px 10px; border-radius:6px; margin-top:4px; display:flex; justify-content:space-between; align-items:center;">' +
+            '<span><b>' + s.full_name + '</b> (' + (s.stage_name || '-') + ')</span>' +
+            '<button type="button" class="btn-sm" style="background:#16a34a;" onclick="selectFinanceStudent(' + s.id + ', \'' + s.full_name + '\', \'' + (s.stage_name || '') + '\')">اختيار ✅</button>' +
+        '</div>'
+    ).join('');
+}
+
+function selectFinanceStudent(id, name, stageName) {
+    document.getElementById('finSelectedStudentId').value = id;
+    document.getElementById('finStudentSearch').value = name;
+    document.getElementById('finStudentDropdown').innerHTML = '';
+
+    const feeCfg = cachedStageFees.find(f => normalizeArabic(f.stage_name) === normalizeArabic(stageName));
+    const totalFee = feeCfg ? parseFloat(feeCfg.annual_fee) : 0;
+    const reqInstallments = feeCfg ? parseInt(feeCfg.installments_count) : 1;
+
+    const studentTxs = cachedFinanceTxs.filter(t => t.tx_type === 'INCOME' && t.student_id === id);
+    const paidSum = studentTxs.reduce((acc, item) => acc + (parseFloat(item.amount) || 0), 0);
+    const remaining = Math.max(0, totalFee - paidSum);
+    const nextInstNo = studentTxs.length + 1;
+
+    document.getElementById('finInstallmentNo').value = nextInstNo;
+    if (remaining > 0 && reqInstallments > 0) {
+        document.getElementById('finIncomeAmount').value = Math.round(totalFee / reqInstallments);
+    }
+
+    const infoBox = document.getElementById('finStudentBalanceInfo');
+    infoBox.style.display = 'block';
+    infoBox.dataset.stageName = stageName;
+    infoBox.innerHTML =
+        '<div><b>👤 الطالب:</b> ' + name + ' | <b>المرحلة:</b> ' + stageName + '</div>' +
+        '<div style="margin-top:4px; display:flex; flex-wrap:wrap; gap:10px;">' +
+            '<span>💰 القسط الكلي: <b>' + formatMoney(totalFee) + '</b></span>' +
+            '<span style="color:#15803d;">✅ المدفوع: <b>' + formatMoney(paidSum) + '</b></span>' +
+            '<span style="color:#dc2626;">⏳ المتبقي: <b>' + formatMoney(remaining) + '</b></span>' +
+            '<span style="color:#1e40af;">🔢 الدفعات المسددة: <b>' + studentTxs.length + ' من ' + reqInstallments + '</b></span>' +
+        '</div>';
+}
+
+async function saveStudentIncomeTx() {
+    if (!db) return;
+    const student_id = parseInt(document.getElementById('finSelectedStudentId').value) || null;
+    const person_name = document.getElementById('finStudentSearch').value.trim();
+    const amount = parseFloat(toEnglishDigits(document.getElementById('finIncomeAmount').value)) || 0;
+    const installment_no = parseInt(toEnglishDigits(document.getElementById('finInstallmentNo').value)) || 1;
+    const tx_date = document.getElementById('finIncomeDate').value || new Date().toISOString().split('T')[0];
+    const notes = document.getElementById('finIncomeNotes').value.trim();
+    const stage_name = document.getElementById('finStudentBalanceInfo').dataset.stageName || '';
+
+    if (!person_name || amount <= 0) return showAlert('يرجى اختيار الطالب وإدخال مبلغ الدفعة!', true);
+
+    const { error } = await db.from('financial_transactions').insert([{
+        tx_type: 'INCOME',
+        category: 'أقساط دراسية',
+        student_id,
+        person_name,
+        stage_name,
+        installment_no,
+        amount,
+        tx_date,
+        notes
+    }]);
+
+    if (error) return showAlert('خطأ: ' + error.message, true);
+
+    document.getElementById('finIncomeAmount').value = '';
+    document.getElementById('finIncomeNotes').value = '';
+    showAlert('✅ تم تسجيل قبض الدفعة المالية بنجاح!');
+    await initFinanceTab();
+    if (student_id) selectFinanceStudent(student_id, person_name, stage_name);
+}
+
+function toggleExpenseTeacherSelect() {
+    const cat = document.getElementById('finExpenseCat').value;
+    document.getElementById('finTeacherSelectWrap').style.display = cat === 'راتب مدرس / موظف' ? 'block' : 'none';
+}
+
+function fillTeacherNameToExpense() {
+    const val = document.getElementById('finTeacherDropdown').value;
+    if (val) document.getElementById('finExpensePerson').value = val;
+}
+
+async function saveExpenseTx() {
+    if (!db) return;
+    const category = document.getElementById('finExpenseCat').value;
+    const person_name = document.getElementById('finExpensePerson').value.trim();
+    const amount = parseFloat(toEnglishDigits(document.getElementById('finExpenseAmount').value)) || 0;
+    const tx_date = document.getElementById('finExpenseDate').value || new Date().toISOString().split('T')[0];
+    const notes = document.getElementById('finExpenseNotes').value.trim();
+
+    if (!person_name || amount <= 0) return showAlert('يرجى إدخال اسم المستلم/البيان ومبلغ الصرف!', true);
+
+    const { error } = await db.from('financial_transactions').insert([{
+        tx_type: 'EXPENSE',
+        category,
+        person_name,
+        amount,
+        tx_date,
+        notes
+    }]);
+
+    if (error) return showAlert('خطأ: ' + error.message, true);
+
+    document.getElementById('finExpensePerson').value = '';
+    document.getElementById('finExpenseAmount').value = '';
+    document.getElementById('finExpenseNotes').value = '';
+    showAlert('✅ تم تسجيل سند الصرف بنجاح!');
+    await initFinanceTab();
+}
+
+async function deleteFinanceTx(id) {
+    if (!db || !confirm('هل تريد حذف هذا القيد المالي نهائياً؟')) return;
+    await db.from('financial_transactions').delete().eq('id', id);
+    showAlert('تم حذف القيد المالي');
+    await initFinanceTab();
+}
+
+function renderFinanceSummaryStats() {
+    const now = new Date();
+    const todayStr = now.toISOString().split('T')[0];
+    const currentMonthPrefix = todayStr.substring(0, 7);
+    const currentYearPrefix = todayStr.substring(0, 4);
+
+    let dayIn = 0, dayOut = 0;
+    let monthIn = 0, monthOut = 0;
+    let yearIn = 0, yearOut = 0;
+
+    cachedFinanceTxs.forEach(t => {
+        const amt = parseFloat(t.amount) || 0;
+        const d = t.tx_date || '';
+        const isInc = t.tx_type === 'INCOME';
+
+        if (d === todayStr) {
+            if (isInc) dayIn += amt; else dayOut += amt;
+        }
+        if (d.startsWith(currentMonthPrefix)) {
+            if (isInc) monthIn += amt; else monthOut += amt;
+        }
+        if (d.startsWith(currentYearPrefix)) {
+            if (isInc) yearIn += amt; else yearOut += amt;
+        }
+    });
+
+    const box = document.getElementById('financeSummaryCards');
+    box.innerHTML =
+        '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px;">' +
+            '<div style="background:#f8fafc; border:2px solid #93c5fd; border-radius:10px; padding:10px;">' +
+                '<div style="font-weight:bold; color:#1e3a8a; border-bottom:1px solid #cbd5e1; padding-bottom:4px; margin-bottom:6px;">📅 إحصائية اليوم (' + todayStr + ')</div>' +
+                '<div style="color:#15803d;">مدخولات اليوم: <b>' + formatMoney(dayIn) + '</b></div>' +
+                '<div style="color:#dc2626;">مصروفات اليوم: <b>' + formatMoney(dayOut) + '</b></div>' +
+                '<div style="color:#0f172a; margin-top:4px; border-top:1px dashed #cbd5e1; padding-top:4px;">الصافي اليومي: <b>' + formatMoney(dayIn - dayOut) + '</b></div>' +
+            '</div>' +
+            '<div style="background:#f8fafc; border:2px solid #86efac; border-radius:10px; padding:10px;">' +
+                '<div style="font-weight:bold; color:#166534; border-bottom:1px solid #cbd5e1; padding-bottom:4px; margin-bottom:6px;">🗓️ إحصائية الشهر الحالي (' + currentMonthPrefix + ')</div>' +
+                '<div style="color:#15803d;">مدخولات الشهر: <b>' + formatMoney(monthIn) + '</b></div>' +
+                '<div style="color:#dc2626;">مصروفات الشهر: <b>' + formatMoney(monthOut) + '</b></div>' +
+                '<div style="color:#0f172a; margin-top:4px; border-top:1px dashed #cbd5e1; padding-top:4px;">الصافي الشهري: <b>' + formatMoney(monthIn - monthOut) + '</b></div>' +
+            '</div>' +
+            '<div style="background:#f8fafc; border:2px solid #fcd34d; border-radius:10px; padding:10px;">' +
+                '<div style="font-weight:bold; color:#92400e; border-bottom:1px solid #cbd5e1; padding-bottom:4px; margin-bottom:6px;">📆 إحصائية السنة الحالية (' + currentYearPrefix + ')</div>' +
+                '<div style="color:#15803d;">مدخولات السنة: <b>' + formatMoney(yearIn) + '</b></div>' +
+                '<div style="color:#dc2626;">مصروفات السنة: <b>' + formatMoney(yearOut) + '</b></div>' +
+                '<div style="color:#0f172a; margin-top:4px; border-top:1px dashed #cbd5e1; padding-top:4px;">الصافي السنوي: <b>' + formatMoney(yearIn - yearOut) + '</b></div>' +
+            '</div>' +
+        '</div>';
+}
+
+function renderFinanceTransactionsTable() {
+    const typeFilter = document.getElementById('finFilterType').value;
+    const periodFilter = document.getElementById('finFilterPeriod').value;
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    const monthPrefix = todayStr.substring(0, 7);
+    const yearPrefix = todayStr.substring(0, 4);
+
+    const list = cachedFinanceTxs.filter(t => {
+        if (typeFilter !== 'ALL' && t.tx_type !== typeFilter) return false;
+        const d = t.tx_date || '';
+        if (periodFilter === 'TODAY' && d !== todayStr) return false;
+        if (periodFilter === 'MONTH' && !d.startsWith(monthPrefix)) return false;
+        if (periodFilter === 'YEAR' && !d.startsWith(yearPrefix)) return false;
+        return true;
+    });
+
+    const wrap = document.getElementById('financeTransactionsTableWrap');
+    let html = '<table><thead><tr>' +
+        '<th>ت</th>' +
+        '<th>نوع الحركة</th>' +
+        '<th>التصنيف</th>' +
+        '<th>الاسم / البيان</th>' +
+        '<th>المرحلة / الدفعة</th>' +
+        '<th>المبلغ</th>' +
+        '<th>التاريخ</th>' +
+        '<th>ملاحظات</th>' +
+        '<th class="no-print">حذف</th>' +
+    '</tr></thead><tbody>';
+
+    if (list.length === 0) {
+        html += '<tr><td colspan="9" style="padding:20px; color:#64748b;">لا توجد قيود مالية مطابقة للعرض حالياً.</td></tr>';
+    } else {
+        list.forEach((t, idx) => {
+            const isInc = t.tx_type === 'INCOME';
+            const badge = isInc
+                ? '<span style="background:#dcfce7; color:#15803d; padding:3px 8px; border-radius:6px; font-weight:bold;">💵 قبض (مدخول)</span>'
+                : '<span style="background:#fee2e2; color:#dc2626; padding:3px 8px; border-radius:6px; font-weight:bold;">💸 صرف (مصروف)</span>';
+            const detail = isInc
+                ? ((t.stage_name || '-') + ' — دفعة رقم (' + (t.installment_no || 1) + ')')
+                : '-';
+
+            html += '<tr>' +
+                '<td>' + (idx + 1) + '</td>' +
+                '<td>' + badge + '</td>' +
+                '<td>' + (t.category || '-') + '</td>' +
+                '<td style="font-weight:bold; text-align:right;">' + (t.person_name || '-') + '</td>' +
+                '<td>' + detail + '</td>' +
+                '<td style="font-weight:bold; color:' + (isInc ? '#15803d' : '#dc2626') + ';">' + formatMoney(t.amount) + '</td>' +
+                '<td>' + (t.tx_date || '-') + '</td>' +
+                '<td>' + (t.notes || '-') + '</td>' +
+                '<td class="no-print"><button type="button" onclick="deleteFinanceTx(' + t.id + ')" style="background:#dc2626; color:#fff; border:none; border-radius:5px; padding:4px 8px; cursor:pointer;">🗑️</button></td>' +
+            '</tr>';
+        });
+    }
+
+    html += '</tbody></table>';
+    wrap.innerHTML = html;
+}
+
+// =========================================================================
+// الواجهة 7: الباك اب (النسخ الاحتياطي والاستعادة من الحاسوب أو الهارد أو السحابة)
+// =========================================================================
+
+async function initBackupTab() {
+    if (!db) return;
+    const box = document.getElementById('backupStatusSummary');
+    const [st, gr, tc, tx] = await Promise.all([
+        db.from('students').select('id', { count: 'exact', head: true }),
+        db.from('student_grades').select('id', { count: 'exact', head: true }),
+        db.from('teachers').select('id', { count: 'exact', head: true }),
+        db.from('financial_transactions').select('id', { count: 'exact', head: true })
+    ]);
+
+    box.innerHTML =
+        '<div style="font-weight:bold; color:#1e3a8a; margin-bottom:6px;">📊 إحصائية البيانات المحفوظة حالياً في قاعدة البيانات السحابية:</div>' +
+        '<div style="display:flex; flex-wrap:wrap; gap:14px;">' +
+            '<span>👨‍🎓 الطلبة: <b>' + (st.count || 0) + '</b></span>' +
+            '<span>📝 قيود الدرجات: <b>' + (gr.count || 0) + '</b></span>' +
+            '<span>👨‍🏫 المدرسين والملاك: <b>' + (tc.count || 0) + '</b></span>' +
+            '<span>💰 القيود المالية: <b>' + (tx.count || 0) + '</b></span>' +
+        '</div>';
+}
+
+async function downloadFullBackup() {
+    if (!db) return;
+    showAlert('⏳ جاري تجهيز ملف النسخة الاحتياطية الكاملة...');
+
+    const [stages, sections, subjects, students, grades, teachers, stageFees, financeTxs] = await Promise.all([
+        db.from('stages').select('*'),
+        db.from('sections').select('*'),
+        db.from('subjects').select('*'),
+        db.from('students').select('*'),
+        db.from('student_grades').select('*'),
+        db.from('teachers').select('*'),
+        db.from('stage_fees').select('*'),
+        db.from('financial_transactions').select('*')
+    ]);
+
+    const backupObject = {
+        app: 'SmartSchoolSystem',
+        school_name: localStorage.getItem('custom_school_name') || 'نظام المدرسة الذكية',
+        exported_at: new Date().toISOString(),
+        grade_rules: gradeRules,
+        data: {
+            stages: stages.data || [],
+            sections: sections.data || [],
+            subjects: subjects.data || [],
+            students: students.data || [],
+            student_grades: grades.data || [],
+            teachers: teachers.data || [],
+            stage_fees: stageFees.data || [],
+            financial_transactions: financeTxs.data || []
+        }
+    };
+
+    const blob = new Blob([JSON.stringify(backupObject, null, 2)], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const dateTag = new Date().toISOString().split('T')[0];
+    a.href = url;
+    a.download = 'School_Backup_' + dateTag + '.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    showAlert('✅ تم تحميل ملف النسخة الاحتياطية بنجاح! يمكنك حفظه على الهارد الخارجي أو رفعه للسحابة.');
+}
+
+async function restoreFullBackup() {
+    if (!db) return;
+    const fileInput = document.getElementById('backupFileInput');
+    if (!fileInput.files || fileInput.files.length === 0) {
+        return showAlert('يرجى اختيار ملف النسخة الاحتياطية (.json) أولاً!', true);
+    }
+
+    if (!confirm('هل أنت متأكد من استعادة البيانات من هذا الملف؟ سيتم دمج وتحديث السجلات في النظام.')) return;
+
+    const btn = document.getElementById('btnRestoreBackup');
+    btn.disabled = true; btn.innerText = 'جاري رفع واستعادة البيانات... ⏳';
+
+    try {
+        const text = await fileInput.files[0].text();
+        const parsed = JSON.parse(text);
+        if (!parsed.data) throw new Error('صيغة الملف غير صالحة!');
+
+        if (parsed.school_name) {
+            localStorage.setItem('custom_school_name', parsed.school_name);
+            loadSchoolSettings();
+        }
+        if (parsed.grade_rules) {
+            gradeRules = parsed.grade_rules;
+            localStorage.setItem('school_grade_rules', JSON.stringify(gradeRules));
+            loadGradeRules();
+        }
+
+        const d = parsed.data;
+        if (d.stages && d.stages.length > 0) await db.from('stages').upsert(d.stages);
+        if (d.sections && d.sections.length > 0) await db.from('sections').upsert(d.sections);
+        if (d.subjects && d.subjects.length > 0) await db.from('subjects').upsert(d.subjects);
+        if (d.students && d.students.length > 0) await db.from('students').upsert(d.students);
+        if (d.student_grades && d.student_grades.length > 0) await db.from('student_grades').upsert(d.student_grades);
+        if (d.teachers && d.teachers.length > 0) await db.from('teachers').upsert(d.teachers);
+        if (d.stage_fees && d.stage_fees.length > 0) await db.from('stage_fees').upsert(d.stage_fees);
+        if (d.financial_transactions && d.financial_transactions.length > 0) await db.from('financial_transactions').upsert(d.financial_transactions);
+
+        await syncAllLookups();
+        await initBackupTab();
+        showAlert('✅ تمت استعادة جميع بيانات النسخة الاحتياطية بنجاح!');
+    } catch (err) {
+        showAlert('❌ خطأ أثناء استعادة الملف: ' + err.message, true);
+    }
+
+    btn.disabled = false; btn.innerText = '🔄 رفع واستعادة البيانات إلى النظام';
 }
