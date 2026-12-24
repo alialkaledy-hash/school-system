@@ -53,6 +53,14 @@
                         <div class="student-fields-area">
                             <div><label>الاسم الثلاثي واللقب:</label><input type="text" id="stName" oninput="updateStudentResultHeader()"></div>
                             <div class="row-2">
+                                                    <div class="row-2">
+                        <div><label>هاتف ولي الأمر:</label><input type="text" id="stPhone"></div>
+                        <div><label>عنوان السكن:</label><input type="text" id="stAddress"></div>
+                    </div>
+
+                    <button type="button" class="btn btn-green no-print" style="margin-top:14px;" onclick="saveStudentAndGrades()">💾 حفظ معلومات الطالب والانتقال للقيد التالي ⏭️</button>
+                </div>
+
                                 <div><label>المرحلة الدراسية:</label><select id="stStage" onchange="updateStudentResultHeader()"></select></div>
                                 <div><label>الشعبة:</label><select id="stSection" onchange="updateStudentResultHeader()"></select></div>
                             </div>
