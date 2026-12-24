@@ -11,11 +11,6 @@
 <div id="alertBox" class="alert-toast"></div>
 
 <div class="container">
-    <div class="top-bar no-print">
-        <span id="liveDate">📅 جاري تحميل التاريخ...</span>
-        <span class="clock-badge" id="liveClock">00:00:00</span>
-    </div>
-
     <div class="school-header">
         <div style="display:flex; justify-content:center; align-items:center; gap:10px; flex-wrap:wrap;">
             <h1 id="displaySchoolName" style="margin:0;">🏫 نظام المدرسة الذكية</h1>
@@ -33,8 +28,13 @@
         <button type="button" class="tab-btn" id="tab-results" onclick="switchTab('results')">5. النتائج</button>
     </div>
 
+    <!-- شريط الإحصائيات العام في سطر واحد تحت شريط الأزرار الرئيسية -->
+    <div id="globalStatsStrip" class="global-stats-strip">
+        <span class="stat-chip total-chip">📊 جاري تحميل إحصائيات الطلبة...</span>
+    </div>
+
     <!-- ===================================================================== -->
-    <!-- الواجهة 1: البطاقة المدرسية للطالب (يمين: البحث والحقول | يسار: الدرجات المعزولة لكل مرحلة) -->
+    <!-- الواجهة 1: البطاقة المدرسية للطالب -->
     <!-- ===================================================================== -->
     <div id="sec-students" class="section active">
         <div class="split-workspace">
@@ -97,7 +97,6 @@
                     </div>
                 </div>
 
-                <!-- ترويسة معلومات الطالب الأساسية -->
                 <div id="studentResultHeaderCard" style="background:#eff6ff; border:2px solid #93c5fd; border-radius:10px; padding:10px 14px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                     <div>
                         <span style="color:#475569; font-size:13px;">اسم الطالب:</span>
@@ -113,7 +112,6 @@
                     </div>
                 </div>
 
-                <!-- شريط التنقل بين مراحل الطالب لعزل درجات كل مرحلة -->
                 <div class="no-print" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px; margin-bottom:10px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:6px;">
                         <span style="font-size:13px; font-weight:bold; color:#0f172a;">📚 اختر المرحلة لعرض أو إضافة درجاتها (معزولة عن باقي المراحل):</span>
@@ -166,7 +164,7 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- الواجهة 2: تفاصيل الشُعب والمراحل + الملخص الإحصائي القابل للطباعة -->
+    <!-- الواجهة 2: تفاصيل الشُعب والمراحل -->
     <!-- ===================================================================== -->
     <div id="sec-sections" class="section">
         <div class="split-workspace">
@@ -207,12 +205,9 @@
                     <div style="display:flex; gap:6px; align-items:center;">
                         <span id="sectionStudentCountBadge" style="background:#2563eb; color:#fff; padding:4px 12px; border-radius:20px; font-weight:bold; font-size:13px;">العدد: 0</span>
                         <button type="button" class="btn-sm no-print fs-toggle-btn" style="background:#2563eb;" onclick="togglePaneFullscreen('printableSectionSheet', this)">⛶ شاشة كاملة</button>
-                        <button type="button" class="btn-sm no-print" style="background:#0f172a;" onclick="printElement('printableSectionSheet')">طباعة التفاصيل والملخص 🖨️</button>
+                        <button type="button" class="btn-sm no-print" style="background:#0f172a;" onclick="printElement('printableSectionSheet')">طباعة السجل 🖨️</button>
                     </div>
                 </div>
-
-                <!-- ملخص أعداد الطلاب في كل مرحلة وكل شعبة والمجموع الكلي -->
-                <div id="stagesSectionsSummaryCard" style="background:#f8fafc; border:2px solid #93c5fd; border-radius:10px; padding:10px; margin-bottom:12px;"></div>
 
                 <div id="sectionExcelTableWrap" class="table-wrap"></div>
             </div>
@@ -220,7 +215,7 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- الواجهة 3: المدرسين والملاك + تعدد المراحل والشُعب + عرض وجرد الحصص -->
+    <!-- الواجهة 3: المدرسين والملاك -->
     <!-- ===================================================================== -->
     <div id="sec-teachers" class="section">
         <div class="split-workspace">
@@ -247,7 +242,6 @@
                         <div><label>الحالة الاجتماعية:</label><select id="tcMarital"><option>متزوج</option><option>أعزب</option><option>أرمل</option><option>مطلق</option></select></div>
                     </div>
 
-                    <!-- اختيار أكثر من مرحلة وأكثر من شعبة لكل مدرس -->
                     <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px; margin-top:8px;">
                         <label style="margin:0 0 4px 0; color:#1e3a8a; font-size:13px;">🏫 المراحل التي يدرسها (يمكن اختيار أكثر من مرحلة):</label>
                         <div id="tcStagesCheckboxes" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
@@ -279,7 +273,6 @@
                     </div>
                 </div>
 
-                <!-- شريط أدوات الجرد يظهر عند الضغط على عرض الحصص -->
                 <div id="lessonsInventoryToolbar" class="no-print" style="display:none; background:#eff6ff; border:2px solid #93c5fd; border-radius:8px; padding:8px 12px; margin-bottom:10px; gap:8px; flex-wrap:wrap; align-items:center;">
                     <strong style="color:#1e3a8a; font-size:13px;">📋 طريقة الجرد:</strong>
                     <select id="inventoryModeSelect" onchange="renderLessonsScheduleTable()" style="width:auto; margin:0; padding:5px 10px; font-size:13px;">
@@ -296,7 +289,7 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- الواجهة 4: نافذة المواد (مع إضافة خيار جميع المراحل الدراسية) -->
+    <!-- الواجهة 4: نافذة المواد -->
     <!-- ===================================================================== -->
     <div id="sec-subjects" class="section">
         <div class="split-workspace">
@@ -379,7 +372,7 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- الواجهة 5: نافذة النتائج النهائية والإحصاء الشامل وضوابط التقدير القابلة للتعديل -->
+    <!-- الواجهة 5: نافذة النتائج النهائية -->
     <!-- ===================================================================== -->
     <div id="sec-results" class="section">
         <div class="split-workspace">
