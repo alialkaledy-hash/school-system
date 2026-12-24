@@ -68,3 +68,10 @@ input[type="number"], td, .clock-badge {
     direction: ltr;
     unicode-bidi: isolate;
 }
+
+/* توحيد نسق الأرقام في جميع الحقول والجداول */
+input[type="number"], td, .clock-badge {
+    font-family: Arial, Tahoma, sans-serif;
+    direction: ltr;
+    unicode-bidi: isolate;
+}
