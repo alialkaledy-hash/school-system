@@ -687,4 +687,79 @@ async function renderSubjectBulkTable() {
     document.getElementById('subjectStudentsCountBadge').innerText = `عدد الطلاب: ${students.length}`;
 
     const tbody = document.getElementById('subjectBulkGradesBody');
-    if (students
+    if (students.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="13" style="padding:20px; color:#64748b;">لا يوجد طلاب مسجلون في مرحلة (${stageName}) — ${secTitleText} حالياً.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = students.map((st, idx) => {
+        const g = gradesList.find(item => item.student_id === st.id) || {};
+        return `<tr data-student-id="${st.id}">
+            <td>${idx + 1}</td>
+            <td style="font-weight:bold; text-align:right; background:#f8fafc;">${st.full_name}</td>
+            <td>شعبة ${st.section_name || 'أ'}</td>
+            <td><input type="text" inputmode="decimal" class="grade-input-cell g-m1t1" value="${g.m1_t1 || ''}" oninput="recalcStudentRow(this)"></td>
+            <td><input type="text" inputmode="decimal" class="grade-input-cell g-m2t1" value="${g.m2_t1 || ''}" oninput="recalcStudentRow(this)"></td>
+            <td class="g-t1avg" style="font-weight:bold;">${g.t1_avg || '-'}</td>
+            <td><input type="text" inputmode="decimal" class="grade-input-cell g-mid" value="${g.mid_year || ''}" oninput="recalcStudentRow(this)"></td>
+            <td><input type="text" inputmode="decimal" class="grade-input-cell g-m1t2" value="${g.m1_t2 || ''}" oninput="recalcStudentRow(this)"></td>
+            <td><input type="text" inputmode="decimal" class="grade-input-cell g-m2t2" value="${g.m2_t2 || ''}" oninput="recalcStudentRow(this)"></td>
+            <td class="g-t2avg" style="font-weight:bold;">${g.t2_avg || '-'}</td>
+            <td class="g-effort" style="background:#e0f2fe; font-weight:bold; color:#0369a1;">${g.annual_effort || '-'}</td>
+            <td><input type="text" inputmode="decimal" class="grade-input-cell g-final" value="${g.final_exam || ''}" oninput="recalcStudentRow(this)"></td>
+            <td class="g-fingrade" style="background:#dcfce7; font-weight:bold; color:#15803d;">${g.final_grade || '-'}</td>
+        </tr>`;
+    }).join('');
+}
+
+async function saveBulkSubjectGrades() {
+    if (!db) return;
+    const subjectName = document.getElementById('subTabSubjectSelect').value;
+    const rows = document.querySelectorAll('#subjectBulkGradesBody tr[data-student-id]');
+    if (rows.length === 0) return showAlert('لا يوجد طلاب في الجدول لحفظ درجاتهم!', true);
+
+    const btn = document.getElementById('btnSaveBulkSubject');
+    btn.disabled = true; btn.innerText = 'جاري حفظ درجات المادة لجميع الطلاب... ⏳';
+
+    const studentIds = [];
+    const gradesToInsert = [];
+
+    rows.forEach(tr => {
+        const studentId = parseInt(tr.dataset.studentId);
+        studentIds.push(studentId);
+
+        const m1_t1 = parseFloat(tr.querySelector('.g-m1t1').value) || 0;
+        const m2_t1 = parseFloat(tr.querySelector('.g-m2t1').value) || 0;
+        const mid_year = parseFloat(tr.querySelector('.g-mid').value) || 0;
+        const m1_t2 = parseFloat(tr.querySelector('.g-m1t2').value) || 0;
+        const m2_t2 = parseFloat(tr.querySelector('.g-m2t2').value) || 0;
+        const final_exam = parseFloat(tr.querySelector('.g-final').value) || 0;
+
+        if (m1_t1 > 0 || m2_t1 > 0 || mid_year > 0 || m1_t2 > 0 || m2_t2 > 0 || final_exam > 0) {
+            const t1_avg = parseFloat(((m1_t1 + m2_t1) / 2).toFixed(1));
+            const t2_avg = parseFloat(((m1_t2 + m2_t2) / 2).toFixed(1));
+            const annual_effort = parseFloat(((t1_avg + mid_year + t2_avg) / 3).toFixed(1));
+            const final_grade = final_exam > 0 ? Math.round((annual_effort + final_exam) / 2) : 0;
+
+            gradesToInsert.push({
+                student_id: studentId,
+                subject_name: subjectName,
+                m1_t1, m2_t1, t1_avg, mid_year, m1_t2, m2_t2, t2_avg,
+                annual_effort, final_exam, final_grade
+            });
+        }
+    });
+
+    await db.from('student_grades').delete().eq('subject_name', subjectName).in('student_id', studentIds);
+    if (gradesToInsert.length > 0) {
+        const { error } = await db.from('student_grades').insert(gradesToInsert);
+        if (error) {
+            btn.disabled = false; btn.innerText = 'حفظ درجات هذه المادة لجميع الطلاب 💾';
+            return showAlert('خطأ: ' + error.message, true);
+        }
+    }
+
+    btn.disabled = false;
+    btn.innerText = 'حفظ درجات هذه المادة لجميع الطلاب 💾';
+    showAlert(`✅ تم حفظ درجات مادة (${subjectName}) لجميع الطلاب بنجاح!`);
+}
