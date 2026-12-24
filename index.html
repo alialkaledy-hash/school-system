@@ -16,21 +16,18 @@
             <h1 id="displaySchoolName" style="margin:0;">🏫 نظام المدرسة الذكية</h1>
             <button type="button" class="btn-sm no-print" style="background:#0284c7; font-size:12px;" onclick="editSchoolName()">✏️ تغيير اسم المدرسة</button>
         </div>
-        <div class="subtitle">الإدارة المدرسية • البطاقة المدرسية للطالب • تفاصيل الشُعب والمراحل • كادر المدرسين والحصص • المواد • النتائج</div>
+        <div class="subtitle">الإدارة المدرسية • البطاقة المدرسية • تفاصيل الشُعب والمراحل • الملاك والحصص • المواد • النتائج • القسم المالي • النسخ الاحتياطي</div>
     </div>
 
-    <!-- شريط التنقل بين الواجهات الخمس -->
+    <!-- شريط التنقل بين الواجهات السبع -->
     <div class="tabs no-print">
         <button type="button" class="tab-btn active" id="tab-students" onclick="switchTab('students')">1. البطاقة المدرسية للطالب</button>
         <button type="button" class="tab-btn" id="tab-sections" onclick="switchTab('sections')">2. تفاصيل الشُعب والمراحل</button>
         <button type="button" class="tab-btn" id="tab-teachers" onclick="switchTab('teachers')">3. المدرسين والملاك</button>
         <button type="button" class="tab-btn" id="tab-subjects" onclick="switchTab('subjects')">4. المواد</button>
         <button type="button" class="tab-btn" id="tab-results" onclick="switchTab('results')">5. النتائج</button>
-    </div>
-
-    <!-- شريط الإحصائيات العام في سطر واحد تحت شريط الأزرار الرئيسية -->
-    <div id="globalStatsStrip" class="global-stats-strip">
-        <span class="stat-chip total-chip">📊 جاري تحميل إحصائيات الطلبة...</span>
+        <button type="button" class="tab-btn" id="tab-finance" onclick="switchTab('finance')">6. القسم المالي 💰</button>
+        <button type="button" class="tab-btn" id="tab-backup" onclick="switchTab('backup')">7. الباك اب 💾</button>
     </div>
 
     <!-- ===================================================================== -->
@@ -164,7 +161,7 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- الواجهة 2: تفاصيل الشُعب والمراحل -->
+    <!-- الواجهة 2: تفاصيل الشُعب والمراحل (تحتوي على بطاقات إحصاء المراحل والشُعب حصراً) -->
     <!-- ===================================================================== -->
     <div id="sec-sections" class="section">
         <div class="split-workspace">
@@ -200,14 +197,18 @@
             </div>
 
             <div class="pane-left" id="printableSectionSheet">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
                     <h3 id="sectionSheetTitle" style="margin:0; color:#0f172a; font-size:17px;">📊 تفاصيل الشُعب والمراحل</h3>
-                    <div style="display:flex; gap:6px; align-items:center;">
-                        <span id="sectionStudentCountBadge" style="background:#2563eb; color:#fff; padding:4px 12px; border-radius:20px; font-weight:bold; font-size:13px;">العدد: 0</span>
+                    <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                        <span id="totalSchoolStudentsBadge" style="background:#16a34a; color:#fff; padding:4px 12px; border-radius:20px; font-weight:bold; font-size:13px;">إجمالي طلاب المدرسة: 0</span>
+                        <span id="sectionStudentCountBadge" style="background:#2563eb; color:#fff; padding:4px 12px; border-radius:20px; font-weight:bold; font-size:13px;">عدد الشعبة: 0</span>
                         <button type="button" class="btn-sm no-print fs-toggle-btn" style="background:#2563eb;" onclick="togglePaneFullscreen('printableSectionSheet', this)">⛶ شاشة كاملة</button>
-                        <button type="button" class="btn-sm no-print" style="background:#0f172a;" onclick="printElement('printableSectionSheet')">طباعة السجل 🖨️</button>
+                        <button type="button" class="btn-sm no-print" style="background:#0f172a;" onclick="printElement('printableSectionSheet')">طباعة الإحصائية والسجل 🖨️</button>
                     </div>
                 </div>
+
+                <!-- بطاقات ومستطيلات إحصائيات الطلاب لكل مرحلة وشعبة (خاصة بهذه النافذة فقط) -->
+                <div id="stagesRectanglesContainer" class="stages-stats-grid"></div>
 
                 <div id="sectionExcelTableWrap" class="table-wrap"></div>
             </div>
@@ -446,6 +447,179 @@
                             <tr><td style="padding:20px; color:#64748b;">اختر المرحلة والشعبة من اليمين ثم اضغط <b>(عرض النتائج والإحصائية 📊)</b>.</td></tr>
                         </tbody>
                     </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- الواجهة 6: القسم المالي (أقساط المراحل والدفعات + الرواتب والمصروفات + الإحصاء اليومي والشهري والسنوي) -->
+    <!-- ===================================================================== -->
+    <div id="sec-finance" class="section">
+        <div class="split-workspace">
+            <div class="pane-right no-print">
+                <!-- 1. إعدادات قسط وعدد دفعات كل مرحلة -->
+                <div class="card-box" style="border-color:#0284c7; background:#f0f9ff;">
+                    <h3 style="margin:0 0 8px 0; color:#0369a1; font-size:16px;">⚙️ 1. تحديد القسط السنوي وعدد الدفعات لكل مرحلة</h3>
+                    <div class="row-3">
+                        <div>
+                            <label>المرحلة:</label>
+                            <select id="finStageSelect" onchange="loadSelectedStageFee()"></select>
+                        </div>
+                        <div>
+                            <label>القسط السنوي الكلي:</label>
+                            <input type="text" inputmode="numeric" id="finStageAnnualFee" placeholder="مثلاً: 1000000">
+                        </div>
+                        <div>
+                            <label>عدد الدفعات:</label>
+                            <input type="text" inputmode="numeric" id="finStageInstallments" value="4">
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-blue" style="padding:8px; font-size:14px;" onclick="saveStageFeeConfig()">حفظ إعدادات قسط المرحلة 💾</button>
+                </div>
+
+                <!-- 2. مدخولات: تسديد دفعة قسط طالب -->
+                <div class="card-box" style="border-color:#16a34a; background:#f0fdf4;">
+                    <h3 style="margin:0 0 8px 0; color:#15803d; font-size:16px;">💵 2. المدخولات: استلام دفعة قسط طالب</h3>
+                    <div>
+                        <label>ابحث واختر الطالب:</label>
+                        <input type="text" id="finStudentSearch" placeholder="اكتب اسم الطالب للبحث..." oninput="searchFinanceStudent()">
+                        <div id="finStudentDropdown"></div>
+                    </div>
+                    <input type="hidden" id="finSelectedStudentId" value="">
+                    <div id="finStudentBalanceInfo" style="display:none; background:#ffffff; border:1px solid #86efac; border-radius:8px; padding:8px; margin-top:8px; font-size:13.5px;"></div>
+
+                    <div class="row-3">
+                        <div>
+                            <label>رقم الدفعة:</label>
+                            <input type="text" inputmode="numeric" id="finInstallmentNo" value="1">
+                        </div>
+                        <div>
+                            <label>المبلغ المستلم:</label>
+                            <input type="text" inputmode="numeric" id="finIncomeAmount" placeholder="المبلغ...">
+                        </div>
+                        <div>
+                            <label>تاريخ القبض:</label>
+                            <input type="date" id="finIncomeDate">
+                        </div>
+                    </div>
+                    <div>
+                        <label>ملاحظات الوصل:</label>
+                        <input type="text" id="finIncomeNotes" placeholder="مثلاً: الدفعة الأولى نقداً...">
+                    </div>
+                    <button type="button" class="btn btn-green" style="padding:9px; font-size:14px;" onclick="saveStudentIncomeTx()">تسجيل قبض الدفعة ➕</button>
+                </div>
+
+                <!-- 3. مصروفات: رواتب المدرسين والموظفين والمشتريات -->
+                <div class="card-box" style="border-color:#dc2626; background:#fef2f2;">
+                    <h3 style="margin:0 0 8px 0; color:#b91c1c; font-size:16px;">💸 3. المصروفات: الرواتب والمشتريات والنثريات</h3>
+                    <div class="row-2">
+                        <div>
+                            <label>نوع المصروف:</label>
+                            <select id="finExpenseCat" onchange="toggleExpenseTeacherSelect()">
+                                <option value="راتب مدرس / موظف">راتب مدرس / موظف</option>
+                                <option value="مشتريات وتجهيزات">مشتريات وتجهيزات</option>
+                                <option value="صيانة وخدمات">صيانة وخدمات</option>
+                                <option value="مصروفات أخرى">مصروفات أخرى</option>
+                            </select>
+                        </div>
+                        <div id="finTeacherSelectWrap">
+                            <label>اختر المدرس (أو اكتب الاسم أدناه):</label>
+                            <select id="finTeacherDropdown" onchange="fillTeacherNameToExpense()"></select>
+                        </div>
+                    </div>
+                    <div class="row-3">
+                        <div>
+                            <label>اسم المستلم / البيان:</label>
+                            <input type="text" id="finExpensePerson" placeholder="اسم المدرس أو الجهة...">
+                        </div>
+                        <div>
+                            <label>المبلغ المصروف:</label>
+                            <input type="text" inputmode="numeric" id="finExpenseAmount" placeholder="المبلغ...">
+                        </div>
+                        <div>
+                            <label>تاريخ الصرف:</label>
+                            <input type="date" id="finExpenseDate">
+                        </div>
+                    </div>
+                    <div>
+                        <label>تفاصيل الصرف:</label>
+                        <input type="text" id="finExpenseNotes" placeholder="مثلاً: راتب شهر كانون الأول / شراء قرطاسية...">
+                    </div>
+                    <button type="button" class="btn btn-red" style="padding:9px; font-size:14px;" onclick="saveExpenseTx()">تسجيل سند الصرف ➖</button>
+                </div>
+            </div>
+
+            <div class="pane-left" id="printableFinanceSheet">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:10px;">
+                    <h3 style="margin:0; color:#0f172a; font-size:17px;">💰 التقرير والإحصاء المالي (اليومي والشهري والسنوي)</h3>
+                    <div class="no-print" style="display:flex; gap:6px;">
+                        <button type="button" class="btn-sm fs-toggle-btn" style="background:#2563eb;" onclick="togglePaneFullscreen('printableFinanceSheet', this)">⛶ شاشة كاملة</button>
+                        <button type="button" class="btn-sm" style="background:#0f172a;" onclick="printElement('printableFinanceSheet')">طباعة التقرير المالي 🖨️</button>
+                    </div>
+                </div>
+
+                <!-- بطاقات الإحصاء اليومي والشهري والسنوي -->
+                <div id="financeSummaryCards" style="margin-bottom:12px;"></div>
+
+                <!-- شريط تصفية سجل الحركات المالية -->
+                <div class="no-print" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:8px; padding:8px; margin-bottom:10px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                    <strong style="font-size:13px;">تصفية السجل:</strong>
+                    <select id="finFilterType" onchange="renderFinanceTransactionsTable()" style="width:auto; margin:0; padding:5px 10px;">
+                        <option value="ALL">جميع الحركات (مدخولات ومصروفات)</option>
+                        <option value="INCOME">المدخولات فقط (أقساط الطلبة)</option>
+                        <option value="EXPENSE">المصروفات فقط (الرواتب والمشتريات)</option>
+                    </select>
+                    <select id="finFilterPeriod" onchange="renderFinanceTransactionsTable()" style="width:auto; margin:0; padding:5px 10px;">
+                        <option value="ALL">جميع الأوقات (السنوي الكلي)</option>
+                        <option value="TODAY">حركات اليوم فقط</option>
+                        <option value="MONTH">حركات هذا الشهر</option>
+                        <option value="YEAR">حركات هذه السنة</option>
+                    </select>
+                </div>
+
+                <div id="financeTransactionsTableWrap" class="table-wrap"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- الواجهة 7: الباك اب (النسخ الاحتياطي والاستعادة من الحاسوب أو الهارد أو السحابة) -->
+    <!-- ===================================================================== -->
+    <div id="sec-backup" class="section">
+        <div class="split-workspace">
+            <div class="pane-right">
+                <div class="card-box" style="border-color:#16a34a; background:#f0fdf4;">
+                    <h3 style="margin:0 0 8px 0; color:#15803d; font-size:18px;">⬇️ 1. تصدير وحفظ نسخة احتياطية (Download Backup)</h3>
+                    <p style="font-size:14px; color:#334155; line-height:1.6;">
+                        يقوم هذا الزر بتجميع كافة بيانات المدرسة (الطلاب، البطاقات المدرسية، الدرجات، المدرسين، المراحل، الشُعب، المواد، والقيود المالية) وحفظها في ملف واحد آمن على <b>حاسوبك أو الهارد الخارجي</b>.
+                    </p>
+                    <button type="button" class="btn btn-green" onclick="downloadFullBackup()">📥 تحميل النسخة الاحتياطية الآن (.json)</button>
+                </div>
+
+                <div class="card-box" style="border-color:#2563eb; background:#eff6ff;">
+                    <h3 style="margin:0 0 8px 0; color:#1e40af; font-size:18px;">⬆️ 2. استعادة ورفع البيانات من ملف محفوظ</h3>
+                    <p style="font-size:14px; color:#334155; line-height:1.6;">
+                        اختر ملف النسخة الاحتياطية (<code>.json</code>) من <b>الحاسوب أو الهارد الخارجي</b> لاستعادة البيانات وتحديث قاعدة البيانات السحابية فوراً:
+                    </p>
+                    <input type="file" id="backupFileInput" accept=".json" style="background:#fff; padding:8px;">
+                    <button type="button" id="btnRestoreBackup" class="btn btn-blue" onclick="restoreFullBackup()">🔄 رفع واستعادة البيانات إلى النظام</button>
+                </div>
+            </div>
+
+            <div class="pane-left">
+                <h3 style="margin:0 0 10px 0; color:#0f172a; font-size:18px;">☁️ إرشادات الحفظ على السحابة والهارد الخارجي وحالة البيانات</h3>
+                <div id="backupStatusSummary" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px; margin-bottom:12px; font-size:14px;">
+                    جاري فحص حجم البيانات السحابية...
+                </div>
+
+                <div class="card-box" style="background:#fffbeb; border-color:#fcd34d;">
+                    <h4 style="margin:0 0 8px 0; color:#92400e;">📌 أفضل طرق تأمين بيانات المدرسة:</h4>
+                    <ul style="margin:0; padding-right:20px; line-height:1.8; font-size:14px; color:#334155;">
+                        <li><b>الحفظ على الحاسوب أو الهارد الخارجي:</b> اضغط على زر <b>(تحميل النسخة الاحتياطية الآن)</b> أسبوعياً، ثم انقل الملف الناتج إلى قرص خارجي (External Hard / Flash Memory).</li>
+                        <li><b>الرفع إلى السحابة (Google Drive / OneDrive):</b> بعد تحميل ملف النسخة الاحتياطية، يمكنك رفعه مباشرة إلى حساب المدرسة على <b>Google Drive</b> أو <b>OneDrive</b> للوصول إليه من أي مكان في العالم.</li>
+                        <li><b>المزامنة السحابية التلقائية:</b> جميع إدخالاتك اليومية محفوظة تلقائياً في خوادم Supabase السحابية، وملف الباك اب يمثل نسخة أمان إضافية كاملة بيد الإدارة.</li>
+                    </ul>
                 </div>
             </div>
         </div>
