@@ -62,3 +62,9 @@ tr:nth-child(even) { background: #f8fafc; }
     .print-target { position: absolute; left: 0; top: 0; width: 100%; background: #fff; }
     .no-print { display: none !important; }
 }
+/* توحيد نسق الأرقام في جميع الحقول والجداول */
+input[type="number"], td, .clock-badge {
+    font-family: Arial, Tahoma, sans-serif;
+    direction: ltr;
+    unicode-bidi: isolate;
+}
