@@ -15,7 +15,7 @@ const projRef = 'mjaqbngehvxmvldqjawu';
 const SUPABASE_URL = proto + projRef + '.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_ImKWOviF5IoxIPhD1VLiMg_x14gcfIe';
 
-const defaultPhotoSVG = "data:image/svg+xml,%3Csvg xmlns='http://w3.org' width='140' height='155'%3E%3Crect width='100%25' height='100%25' fill='%23e2e8f0'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2364748b' font-size='14'%3Eصورة شخصية%3C/text%3E%3C/svg%3E";
+const defaultPhotoSVG = "data:image/svg+xml,%3Csvg xmlns='http://w3.org' width='120' height='135'%3E%3Crect width='100%25' height='100%25' fill='%23e2e8f0'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2364748b' font-size='13'%3Eصورة الطالب%3C/text%3E%3C/svg%3E";
 
 let cachedStages = [];
 let cachedSections = [];
@@ -43,6 +43,17 @@ function showAlert(msg, isErr = false) {
     box.style.color = '#ffffff';
     box.innerText = msg;
     setTimeout(() => { box.style.display = 'none'; }, 3500);
+}
+
+// زر تكبير وتصغير النافذة بملء الشاشة
+function togglePaneFullscreen(paneId, btnEl) {
+    const pane = document.getElementById(paneId);
+    if (!pane) return;
+    const isFull = pane.classList.toggle('pane-fullscreen');
+    if (btnEl) {
+        btnEl.innerText = isFull ? '🗗 تصغير الشاشة' : '⛶ شاشة كاملة';
+        btnEl.style.background = isFull ? '#dc2626' : '#2563eb';
+    }
 }
 
 function normalizeArabic(text) {
@@ -73,6 +84,7 @@ function printElement(elementId) {
 }
 
 function switchTab(tabName) {
+    document.querySelectorAll('.pane-fullscreen').forEach(el => el.classList.remove('pane-fullscreen'));
     document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     document.getElementById('sec-' + tabName).classList.add('active');
@@ -163,7 +175,7 @@ async function searchStudentsLive() {
 
     const { data, error } = await db.from('students').select('*').order('full_name');
     if (error) {
-        drop.innerHTML = `<p style="color:#dc2626; font-size:14px;">خطأ في الاتصال: ${error.message}</p>`;
+        drop.innerHTML = `<p style="color:#dc2626; font-size:13px;">خطأ: ${error.message}</p>`;
         return;
     }
 
@@ -171,18 +183,18 @@ async function searchStudentsLive() {
     const matches = (data || []).filter(s => normalizeArabic(s.full_name).includes(normQ));
 
     if (matches.length === 0) {
-        drop.innerHTML = '<p style="color:#64748b; font-size:14px; margin:6px 0 0 0;">لا يوجد طالب بهذا الاسم (أدخل بياناته بالأسفل لحفظه).</p>';
+        drop.innerHTML = '<p style="color:#64748b; font-size:13px; margin:6px 0 0 0;">لا يوجد طالب بهذا الاسم.</p>';
         return;
     }
 
     drop.innerHTML = matches.map(s => `
-        <div style="background:#fff; border:2px solid #93c5fd; padding:10px 14px; border-radius:10px; margin-top:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div style="background:#fff; border:2px solid #93c5fd; padding:8px 10px; border-radius:8px; margin-top:6px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
             <div>
-                <strong style="font-size:16px; color:#0f172a;">👤 ${s.full_name}</strong>
-                <span style="color:#475569; font-size:14px; margin-right:8px;">(${s.stage_name || '-'} — شعبة ${s.section_name || 'أ'})</span>
+                <strong style="font-size:15px; color:#0f172a;">👤 ${s.full_name}</strong>
+                <span style="color:#475569; font-size:13px; margin-right:6px;">(${s.stage_name || '-'} / شعبة ${s.section_name || 'أ'})</span>
             </div>
-            <div style="display:flex; gap:6px;">
-                <button type="button" class="btn-sm" style="background:#2563eb;" onclick="loadStudentToForm(${s.id})">✏️ عرض وتعديل الملف</button>
+            <div style="display:flex; gap:5px;">
+                <button type="button" class="btn-sm" style="background:#2563eb;" onclick="loadStudentToForm(${s.id})">✏️ عرض وتعديل</button>
                 <button type="button" class="btn-sm" style="background:#dc2626;" onclick="deleteStudentRecord(${s.id}, '${s.full_name}')">🗑️ حذف</button>
             </div>
         </div>
@@ -199,7 +211,7 @@ async function deleteStudentRecord(studentId, studentName) {
 
 function resetStudentForm() {
     document.getElementById('editingStudentId').value = '';
-    document.getElementById('studentFormHeader').innerText = '📋 استمارة معلومات ودرجات الطالب';
+    document.getElementById('studentFormHeader').innerText = '📋 المعلومات الشخصية للطالب';
     ['stName', 'stAge', 'stPhone', 'stAddress', 'stNotes', 'fileStPhoto', 'searchStudentInput'].forEach(id => document.getElementById(id).value = '');
     document.getElementById('stPresentDays').value = 0;
     document.getElementById('stAbsentDays').value = 0;
@@ -323,7 +335,7 @@ async function saveStudentAndGrades() {
         stage_name: document.getElementById('stStage').value,
         section_name: document.getElementById('stSection').value,
         gender: document.getElementById('stGender').value,
-        age: parseInt(document.getElementById('stAge').value) || null,
+        age: parseInt(toEnglishDigits(document.getElementById('stAge').value)) || null,
         health_status: document.getElementById('stHealth').value,
         family_status: document.getElementById('stFamily').value,
         economic_level: document.getElementById('stEcon').value,
@@ -390,7 +402,7 @@ async function loadSectionsDashboard() {
         const activeClass = st.stage_name === currentStage ? 'active' : '';
         return `<div style="display:inline-flex; align-items:center; gap:2px;">
             <button type="button" class="sec-pill ${activeClass}" onclick="selectStage('${st.stage_name}')">${st.stage_name} (${countInStage})</button>
-            ${st.id ? `<button type="button" onclick="deleteStage(${st.id}, '${st.stage_name}')" title="حذف المرحلة" style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:6px 8px; cursor:pointer; font-weight:bold;">✖</button>` : ''}
+            ${st.id ? `<button type="button" onclick="deleteStage(${st.id}, '${st.stage_name}')" title="حذف المرحلة" style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:5px 7px; cursor:pointer; font-weight:bold;">✖</button>` : ''}
         </div>`;
     }).join('');
 
@@ -401,7 +413,7 @@ async function loadSectionsDashboard() {
         const activeClass = sec.section_name === currentSection ? 'active' : '';
         return `<div style="display:inline-flex; align-items:center; gap:2px;">
             <button type="button" class="sec-pill ${activeClass}" onclick="selectSection('${sec.section_name}')">شعبة ${sec.section_name} (${countInSec})</button>
-            ${sec.id ? `<button type="button" onclick="deleteSection(${sec.id}, '${sec.section_name}')" title="حذف الشعبة" style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:6px 8px; cursor:pointer; font-weight:bold;">✖</button>` : ''}
+            ${sec.id ? `<button type="button" onclick="deleteSection(${sec.id}, '${sec.section_name}')" title="حذف الشعبة" style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:5px 7px; cursor:pointer; font-weight:bold;">✖</button>` : ''}
         </div>`;
     }).join('');
 
@@ -454,7 +466,7 @@ async function renderSectionTable(stageName, secName, stageStudents) {
     const students = stageStudents.filter(s => (s.section_name || 'أ').trim() === secName);
 
     document.getElementById('sectionSheetTitle').innerText = `📋 سجل درجات: مرحلة (${stageName}) — شعبة (${secName})`;
-    document.getElementById('sectionStudentCountBadge').innerText = `عدد الطلاب: ${students.length}`;
+    document.getElementById('sectionStudentCountBadge').innerText = `العدد: ${students.length}`;
 
     const { data: allGrades } = await db.from('student_grades').select('*');
     const gradesList = allGrades || [];
@@ -463,9 +475,9 @@ async function renderSectionTable(stageName, secName, stageStudents) {
     let html = `<table><thead><tr><th>ت</th><th>اسم الطالب الكامل</th>`;
     
     cachedSubjects.forEach(sub => {
-        html += `<th>${sub.subject_name} <button type="button" class="no-print" onclick="deleteSubject(${sub.id}, '${sub.subject_name}')" title="حذف المادة" style="background:#dc2626; color:#fff; border:none; border-radius:4px; padding:1px 5px; margin-right:4px; cursor:pointer; font-size:12px;">✖</button></th>`;
+        html += `<th>${sub.subject_name} <button type="button" class="no-print" onclick="deleteSubject(${sub.id}, '${sub.subject_name}')" title="حذف المادة" style="background:#dc2626; color:#fff; border:none; border-radius:4px; padding:1px 5px; margin-right:4px; cursor:pointer; font-size:11px;">✖</button></th>`;
     });
-    html += `<th style="background:#0369a1;">المجموع الكلي</th><th style="background:#15803d;">المعدل النهائي</th></tr></thead><tbody>`;
+    html += `<th style="background:#0369a1;">المجموع</th><th style="background:#15803d;">المعدل</th></tr></thead><tbody>`;
 
     if (students.length === 0) {
         html += `<tr><td colspan="${cachedSubjects.length + 4}" style="padding:20px; color:#64748b;">لا يوجد طلاب مسجلون في مرحلة (${stageName}) — شعبة (${secName}) حالياً.</td></tr>`;
@@ -517,8 +529,8 @@ async function deleteSubject(subId, subName) {
 
 function resetTeacherForm() {
     document.getElementById('editingTeacherId').value = '';
-    document.getElementById('teacherFormHeader').innerText = '➕ إضافة أستاذ / مدرس جديد للملاك';
-    document.getElementById('btnSaveTeacher').innerText = 'حفظ بيانات الأستاذ والانتقال للقيد التالي ⏭️';
+    document.getElementById('teacherFormHeader').innerText = '➕ إضافة أستاذ / مدرس جديد';
+    document.getElementById('btnSaveTeacher').innerText = 'حفظ بيانات الأستاذ ⏭️';
     ['tcName', 'tcSpec', 'tcSubject', 'tcLessons', 'tcAddress', 'tcUser', 'tcPass', 'fileTcPhoto'].forEach(id => document.getElementById(id).value = '');
     document.getElementById('tcName').focus();
 }
@@ -583,7 +595,7 @@ function editTeacher(id) {
     const t = cachedTeachers.find(item => item.id === id);
     if (!t) return;
     document.getElementById('editingTeacherId').value = t.id;
-    document.getElementById('teacherFormHeader').innerText = `✏️ تعديل بيانات الأستاذ: ${t.full_name}`;
+    document.getElementById('teacherFormHeader').innerText = `✏️ تعديل: ${t.full_name}`;
     document.getElementById('btnSaveTeacher').innerText = 'حفظ التعديلات ✅';
     document.getElementById('tcName').value = t.full_name || '';
     document.getElementById('tcSpec').value = t.specialization || '';
@@ -617,20 +629,20 @@ function renderTeachersCards(list) {
         <div class="teacher-card">
             <div class="teacher-card-top">
                 <div style="flex:1;">
-                    <h4 style="margin:0 0 6px 0; font-size:18px; color:#0f172a;">👨‍🏫 ${t.full_name}</h4>
-                    <span style="font-size:14px; color:#2563eb; font-weight:bold;">${t.degree || ''}</span>
+                    <h4 style="margin:0 0 6px 0; font-size:17px; color:#0f172a;">👨‍🏫 ${t.full_name}</h4>
+                    <span style="font-size:13px; color:#2563eb; font-weight:bold;">${t.degree || ''}</span>
                 </div>
                 <img src="${t.teacher_photo || defaultPhotoSVG}" class="teacher-avatar-left" alt="صورة الأستاذ">
             </div>
-            <div style="margin-top:10px; border-top:1px solid #e2e8f0; padding-top:8px; font-size:15px; line-height:1.7;">
+            <div style="margin-top:8px; border-top:1px solid #e2e8f0; padding-top:6px; font-size:14px; line-height:1.6;">
                 <div><b>🎓 الاختصاص:</b> ${t.specialization || '-'}</div>
-                <div><b>📚 المادة التي يدرسها:</b> ${t.assigned_subject || '-'}</div>
-                <div><b>⏱️ عدد الحصص الأسبوعية:</b> ${t.weekly_lessons || 0} حصة</div>
+                <div><b>📚 المادة:</b> ${t.assigned_subject || '-'}</div>
+                <div><b>⏱️ عدد الحصص:</b> ${t.weekly_lessons || 0} حصة</div>
                 <div><b>🏫 المرحلة والشعبة:</b> ${t.assigned_stage || '-'} / شعبة (${t.assigned_section || 'أ'})</div>
                 <div><b>🏠 السكن والهاتف:</b> ${t.address || '-'}</div>
-                <div class="no-print" style="color:#16a34a; font-size:14px;"><b>🔑 اليوزر:</b> ${t.username || '-'} | <b>الباسورد:</b> ${t.password || '-'}</div>
+                <div class="no-print" style="color:#16a34a; font-size:13px;"><b>🔑 اليوزر:</b> ${t.username || '-'} | <b>الباسورد:</b> ${t.password || '-'}</div>
             </div>
-            <div class="no-print" style="display:flex; gap:8px; margin-top:10px; border-top:1px dashed #cbd5e1; padding-top:8px;">
+            <div class="no-print" style="display:flex; gap:6px; margin-top:8px; border-top:1px dashed #cbd5e1; padding-top:6px;">
                 <button type="button" class="btn-sm" style="flex:1; background:#2563eb;" onclick="editTeacher(${t.id})">✏️ تعديل</button>
                 <button type="button" class="btn-sm" style="background:#dc2626;" onclick="deleteTeacher(${t.id}, '${t.full_name}')">🗑️ حذف</button>
             </div>
@@ -684,7 +696,7 @@ async function renderSubjectBulkTable() {
     });
 
     const gradesList = grRes.data || [];
-    document.getElementById('subjectStudentsCountBadge').innerText = `عدد الطلاب: ${students.length}`;
+    document.getElementById('subjectStudentsCountBadge').innerText = `العدد: ${students.length}`;
 
     const tbody = document.getElementById('subjectBulkGradesBody');
     if (students.length === 0) {
