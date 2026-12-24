@@ -165,6 +165,32 @@ function renderStudentGradesGrid(existingGrades = []) {
         const g = existingGrades.find(item => item.subject_name === sub.subject_name) || {};
         return `<tr data-subject="${sub.subject_name}">
             <td style="font-weight:bold; background:#f8fafc;">${sub.subject_name}</td>
+            <td><input type="text" inputmode="decimal" class="grade-input-cell g-m1t1" value="${g.m1_t1 || ''}" oninput="recalcStudentRow(this)"></td>
+            <td><input type="text" inputmode="decimal" class="grade-input-cell g-m2t1" value="${g.m2_t1 || ''}" oninput="recalcStudentRow(this)"></td>
+            <td class="g-t1avg" style="font-weight:bold;">${g.t1_avg || '-'}</td>
+            <td><input type="text" inputmode="decimal" class="grade-input-cell g-mid" value="${g.mid_year || ''}" oninput="recalcStudentRow(this)"></td>
+            <td><input type="text" inputmode="decimal" class="grade-input-cell g-m1t2" value="${g.m1_t2 || ''}" oninput="recalcStudentRow(this)"></td>
+            <td><input type="text" inputmode="decimal" class="grade-input-cell g-m2t2" value="${g.m2_t2 || ''}" oninput="recalcStudentRow(this)"></td>
+            <td class="g-t2avg" style="font-weight:bold;">${g.t2_avg || '-'}</td>
+            <td class="g-effort" style="background:#e0f2fe; font-weight:bold; color:#0369a1;">${g.annual_effort || '-'}</td>
+            <td><input type="text" inputmode="decimal" class="grade-input-cell g-final" value="${g.final_exam || ''}" oninput="recalcStudentRow(this)"></td>
+            <td class="g-fingrade" style="background:#dcfce7; font-weight:bold; color:#15803d;">${g.final_grade || '-'}</td>
+        </tr>`;
+    }).join('');
+    recalcStudentTotal();
+}
+
+    const subs = cachedSubjects.length > 0 ? cachedSubjects : [
+        { subject_name: 'التربية الإسلامية' }, { subject_name: 'اللغة العربية' },
+        { subject_name: 'اللغة الإنجليزية' }, { subject_name: 'الرياضيات' },
+        { subject_name: 'العلوم' }, { subject_name: 'الاجتماعيات' }
+    ];
+
+    const tbody = document.getElementById('studentSubjectsGradesBody');
+    tbody.innerHTML = subs.map(sub => {
+        const g = existingGrades.find(item => item.subject_name === sub.subject_name) || {};
+        return `<tr data-subject="${sub.subject_name}">
+            <td style="font-weight:bold; background:#f8fafc;">${sub.subject_name}</td>
             <td><input type="number" class="grade-input-cell g-m1t1" value="${g.m1_t1 || ''}" oninput="recalcStudentRow(this)"></td>
             <td><input type="number" class="grade-input-cell g-m2t1" value="${g.m2_t1 || ''}" oninput="recalcStudentRow(this)"></td>
             <td class="g-t1avg" style="font-weight:bold;">${g.t1_avg || '-'}</td>
