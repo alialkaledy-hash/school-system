@@ -1,77 +1,80 @@
-body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; background: #eef2f6; margin: 0; padding: 15px; font-size: 16px; color: #1e293b; }
-.container { max-width: 1080px; margin: auto; background: #fff; padding: 24px; border-radius: 16px; box-shadow: 0 6px 24px rgba(0,0,0,0.08); }
+body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; background: #eef2f6; margin: 0; padding: 10px; font-size: 15px; color: #1e293b; }
 
-.top-bar { display: flex; justify-content: space-between; align-items: center; background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 15px; margin-bottom: 18px; flex-wrap: wrap; gap: 8px; }
+/* استغلال كامل عرض الشاشة في الحاسوب */
+.container { width: 100%; max-width: 100%; margin: auto; background: #fff; padding: 16px 20px; border-radius: 14px; box-shadow: 0 4px 20px rgba(0,0,0,0.07); box-sizing: border-box; }
+
+.top-bar { display: flex; justify-content: space-between; align-items: center; background: #0f172a; color: #fff; padding: 8px 16px; border-radius: 10px; font-size: 14px; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
 .clock-badge { background: #2563eb; padding: 4px 10px; border-radius: 6px; font-weight: bold; direction: ltr; }
 
-.school-header { text-align: center; margin-bottom: 18px; }
-h1 { text-align: center; font-size: 26px; color: #0f172a; margin: 4px 0; }
-.subtitle { text-align: center; color: #64748b; font-size: 15px; }
+.school-header { text-align: center; margin-bottom: 12px; }
+h1 { text-align: center; font-size: 23px; color: #0f172a; margin: 2px 0; }
+.subtitle { text-align: center; color: #64748b; font-size: 14px; }
 
-.tabs { display: flex; flex-wrap: wrap; gap: 6px; background: #f1f5f9; padding: 6px; border-radius: 10px; margin-bottom: 18px; }
-.tab-btn { flex: 1; min-width: 140px; padding: 12px 10px; border: none; background: transparent; border-radius: 8px; font-size: 16px; font-weight: bold; color: #475569; cursor: pointer; transition: 0.2s; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; background: #f1f5f9; padding: 6px; border-radius: 10px; margin-bottom: 14px; }
+.tab-btn { flex: 1; min-width: 130px; padding: 10px 8px; border: none; background: transparent; border-radius: 8px; font-size: 15px; font-weight: bold; color: #475569; cursor: pointer; transition: 0.2s; }
 .tab-btn.active { background: #1e293b; color: #fff; }
 
 .section { display: none; }
 .section.active { display: block; }
 
-label { display: block; margin-top: 8px; font-weight: bold; font-size: 15px; color: #334155; }
-input, select, textarea { width: 100%; padding: 9px 11px; margin-top: 4px; border: 1px solid #94a3b8; border-radius: 8px; font-size: 16px; box-sizing: border-box; font-family: inherit; }
-input[type="file"] { background: #f8fafc; font-size: 14px; padding: 6px; }
+/* تقسيم الشاشة إلى نصفين في الحاسوب (يمين: إدخال وبحث | يسار: نتائج وجداول) */
+.split-workspace { display: grid; grid-template-columns: 1fr 1.15fr; gap: 16px; align-items: start; }
+.pane-right, .pane-left { background: #f8fafc; border: 1px solid #cbd5e1; padding: 14px; border-radius: 12px; box-sizing: border-box; min-width: 0; }
 
-.row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
-@media (max-width: 650px) { .row-2, .row-3 { grid-template-columns: 1fr; } }
+/* وضع الشاشة الكاملة عند الضغط على زر التكبير */
+.pane-fullscreen { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; z-index: 9998 !important; overflow-y: auto !important; border-radius: 0 !important; background: #ffffff !important; padding: 20px !important; }
 
-/* تخطيط استمارة الطالب: الحقول يمين والصورة أعلى اليسار */
-.student-top-layout { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
-.student-fields-area { flex: 1; min-width: 280px; }
-.student-photo-box { width: 165px; text-align: center; background: #f8fafc; border: 2px dashed #94a3b8; padding: 10px; border-radius: 12px; }
-.student-photo-preview { width: 140px; height: 155px; object-fit: cover; border-radius: 10px; border: 2px solid #2563eb; background: #e2e8f0; display: block; margin: auto; }
+/* في الموبايل والشاشات الصغيرة: العودة للترتيب العمودي */
+@media (max-width: 950px) {
+    .split-workspace { grid-template-columns: 1fr; }
+    body { padding: 8px; }
+    .container { padding: 12px; }
+}
 
-/* أزرار الشُعب العشر */
-.sections-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-.sec-pill { padding: 10px 16px; border: 2px solid #cbd5e1; background: #fff; border-radius: 8px; font-weight: bold; font-size: 16px; cursor: pointer; color: #1e293b; }
+label { display: block; margin-top: 7px; font-weight: bold; font-size: 14px; color: #334155; }
+input, select, textarea { width: 100%; padding: 8px 10px; margin-top: 3px; border: 1px solid #94a3b8; border-radius: 8px; font-size: 15px; box-sizing: border-box; font-family: inherit; background: #fff; }
+input[type="file"] { background: #f8fafc; font-size: 13px; padding: 5px; }
+
+.row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+@media (max-width: 600px) { .row-2, .row-3 { grid-template-columns: 1fr; } }
+
+/* تخطيط استمارة الطالب */
+.student-top-layout { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.student-fields-area { flex: 1; min-width: 240px; }
+.student-photo-box { width: 140px; text-align: center; background: #fff; border: 2px dashed #94a3b8; padding: 8px; border-radius: 10px; }
+.student-photo-preview { width: 120px; height: 135px; object-fit: cover; border-radius: 8px; border: 2px solid #2563eb; background: #e2e8f0; display: block; margin: auto; }
+
+/* أزرار المراحل والشُعب */
+.sections-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.sec-pill { padding: 8px 13px; border: 2px solid #cbd5e1; background: #fff; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; color: #1e293b; }
 .sec-pill.active, .sec-pill:hover { background: #2563eb; color: #fff; border-color: #2563eb; }
 
-/* بطاقات المدرسين: الصورة أعلى اليسار وتحتها الاختصاص والمادة والحصص */
-.teacher-cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 14px; margin-top: 15px; }
-.teacher-card { border: 1px solid #cbd5e1; border-radius: 12px; padding: 14px; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+/* بطاقات المدرسين */
+.teacher-cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; margin-top: 12px; }
+.teacher-card { border: 1px solid #cbd5e1; border-radius: 12px; padding: 12px; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
 .teacher-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-.teacher-avatar-left { width: 80px; height: 85px; object-fit: cover; border-radius: 10px; border: 2px solid #2563eb; flex-shrink: 0; }
+.teacher-avatar-left { width: 72px; height: 78px; object-fit: cover; border-radius: 10px; border: 2px solid #2563eb; flex-shrink: 0; }
 
-button.btn { width: 100%; padding: 13px; margin-top: 14px; border: none; border-radius: 9px; font-size: 17px; font-weight: bold; color: #fff; cursor: pointer; }
+button.btn { width: 100%; padding: 12px; margin-top: 12px; border: none; border-radius: 9px; font-size: 16px; font-weight: bold; color: #fff; cursor: pointer; }
 .btn-green { background: #16a34a; }
 .btn-blue { background: #2563eb; }
 .btn-dark { background: #0f172a; }
-.btn-sm { padding: 7px 14px; font-size: 14px; border-radius: 7px; border: none; color: #fff; cursor: pointer; font-weight: bold; }
+.btn-sm { padding: 6px 12px; font-size: 13px; border-radius: 7px; border: none; color: #fff; cursor: pointer; font-weight: bold; }
 
-.table-wrap { overflow-x: auto; margin-top: 12px; border: 1px solid #94a3b8; border-radius: 8px; }
-table { width: 100%; border-collapse: collapse; font-size: 15px; background: #fff; }
-th, td { border: 1px solid #94a3b8; padding: 8px 6px; text-align: center; white-space: nowrap; }
+.table-wrap { overflow-x: auto; margin-top: 10px; border: 1px solid #94a3b8; border-radius: 8px; background: #fff; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; background: #fff; }
+th, td { border: 1px solid #94a3b8; padding: 6px 4px; text-align: center; white-space: nowrap; }
 th { background: #1e293b; color: #fff; font-weight: bold; }
 tr:nth-child(even) { background: #f8fafc; }
-.grade-input-cell { width: 58px; padding: 5px; text-align: center; font-weight: bold; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 15px; }
+.grade-input-cell { width: 52px; padding: 4px; text-align: center; font-weight: bold; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 14px; }
 
-.alert-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 9999; padding: 14px 24px; border-radius: 10px; font-weight: bold; font-size: 17px; box-shadow: 0 8px 25px rgba(0,0,0,0.2); display: none; text-align: center; min-width: 280px; }
-.card-box { background: #f8fafc; border: 1px solid #cbd5e1; padding: 16px; border-radius: 12px; margin-top: 12px; }
+.alert-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 10000; padding: 14px 24px; border-radius: 10px; font-weight: bold; font-size: 16px; box-shadow: 0 8px 25px rgba(0,0,0,0.2); display: none; text-align: center; min-width: 280px; }
+.card-box { background: #fff; border: 1px solid #cbd5e1; padding: 12px; border-radius: 10px; margin-bottom: 10px; }
 
 @media print {
     body * { visibility: hidden; }
     .print-target, .print-target * { visibility: visible; }
     .print-target { position: absolute; left: 0; top: 0; width: 100%; background: #fff; }
     .no-print { display: none !important; }
-}
-/* توحيد نسق الأرقام في جميع الحقول والجداول */
-input[type="number"], td, .clock-badge {
-    font-family: Arial, Tahoma, sans-serif;
-    direction: ltr;
-    unicode-bidi: isolate;
-}
-
-/* توحيد نسق الأرقام في جميع الحقول والجداول */
-input[type="number"], td, .clock-badge {
-    font-family: Arial, Tahoma, sans-serif;
-    direction: ltr;
-    unicode-bidi: isolate;
 }
