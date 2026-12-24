@@ -1,12 +1,3 @@
-function updateClockAndDate() {
-    const now = new Date();
-    document.getElementById('liveClock').innerText = now.toLocaleTimeString('en-US', { hour12: true });
-    const dateOptions = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
-    document.getElementById('liveDate').innerText = '📅 ' + now.toLocaleDateString('ar-IQ', dateOptions);
-}
-setInterval(updateClockAndDate, 1000);
-updateClockAndDate();
-
 let db = null;
 const proto = 'https://';
 const projRef = 'mjaqbngehvxmvldqjawu';
@@ -131,6 +122,7 @@ function exitAllFullscreenPanes() {
     s.onload = async function() {
         db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         await syncAllLookups();
+        await updateGlobalStatsStrip();
         activeStudentCardStage = document.getElementById('stStage').value || currentStage;
         renderStudentCardStagePills();
         renderStudentGradesGrid([]);
@@ -138,6 +130,35 @@ function exitAllFullscreenPanes() {
     };
     document.head.appendChild(s);
 })();
+
+// تحديث شريط الإحصائيات الموحد في سطر واحد تحت شريط الأزرار الرئيسية
+async function updateGlobalStatsStrip(preloadedStudents = null) {
+    const strip = document.getElementById('globalStatsStrip');
+    if (!strip || !db) return;
+
+    let studentsList = preloadedStudents;
+    if (!studentsList) {
+        const { data } = await db.from('students').select('id, stage_name, section_name');
+        studentsList = data || [];
+    }
+
+    let html = '<span class="stat-chip total-chip">👥 المجموع الكلي: ' + studentsList.length + ' طالب</span>';
+
+    cachedStages.forEach(st => {
+        const inStage = studentsList.filter(s => normalizeArabic(s.stage_name) === normalizeArabic(st.stage_name));
+        const secParts = cachedSections.map(sec => {
+            const cnt = inStage.filter(s => (s.section_name || 'أ').trim() === sec.section_name).length;
+            return cnt > 0 ? (sec.section_name + ': ' + cnt) : null;
+        }).filter(Boolean).join('، ');
+
+        html += '<span class="stat-chip">' +
+            '<b style="color:#1e40af;">' + st.stage_name + ': ' + inStage.length + '</b>' +
+            (secParts ? ' <span style="color:#475569; font-size:12px;">(' + secParts + ')</span>' : '') +
+        '</span>';
+    });
+
+    strip.innerHTML = html;
+}
 
 function showAlert(msg, isErr = false) {
     const box = document.getElementById('alertBox');
@@ -203,6 +224,8 @@ function switchTab(tabName) {
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     document.getElementById('sec-' + tabName).classList.add('active');
     document.getElementById('tab-' + tabName).classList.add('active');
+
+    updateGlobalStatsStrip();
 
     if (tabName === 'students') {
         activeStudentCardStage = document.getElementById('stStage').value || currentStage;
@@ -307,7 +330,7 @@ async function syncAllLookups() {
     updateStudentResultHeader();
 }
 // =========================================================================
-// الواجهة 1: البطاقة المدرسية للطالب (مع عزل الدرجات حسب كل مرحلة)
+// الواجهة 1: البطاقة المدرسية للطالب
 // =========================================================================
 
 function renderStudentCardStagePills() {
@@ -353,6 +376,7 @@ async function quickAddStageFromStudentCard() {
     const clean = name.trim();
     await db.from('stages').insert([{ stage_name: clean }]);
     await syncAllLookups();
+    await updateGlobalStatsStrip();
     document.getElementById('stStage').value = clean;
     await switchStudentCardStage(clean);
     showAlert('✅ تمت إضافة مرحلة (' + clean + ') وتفعيلها للطالب');
@@ -396,6 +420,7 @@ async function deleteStudentRecord(studentId, studentName) {
     if (!db || !confirm('هل أنت متأكد من حذف قيد الطالب (' + studentName + ') نهائياً؟')) return;
     await db.from('students').delete().eq('id', studentId);
     showAlert('تم حذف قيد الطالب (' + studentName + ') بنجاح');
+    await updateGlobalStatsStrip();
     searchStudentsLive();
     if (document.getElementById('editingStudentId').value == studentId) resetStudentForm();
 }
@@ -583,12 +608,13 @@ async function saveStudentAndGrades() {
 
     btn.disabled = false;
     btn.innerText = 'حفظ درجات المرحلة والبطاقة والانتقال للقيد التالي ⏭️';
+    await updateGlobalStatsStrip();
     resetStudentForm();
     showAlert('✅ تم حفظ البطاقة ودرجات مرحلة (' + targetStage + ') بنجاح! جاهز للقيد التالي');
 }
 
 // =========================================================================
-// الواجهة 2: تفاصيل الشُعب والمراحل + الملخص الإحصائي القابل للطباعة
+// الواجهة 2: تفاصيل الشُعب والمراحل
 // =========================================================================
 
 async function loadSectionsDashboard() {
@@ -597,33 +623,7 @@ async function loadSectionsDashboard() {
     const { data: allStudents } = await db.from('students').select('*').order('full_name');
     const studentsList = allStudents || [];
 
-    const summaryEl = document.getElementById('stagesSectionsSummaryCard');
-    if (summaryEl) {
-        let sumHtml = '<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px; border-bottom:1px solid #cbd5e1; padding-bottom:6px;">' +
-            '<strong style="color:#0f172a; font-size:15px;">📊 ملخص أعداد الطلبة حسب المراحل والشُعب</strong>' +
-            '<span style="background:#16a34a; color:#fff; padding:4px 14px; border-radius:20px; font-weight:bold; font-size:14px;">المجموع الكلي لطلاب المدرسة: ' + studentsList.length + ' طالب</span>' +
-        '</div>' +
-        '<div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:8px;">';
-
-        cachedStages.forEach(st => {
-            const inStage = studentsList.filter(s => normalizeArabic(s.stage_name) === normalizeArabic(st.stage_name));
-            const secDetails = cachedSections.map(sec => {
-                const cnt = inStage.filter(s => (s.section_name || 'أ').trim() === sec.section_name).length;
-                return cnt > 0 ? ('شعبة ' + sec.section_name + ': <b>' + cnt + '</b>') : null;
-            }).filter(Boolean).join(' | ');
-
-            sumHtml += '<div style="background:#fff; border:1px solid #cbd5e1; border-radius:8px; padding:8px 10px;">' +
-                '<div style="display:flex; justify-content:space-between; font-weight:bold; color:#1e40af; font-size:14px;">' +
-                    '<span>مرحلة ' + st.stage_name + '</span>' +
-                    '<span>' + inStage.length + ' طالب</span>' +
-                '</div>' +
-                '<div style="font-size:12px; color:#475569; margin-top:4px;">' + (secDetails || 'لا يوجد طلاب مسجلون') + '</div>' +
-            '</div>';
-        });
-
-        sumHtml += '</div>';
-        summaryEl.innerHTML = sumHtml;
-    }
+    await updateGlobalStatsStrip(studentsList);
 
     const stagesBar = document.getElementById('stagesButtonsBar');
     stagesBar.innerHTML = cachedStages.map(st => {
@@ -979,7 +979,7 @@ function renderLessonsScheduleTable() {
 }
 
 // =========================================================================
-// الواجهة 4: نافذة المواد (مع دعم خيار جميع المراحل الدراسية)
+// الواجهة 4: نافذة المواد
 // =========================================================================
 
 async function initSubjectsTab() {
@@ -1016,6 +1016,7 @@ async function quickAddStudentFromSubTab() {
     if (error) return showAlert('خطأ: ' + error.message, true);
 
     input.value = '';
+    await updateGlobalStatsStrip();
     showAlert('✅ تمت إضافة الطالب (' + full_name + ') إلى مرحلة (' + stage_name + ') — شعبة (' + section_name + ')');
     await renderSubjectBulkTable();
 }
@@ -1138,7 +1139,7 @@ async function saveBulkSubjectGrades() {
 }
 
 // =========================================================================
-// الواجهة 5: نافذة النتائج النهائية والإحصاء الشامل وضوابط التقدير القابلة للتعديل
+// الواجهة 5: نافذة النتائج النهائية
 // =========================================================================
 
 async function initResultsTab() {
