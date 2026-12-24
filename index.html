@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>نظام إدارة المدرسة الذكية</title>
+    <title>منظومة إدارة المدرسة الذكية</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -18,15 +18,16 @@
 
     <div class="school-header">
         <h1 id="displaySchoolName">🏫 منظومة إدارة المدرسة الذكية</h1>
-        <div class="subtitle">الإدارة المدرسية • شؤون الطلبة • سجلات المراحل والشُعب • كادر المدرسين • رصد المواد</div>
+        <div class="subtitle">الإدارة المدرسية • شؤون الطلبة • سجلات المراحل والشُعب • كادر المدرسين • رصد المواد • النتائج والإحصاء</div>
     </div>
 
-    <!-- شريط التنقل بين الواجهات الأربع -->
+    <!-- شريط التنقل بين الواجهات الخمس -->
     <div class="tabs no-print">
         <button type="button" class="tab-btn active" id="tab-students" onclick="switchTab('students')">1. ملف الطالب والإدخال</button>
         <button type="button" class="tab-btn" id="tab-sections" onclick="switchTab('sections')">2. نافذة المراحل والشُعب</button>
         <button type="button" class="tab-btn" id="tab-teachers" onclick="switchTab('teachers')">3. المدرسين والملاك</button>
         <button type="button" class="tab-btn" id="tab-subjects" onclick="switchTab('subjects')">4. المواد</button>
+        <button type="button" class="tab-btn" id="tab-results" onclick="switchTab('results')">5. النتائج</button>
     </div>
 
     <!-- ===================================================================== -->
@@ -34,7 +35,6 @@
     <!-- ===================================================================== -->
     <div id="sec-students" class="section active">
         <div class="split-workspace">
-            <!-- النصف الأيمن: البحث + المعلومات الشخصية والصورة + زر الحفظ في الأسفل -->
             <div class="pane-right" id="pane-st-right">
                 <div class="card-box no-print" style="border-color:#2563eb; background:#eff6ff;">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
@@ -85,7 +85,6 @@
                 </div>
             </div>
 
-            <!-- النصف الأيسر: جدول المواد والدرجات + الحضور والغياب + الملاحظات + شاشة كاملة -->
             <div class="pane-left" id="pane-st-left">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
                     <h3 style="margin:0; color:#1e293b; font-size:17px;">📊 سجل درجات الطالب والحضور</h3>
@@ -95,7 +94,6 @@
                     </div>
                 </div>
 
-                <!-- ترويسة معلومات الطالب الأساسية أعلى الجدول -->
                 <div id="studentResultHeaderCard" style="background:#eff6ff; border:2px solid #93c5fd; border-radius:10px; padding:10px 14px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                     <div>
                         <span style="color:#475569; font-size:13px;">اسم الطالب:</span>
@@ -336,6 +334,75 @@
                 </div>
 
                 <button type="button" id="btnSaveBulkSubject" class="btn btn-green no-print" onclick="saveBulkSubjectGrades()">حفظ الإضافات والتعديلات لجميع الطلاب 💾</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- الواجهة 5: نافذة النتائج النهائية والإحصاء الشامل والتقديرات -->
+    <!-- ===================================================================== -->
+    <div id="sec-results" class="section">
+        <div class="split-workspace">
+            <!-- النصف الأيمن: اختيار المرحلة والشعبة والتصفية + ملخص الإحصائية -->
+            <div class="pane-right no-print">
+                <h3 style="margin:0 0 10px 0; color:#1e3a8a; font-size:17px;">🏆 خيارات عرض النتائج والإحصاء</h3>
+                <div class="card-box" style="background:#eff6ff; border-color:#93c5fd;">
+                    <div>
+                        <label>1️⃣ اختر المرحلة الدراسية:</label>
+                        <select id="resTabStageSelect"></select>
+                    </div>
+                    <div>
+                        <label>2️⃣ اختر الشعبة (أو كل شُعب المرحلة):</label>
+                        <select id="resTabSectionSelect"></select>
+                    </div>
+                    <div>
+                        <label>3️⃣ تصفية حسب الحالة / التقدير:</label>
+                        <select id="resTabFilterStatus">
+                            <option value="ALL">عرض جميع الطلبة</option>
+                            <option value="PASSED">الناجحون فقط (بجميع التقديرات)</option>
+                            <option value="امتياز">تقدير: امتياز (95 فما فوق)</option>
+                            <option value="جيد جداً">تقدير: جيد جداً (90 إلى 94.9)</option>
+                            <option value="جيد">تقدير: جيد (80 إلى 89.9)</option>
+                            <option value="متوسط">تقدير: متوسط (70 إلى 79.9)</option>
+                            <option value="مقبول">تقدير: مقبول (50 إلى 69.9)</option>
+                            <option value="مكمل">المكملون فقط (1 إلى 3 دروس)</option>
+                            <option value="راسب">الراسبون فقط (أكثر من 3 دروس)</option>
+                        </select>
+                    </div>
+                    <button type="button" class="btn btn-blue" style="margin-top:12px;" onclick="generateResultsReport()">عرض النتائج والإحصائية 📊</button>
+                </div>
+
+                <!-- دليل التصنيف المعتمد -->
+                <div class="card-box" style="font-size:13px; line-height:1.7; color:#334155;">
+                    <strong style="color:#0f172a;">📌 ضوابط النجاح والتقدير المعتمدة:</strong>
+                    <div>• <b>امتياز:</b> 95 فما فوق | <b>جيد جداً:</b> 90 - 94.9</div>
+                    <div>• <b>جيد:</b> 80 - 89.9 | <b>متوسط:</b> 70 - 79.9 | <b>مقبول:</b> 50 - 69.9</div>
+                    <div>• <b>مكمل:</b> رسوب في (1 أو 2 أو 3) مواد</div>
+                    <div>• <b>راسب:</b> رسوب في أكثر من 3 مواد (4 مواد فأكثر)</div>
+                </div>
+            </div>
+
+            <!-- النصف الأيسر: بطاقة الإحصائية + جدول النتائج الكامل لجميع المواد + شاشة كاملة -->
+            <div class="pane-left" id="printableResultsSheet">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
+                    <h3 id="resultsSheetTitle" style="margin:0; color:#0f172a; font-size:17px;">🏆 سجل النتائج النهائية والإحصاء</h3>
+                    <div class="no-print" style="display:flex; gap:6px;">
+                        <button type="button" class="btn-sm" style="background:#2563eb;" onclick="togglePaneFullscreen('printableResultsSheet', this)">⛶ شاشة كاملة</button>
+                        <button type="button" class="btn-sm" style="background:#0f172a;" onclick="printElement('printableResultsSheet')">طباعة النتائج 🖨️</button>
+                    </div>
+                </div>
+
+                <!-- لوحة الإحصائيات التفصيلية -->
+                <div id="resultsStatsSummaryBox" style="margin-bottom:12px;"></div>
+
+                <!-- جدول النتائج الشامل لجميع المواد -->
+                <div id="resultsFullTableWrap" class="table-wrap">
+                    <table>
+                        <tbody>
+                            <tr><td style="padding:20px; color:#64748b;">اختر المرحلة والشعبة من اليمين ثم اضغط <b>(عرض النتائج والإحصائية 📊)</b>.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
