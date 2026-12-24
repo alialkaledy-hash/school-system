@@ -1,80 +1,386 @@
-body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; background: #eef2f6; margin: 0; padding: 10px; font-size: 15px; color: #1e293b; }
-
-/* استغلال كامل عرض الشاشة في الحاسوب */
-.container { width: 100%; max-width: 100%; margin: auto; background: #fff; padding: 16px 20px; border-radius: 14px; box-shadow: 0 4px 20px rgba(0,0,0,0.07); box-sizing: border-box; }
-
-.top-bar { display: flex; justify-content: space-between; align-items: center; background: #0f172a; color: #fff; padding: 8px 16px; border-radius: 10px; font-size: 14px; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
-.clock-badge { background: #2563eb; padding: 4px 10px; border-radius: 6px; font-weight: bold; direction: ltr; }
-
-.school-header { text-align: center; margin-bottom: 12px; }
-h1 { text-align: center; font-size: 23px; color: #0f172a; margin: 2px 0; }
-.subtitle { text-align: center; color: #64748b; font-size: 14px; }
-
-.tabs { display: flex; flex-wrap: wrap; gap: 6px; background: #f1f5f9; padding: 6px; border-radius: 10px; margin-bottom: 14px; }
-.tab-btn { flex: 1; min-width: 130px; padding: 10px 8px; border: none; background: transparent; border-radius: 8px; font-size: 15px; font-weight: bold; color: #475569; cursor: pointer; transition: 0.2s; }
-.tab-btn.active { background: #1e293b; color: #fff; }
-
-.section { display: none; }
-.section.active { display: block; }
-
-/* تقسيم الشاشة إلى نصفين في الحاسوب (يمين: إدخال وبحث | يسار: نتائج وجداول) */
-.split-workspace { display: grid; grid-template-columns: 1fr 1.15fr; gap: 16px; align-items: start; }
-.pane-right, .pane-left { background: #f8fafc; border: 1px solid #cbd5e1; padding: 14px; border-radius: 12px; box-sizing: border-box; min-width: 0; }
-
-/* وضع الشاشة الكاملة عند الضغط على زر التكبير */
-.pane-fullscreen { position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important; z-index: 9998 !important; overflow-y: auto !important; border-radius: 0 !important; background: #ffffff !important; padding: 20px !important; }
-
-/* في الموبايل والشاشات الصغيرة: العودة للترتيب العمودي */
-@media (max-width: 950px) {
-    .split-workspace { grid-template-columns: 1fr; }
-    body { padding: 8px; }
-    .container { padding: 12px; }
+* {
+    box-sizing: border-box;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 }
 
-label { display: block; margin-top: 7px; font-weight: bold; font-size: 14px; color: #334155; }
-input, select, textarea { width: 100%; padding: 8px 10px; margin-top: 3px; border: 1px solid #94a3b8; border-radius: 8px; font-size: 15px; box-sizing: border-box; font-family: inherit; background: #fff; }
-input[type="file"] { background: #f8fafc; font-size: 13px; padding: 5px; }
+body {
+    margin: 0;
+    padding: 0;
+    background-color: #f1f5f9;
+    color: #0f172a;
+    direction: rtl;
+}
 
-.row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
-@media (max-width: 600px) { .row-2, .row-3 { grid-template-columns: 1fr; } }
+.container {
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+    padding: 6px 10px;
+}
 
-/* تخطيط استمارة الطالب */
-.student-top-layout { display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
-.student-fields-area { flex: 1; min-width: 240px; }
-.student-photo-box { width: 140px; text-align: center; background: #fff; border: 2px dashed #94a3b8; padding: 8px; border-radius: 10px; }
-.student-photo-preview { width: 120px; height: 135px; object-fit: cover; border-radius: 8px; border: 2px solid #2563eb; background: #e2e8f0; display: block; margin: auto; }
+.school-header {
+    background: linear-gradient(135deg, #0f172a, #1e3a8a);
+    color: #ffffff;
+    padding: 10px 16px;
+    border-radius: 10px;
+    text-align: center;
+    margin-bottom: 8px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
+}
 
-/* أزرار المراحل والشُعب */
-.sections-bar { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
-.sec-pill { padding: 8px 13px; border: 2px solid #cbd5e1; background: #fff; border-radius: 8px; font-weight: bold; font-size: 14px; cursor: pointer; color: #1e293b; }
-.sec-pill.active, .sec-pill:hover { background: #2563eb; color: #fff; border-color: #2563eb; }
+.school-header h1 {
+    margin: 0;
+    font-size: 22px;
+}
 
-/* بطاقات المدرسين */
-.teacher-cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 12px; margin-top: 12px; }
-.teacher-card { border: 1px solid #cbd5e1; border-radius: 12px; padding: 12px; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.04); }
-.teacher-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
-.teacher-avatar-left { width: 72px; height: 78px; object-fit: cover; border-radius: 10px; border: 2px solid #2563eb; flex-shrink: 0; }
+.school-header .subtitle {
+    font-size: 13px;
+    color: #cbd5e1;
+    margin-top: 3px;
+}
 
-button.btn { width: 100%; padding: 12px; margin-top: 12px; border: none; border-radius: 9px; font-size: 16px; font-weight: bold; color: #fff; cursor: pointer; }
+.tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+}
+
+.tab-btn {
+    flex: 1;
+    min-width: 150px;
+    padding: 10px 8px;
+    border: none;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #1e293b;
+    font-weight: bold;
+    font-size: 14px;
+    cursor: pointer;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.06);
+    border-bottom: 3px solid transparent;
+    transition: all 0.2s;
+}
+
+.tab-btn:hover {
+    background: #eff6ff;
+}
+
+.tab-btn.active {
+    background: #1e3a8a;
+    color: #ffffff;
+    border-bottom: 3px solid #38bdf8;
+}
+
+/* شريط الإحصائيات الموحد في سطر واحد تحت شريط الأزرار الرئيسية */
+.global-stats-strip {
+    background: #ffffff;
+    border: 2px solid #93c5fd;
+    border-radius: 8px;
+    padding: 7px 12px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    overflow-x: auto;
+    white-space: nowrap;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.08);
+    font-size: 13.5px;
+}
+
+.stat-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    padding: 4px 10px;
+    border-radius: 20px;
+    color: #0f172a;
+}
+
+.stat-chip.total-chip {
+    background: #16a34a;
+    color: #ffffff;
+    border-color: #15803d;
+    font-weight: bold;
+}
+
+.section {
+    display: none;
+}
+
+.section.active {
+    display: block;
+}
+
+/* تكبير مساحة الشاشة اليمين إلى 45% لإظهار كامل الكتابة داخل الحقول بوضوح تام */
+.split-workspace {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+}
+
+.pane-right {
+    width: 45%;
+    min-width: 440px;
+    flex-shrink: 0;
+}
+
+.pane-left {
+    flex: 1;
+    min-width: 0;
+    background: #ffffff;
+    padding: 12px;
+    border-radius: 12px;
+    border: 1px solid #cbd5e1;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+}
+
+@media (max-width: 1050px) {
+    .split-workspace {
+        flex-direction: column;
+    }
+    .pane-right, .pane-left {
+        width: 100%;
+        min-width: 100%;
+    }
+}
+
+.card-box {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+}
+
+label {
+    display: block;
+    font-size: 13.5px;
+    font-weight: bold;
+    color: #334155;
+    margin-top: 7px;
+    margin-bottom: 3px;
+}
+
+input[type="text"],
+input[type="number"],
+input[type="password"],
+select,
+textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 7px;
+    font-size: 14px;
+    color: #0f172a;
+    background: #ffffff;
+    line-height: 1.4;
+}
+
+input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+}
+
+.row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.row-3 {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+}
+
+.student-top-layout {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+}
+
+.student-fields-area {
+    flex: 1;
+    min-width: 0;
+}
+
+.student-photo-box {
+    width: 115px;
+    flex-shrink: 0;
+    text-align: center;
+}
+
+.student-photo-preview {
+    width: 110px;
+    height: 125px;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 2px solid #93c5fd;
+    background: #e2e8f0;
+}
+
+.btn {
+    width: 100%;
+    padding: 11px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: bold;
+    color: #ffffff;
+    cursor: pointer;
+    margin-top: 10px;
+}
+
 .btn-green { background: #16a34a; }
+.btn-green:hover { background: #15803d; }
+
 .btn-blue { background: #2563eb; }
-.btn-dark { background: #0f172a; }
-.btn-sm { padding: 6px 12px; font-size: 13px; border-radius: 7px; border: none; color: #fff; cursor: pointer; font-weight: bold; }
+.btn-blue:hover { background: #1d4ed8; }
 
-.table-wrap { overflow-x: auto; margin-top: 10px; border: 1px solid #94a3b8; border-radius: 8px; background: #fff; }
-table { width: 100%; border-collapse: collapse; font-size: 14px; background: #fff; }
-th, td { border: 1px solid #94a3b8; padding: 6px 4px; text-align: center; white-space: nowrap; }
-th { background: #1e293b; color: #fff; font-weight: bold; }
-tr:nth-child(even) { background: #f8fafc; }
-.grade-input-cell { width: 52px; padding: 4px; text-align: center; font-weight: bold; border: 1px solid #cbd5e1; border-radius: 5px; font-size: 14px; }
+.btn-sm {
+    padding: 6px 10px;
+    border: none;
+    border-radius: 6px;
+    color: #ffffff;
+    font-weight: bold;
+    font-size: 13px;
+    cursor: pointer;
+}
 
-.alert-toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%); z-index: 10000; padding: 14px 24px; border-radius: 10px; font-weight: bold; font-size: 16px; box-shadow: 0 8px 25px rgba(0,0,0,0.2); display: none; text-align: center; min-width: 280px; }
-.card-box { background: #fff; border: 1px solid #cbd5e1; padding: 12px; border-radius: 10px; margin-bottom: 10px; }
+.table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    text-align: center;
+}
+
+th {
+    background: #1e3a8a;
+    color: #ffffff;
+    padding: 8px 6px;
+    border: 1px solid #1e40af;
+    white-space: nowrap;
+}
+
+td {
+    padding: 6px 5px;
+    border: 1px solid #cbd5e1;
+}
+
+tr:nth-child(even) {
+    background: #f8fafc;
+}
+
+.grade-input-cell {
+    width: 52px !important;
+    padding: 5px 2px !important;
+    text-align: center;
+    font-weight: bold;
+    border: 1.5px solid #94a3b8 !important;
+    border-radius: 5px !important;
+}
+
+.sections-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.sec-pill {
+    padding: 6px 12px;
+    border: 1.5px solid #93c5fd;
+    background: #eff6ff;
+    color: #1e3a8a;
+    border-radius: 8px;
+    font-weight: bold;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.sec-pill.active {
+    background: #2563eb;
+    color: #ffffff;
+    border-color: #1d4ed8;
+}
+
+.teacher-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 10px;
+}
+
+.teacher-card {
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 10px;
+    box-shadow: 0 2px 5px rgba(0,0,0,0.04);
+}
+
+.teacher-card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+}
+
+.teacher-avatar-left {
+    width: 60px;
+    height: 60px;
+    border-radius: 8px;
+    object-fit: cover;
+    border: 1.5px solid #93c5fd;
+}
+
+.pane-fullscreen {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    z-index: 9999 !important;
+    overflow-y: auto !important;
+    background: #ffffff !important;
+    padding: 16px !important;
+    border-radius: 0 !important;
+}
+
+.alert-toast {
+    display: none;
+    position: fixed;
+    top: 15px;
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 10px 22px;
+    border-radius: 8px;
+    font-weight: bold;
+    font-size: 14px;
+    z-index: 99999;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+}
 
 @media print {
+    .no-print { display: none !important; }
     body * { visibility: hidden; }
     .print-target, .print-target * { visibility: visible; }
-    .print-target { position: absolute; left: 0; top: 0; width: 100%; background: #fff; }
-    .no-print { display: none !important; }
+    .print-target {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+    }
 }
