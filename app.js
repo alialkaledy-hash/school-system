@@ -32,6 +32,7 @@ let currentSection = 'أ';
         db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         await syncAllLookups();
         renderStudentGradesGrid([]);
+        updateStudentResultHeader();
     };
     document.head.appendChild(s);
 })();
@@ -45,10 +46,23 @@ function showAlert(msg, isErr = false) {
     setTimeout(() => { box.style.display = 'none'; }, 3500);
 }
 
+// تحديث ترويسة معلومات الطالب أعلى الجدول (تظهر في الشاشة الكاملة والطباعة)
+function updateStudentResultHeader() {
+    const nameEl = document.getElementById('stName');
+    const stageEl = document.getElementById('stStage');
+    const secEl = document.getElementById('stSection');
+    if (!nameEl) return;
+
+    document.getElementById('resHeaderName').innerText = nameEl.value.trim() || 'طالب جديد';
+    document.getElementById('resHeaderStage').innerText = stageEl && stageEl.value ? stageEl.value : '-';
+    document.getElementById('resHeaderSection').innerText = secEl && secEl.value ? ('شعبة ' + secEl.value) : '-';
+}
+
 // زر تكبير وتصغير النافذة بملء الشاشة
 function togglePaneFullscreen(paneId, btnEl) {
     const pane = document.getElementById(paneId);
     if (!pane) return;
+    if (paneId === 'pane-st-left') updateStudentResultHeader();
     const isFull = pane.classList.toggle('pane-fullscreen');
     if (btnEl) {
         btnEl.innerText = isFull ? '🗗 تصغير الشاشة' : '⛶ شاشة كاملة';
@@ -78,6 +92,7 @@ function previewLocalImage(input, imgId) {
 }
 
 function printElement(elementId) {
+    if (elementId === 'pane-st-left') updateStudentResultHeader();
     document.querySelectorAll('.print-target').forEach(el => el.classList.remove('print-target'));
     document.getElementById(elementId).classList.add('print-target');
     window.print();
@@ -90,7 +105,7 @@ function switchTab(tabName) {
     document.getElementById('sec-' + tabName).classList.add('active');
     document.getElementById('tab-' + tabName).classList.add('active');
 
-    if (tabName === 'students') renderStudentGradesGrid([]);
+    if (tabName === 'students') { renderStudentGradesGrid([]); updateStudentResultHeader(); }
     if (tabName === 'sections') loadSectionsDashboard();
     if (tabName === 'teachers') loadTeachersList();
     if (tabName === 'subjects') initSubjectsTab();
@@ -161,6 +176,7 @@ async function syncAllLookups() {
         subTabSubEl.innerHTML = subOptions;
         if (prevSub && [...subTabSubEl.options].some(o => o.value === prevSub)) subTabSubEl.value = prevSub;
     }
+    updateStudentResultHeader();
 }
 
 // =========================================================================
@@ -218,6 +234,7 @@ function resetStudentForm() {
     document.getElementById('searchStudentDropdown').innerHTML = '';
     document.getElementById('stPhotoPreview').src = defaultPhotoSVG;
     renderStudentGradesGrid([]);
+    updateStudentResultHeader();
     document.getElementById('stName').focus();
 }
 
@@ -255,6 +272,8 @@ async function loadStudentToForm(studentId) {
     document.getElementById('stAbsentDays').value = s.absent_days || 0;
     document.getElementById('stNotes').value = s.notes || '';
     document.getElementById('stPhotoPreview').src = s.student_photo || defaultPhotoSVG;
+
+    updateStudentResultHeader();
 
     const { data: grades } = await db.from('student_grades').select('*').eq('student_id', s.id);
     renderStudentGradesGrid(grades || []);
