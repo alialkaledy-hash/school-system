@@ -81,6 +81,7 @@ function switchTab(tabName) {
     if (tabName === 'students') renderStudentGradesGrid([]);
     if (tabName === 'sections') loadSectionsDashboard();
     if (tabName === 'teachers') loadTeachersList();
+    if (tabName === 'subjects') initSubjectsTab();
 }
 
 async function uploadPhoto(fileInputId) {
@@ -97,7 +98,6 @@ async function uploadPhoto(fileInputId) {
     } catch (e) { return null; }
 }
 
-// جلب وتحديث القوائم الديناميكية (المراحل + الشُعب + المواد) في جميع الاستمارات
 async function syncAllLookups() {
     if (!db) return;
     const [stRes, secRes, subRes] = await Promise.all([
@@ -114,26 +114,41 @@ async function syncAllLookups() {
         { id: 1, section_name: 'أ' }, { id: 2, section_name: 'ب' }, { id: 3, section_name: 'ج' },
         { id: 4, section_name: 'د' }, { id: 5, section_name: 'هـ' }
     ];
-    cachedSubjects = subRes.data || [];
+    cachedSubjects = subRes.data && subRes.data.length > 0 ? subRes.data : [
+        { id: 1, subject_name: 'التربية الإسلامية' }, { id: 2, subject_name: 'اللغة العربية' },
+        { id: 3, subject_name: 'اللغة الإنجليزية' }, { id: 4, subject_name: 'الرياضيات' },
+        { id: 5, subject_name: 'العلوم' }, { id: 6, subject_name: 'الاجتماعيات' }
+    ];
 
-    if (!cachedStages.some(s => s.stage_name === currentStage)) {
-        currentStage = cachedStages[0].stage_name;
-    }
-    if (!cachedSections.some(s => s.section_name === currentSection)) {
-        currentSection = cachedSections[0].section_name;
-    }
+    if (!cachedStages.some(s => s.stage_name === currentStage)) currentStage = cachedStages[0].stage_name;
+    if (!cachedSections.some(s => s.section_name === currentSection)) currentSection = cachedSections[0].section_name;
 
     const stageOptions = cachedStages.map(s => `<option value="${s.stage_name}">${s.stage_name}</option>`).join('');
     const secOptions = cachedSections.map(s => `<option value="${s.section_name}">شعبة ${s.section_name}</option>`).join('');
+    const subOptions = cachedSubjects.map(s => `<option value="${s.subject_name}">${s.subject_name}</option>`).join('');
 
-    ['stStage', 'tcStage'].forEach(id => {
+    ['stStage', 'tcStage', 'subTabStageSelect'].forEach(id => {
         const el = document.getElementById(id);
-        if (el) { const prev = el.value; el.innerHTML = stageOptions; if (prev) el.value = prev; }
+        if (el) { const prev = el.value; el.innerHTML = stageOptions; if (prev && [...el.options].some(o => o.value === prev)) el.value = prev; }
     });
     ['stSection', 'tcSection'].forEach(id => {
         const el = document.getElementById(id);
-        if (el) { const prev = el.value; el.innerHTML = secOptions; if (prev) el.value = prev; }
+        if (el) { const prev = el.value; el.innerHTML = secOptions; if (prev && [...el.options].some(o => o.value === prev)) el.value = prev; }
     });
+
+    const subTabSecEl = document.getElementById('subTabSectionSelect');
+    if (subTabSecEl) {
+        const prevSec = subTabSecEl.value;
+        subTabSecEl.innerHTML = `<option value="ALL">جميع الشُعب (لكل طلاب المرحلة)</option>` + secOptions;
+        if (prevSec) subTabSecEl.value = prevSec;
+    }
+
+    const subTabSubEl = document.getElementById('subTabSubjectSelect');
+    if (subTabSubEl) {
+        const prevSub = subTabSubEl.value;
+        subTabSubEl.innerHTML = subOptions;
+        if (prevSub && [...subTabSubEl.options].some(o => o.value === prevSub)) subTabSubEl.value = prevSub;
+    }
 }
 
 // =========================================================================
@@ -235,14 +250,8 @@ async function loadStudentToForm(studentId) {
 }
 
 function renderStudentGradesGrid(existingGrades = []) {
-    const subs = cachedSubjects.length > 0 ? cachedSubjects : [
-        { subject_name: 'التربية الإسلامية' }, { subject_name: 'اللغة العربية' },
-        { subject_name: 'اللغة الإنجليزية' }, { subject_name: 'الرياضيات' },
-        { subject_name: 'العلوم' }, { subject_name: 'الاجتماعيات' }
-    ];
-
     const tbody = document.getElementById('studentSubjectsGradesBody');
-    tbody.innerHTML = subs.map(sub => {
+    tbody.innerHTML = cachedSubjects.map(sub => {
         const g = existingGrades.find(item => item.subject_name === sub.subject_name) || {};
         return `<tr data-subject="${sub.subject_name}">
             <td style="font-weight:bold; background:#f8fafc;">${sub.subject_name}</td>
@@ -366,7 +375,7 @@ async function saveStudentAndGrades() {
 }
 
 // =========================================================================
-// الواجهة 2: نافذة المراحل والشُعب والمواد (إضافة وحذف مرحلة / شعبة / مادة)
+// الواجهة 2: نافذة المراحل والشُعب والمواد
 // =========================================================================
 
 async function loadSectionsDashboard() {
@@ -399,26 +408,17 @@ async function loadSectionsDashboard() {
     renderSectionTable(currentStage, currentSection, stageStudents);
 }
 
-async function selectStage(stageName) {
-    currentStage = stageName;
-    await loadSectionsDashboard();
-}
-
-async function selectSection(secName) {
-    currentSection = secName;
-    await loadSectionsDashboard();
-}
+async function selectStage(stageName) { currentStage = stageName; await loadSectionsDashboard(); }
+async function selectSection(secName) { currentSection = secName; await loadSectionsDashboard(); }
 
 async function addNewStage() {
     if (!db) return;
     const input = document.getElementById('newStageInput');
     const name = input.value.trim();
     if (!name) return showAlert('اكتب اسم المرحلة أولاً!', true);
-
     const { error } = await db.from('stages').insert([{ stage_name: name }]);
     if (error) return showAlert('تنبيه: المرحلة موجودة مسبقاً أو حدث خطأ', true);
-    input.value = '';
-    currentStage = name;
+    input.value = ''; currentStage = name;
     showAlert(`✅ تمت إضافة مرحلة (${name}) بنجاح`);
     await loadSectionsDashboard();
 }
@@ -435,11 +435,9 @@ async function addNewSection() {
     const input = document.getElementById('newSectionInput');
     const name = input.value.trim();
     if (!name) return showAlert('اكتب اسم الشعبة أولاً!', true);
-
     const { error } = await db.from('sections').insert([{ section_name: name }]);
     if (error) return showAlert('تنبيه: الشعبة موجودة مسبقاً أو حدث خطأ', true);
-    input.value = '';
-    currentSection = name;
+    input.value = ''; currentSection = name;
     showAlert(`✅ تمت إضافة شعبة (${name}) بنجاح`);
     await loadSectionsDashboard();
 }
@@ -500,7 +498,6 @@ async function addNewSubject() {
     const input = document.getElementById('newSubjectNameInput');
     const name = input.value.trim();
     if (!name) return showAlert('اكتب اسم المادة أولاً!', true);
-
     await db.from('subjects').insert([{ subject_name: name }]);
     input.value = '';
     showAlert(`✅ تمت إضافة مادة (${name}) إلى الجدول بنجاح`);
@@ -640,3 +637,54 @@ function renderTeachersCards(list) {
         </div>
     `).join('');
 }
+
+// =========================================================================
+// الواجهة 4: نافذة المواد (اختيار المادة + المرحلة + الشعبة/الكل ورصد الدرجات)
+// =========================================================================
+
+async function initSubjectsTab() {
+    if (!db) return;
+    await syncAllLookups();
+    await renderSubjectBulkTable();
+}
+
+async function addSubjectFromSubTab() {
+    if (!db) return;
+    const input = document.getElementById('subTabNewSubjectInput');
+    const name = input.value.trim();
+    if (!name) return showAlert('اكتب اسم المادة أولاً!', true);
+
+    await db.from('subjects').insert([{ subject_name: name }]);
+    input.value = '';
+    await syncAllLookups();
+    document.getElementById('subTabSubjectSelect').value = name;
+    showAlert(`✅ تمت إضافة مادة (${name}) واختيارها`);
+    await renderSubjectBulkTable();
+}
+
+async function renderSubjectBulkTable() {
+    if (!db) return;
+    const subjectName = document.getElementById('subTabSubjectSelect').value;
+    const stageName = document.getElementById('subTabStageSelect').value;
+    const sectionVal = document.getElementById('subTabSectionSelect').value;
+
+    const secTitleText = sectionVal === 'ALL' ? 'جميع الشُعب' : `شعبة (${sectionVal})`;
+    document.getElementById('subjectSheetTitle').innerText = `📊 رصد درجات مادة (${subjectName}) — مرحلة (${stageName}) — ${secTitleText}`;
+
+    const [stRes, grRes] = await Promise.all([
+        db.from('students').select('*').order('full_name'),
+        db.from('student_grades').select('*').eq('subject_name', subjectName)
+    ]);
+
+    const students = (stRes.data || []).filter(s => {
+        const matchStage = normalizeArabic(s.stage_name) === normalizeArabic(stageName);
+        if (!matchStage) return false;
+        if (sectionVal === 'ALL') return true;
+        return (s.section_name || 'أ').trim() === sectionVal;
+    });
+
+    const gradesList = grRes.data || [];
+    document.getElementById('subjectStudentsCountBadge').innerText = `عدد الطلاب: ${students.length}`;
+
+    const tbody = document.getElementById('subjectBulkGradesBody');
+    if (students
