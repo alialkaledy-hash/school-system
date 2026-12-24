@@ -89,7 +89,7 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
                     <h3 style="margin:0; color:#1e293b; font-size:17px;">📊 سجل درجات الطالب والحضور</h3>
                     <div class="no-print" style="display:flex; gap:6px;">
-                        <button type="button" class="btn-sm" style="background:#2563eb;" onclick="togglePaneFullscreen('pane-st-left', this)">⛶ شاشة كاملة</button>
+                        <button type="button" class="btn-sm fs-toggle-btn" style="background:#2563eb;" onclick="togglePaneFullscreen('pane-st-left', this)">⛶ شاشة كاملة</button>
                         <button type="button" class="btn-sm" style="background:#0f172a;" onclick="printElement('pane-st-left')">طباعة النتيجة 🖨️</button>
                     </div>
                 </div>
@@ -193,7 +193,7 @@
                     <h3 id="sectionSheetTitle" style="margin:0; color:#0f172a; font-size:17px;">سجل درجات الشعبة</h3>
                     <div style="display:flex; gap:6px; align-items:center;">
                         <span id="sectionStudentCountBadge" style="background:#2563eb; color:#fff; padding:4px 12px; border-radius:20px; font-weight:bold; font-size:13px;">العدد: 0</span>
-                        <button type="button" class="btn-sm no-print" style="background:#2563eb;" onclick="togglePaneFullscreen('printableSectionSheet', this)">⛶ شاشة كاملة</button>
+                        <button type="button" class="btn-sm no-print fs-toggle-btn" style="background:#2563eb;" onclick="togglePaneFullscreen('printableSectionSheet', this)">⛶ شاشة كاملة</button>
                         <button type="button" class="btn-sm no-print" style="background:#0f172a;" onclick="printElement('printableSectionSheet')">طباعة 🖨️</button>
                     </div>
                 </div>
@@ -247,7 +247,7 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
                     <h3 style="margin:0; font-size:17px;">👨‍🏫 كادر المدرسين والملاك</h3>
                     <div class="no-print" style="display:flex; gap:6px;">
-                        <button type="button" class="btn-sm" style="background:#2563eb;" onclick="togglePaneFullscreen('pane-teachers-left', this)">⛶ شاشة كاملة</button>
+                        <button type="button" class="btn-sm fs-toggle-btn" style="background:#2563eb;" onclick="togglePaneFullscreen('pane-teachers-left', this)">⛶ شاشة كاملة</button>
                         <button type="button" class="btn-sm" style="background:#0f172a;" onclick="printElement('printableStaffList')">طباعة 🖨️</button>
                     </div>
                 </div>
@@ -302,7 +302,7 @@
                     <h3 id="subjectSheetTitle" style="margin:0; color:#0f172a; font-size:17px;">📊 سجل درجات المادة</h3>
                     <div style="display:flex; gap:6px; align-items:center;">
                         <span id="subjectStudentsCountBadge" style="background:#16a34a; color:#fff; padding:4px 12px; border-radius:20px; font-weight:bold; font-size:13px;">العدد: 0</span>
-                        <button type="button" class="btn-sm no-print" style="background:#2563eb;" onclick="togglePaneFullscreen('printableSubjectSheet', this)">⛶ شاشة كاملة</button>
+                        <button type="button" class="btn-sm no-print fs-toggle-btn" style="background:#2563eb;" onclick="togglePaneFullscreen('printableSubjectSheet', this)">⛶ شاشة كاملة</button>
                         <button type="button" class="btn-sm no-print" style="background:#0f172a;" onclick="printElement('printableSubjectSheet')">طباعة 🖨️</button>
                     </div>
                 </div>
@@ -339,11 +339,10 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- الواجهة 5: نافذة النتائج النهائية والإحصاء الشامل والتقديرات -->
+    <!-- الواجهة 5: نافذة النتائج النهائية والإحصاء الشامل وضوابط التقدير القابلة للتعديل -->
     <!-- ===================================================================== -->
     <div id="sec-results" class="section">
         <div class="split-workspace">
-            <!-- النصف الأيمن: اختيار المرحلة والشعبة والتصفية + ملخص الإحصائية -->
             <div class="pane-right no-print">
                 <h3 style="margin:0 0 10px 0; color:#1e3a8a; font-size:17px;">🏆 خيارات عرض النتائج والإحصاء</h3>
                 <div class="card-box" style="background:#eff6ff; border-color:#93c5fd;">
@@ -357,45 +356,58 @@
                     </div>
                     <div>
                         <label>3️⃣ تصفية حسب الحالة / التقدير:</label>
-                        <select id="resTabFilterStatus">
-                            <option value="ALL">عرض جميع الطلبة</option>
-                            <option value="PASSED">الناجحون فقط (بجميع التقديرات)</option>
-                            <option value="امتياز">تقدير: امتياز (95 فما فوق)</option>
-                            <option value="جيد جداً">تقدير: جيد جداً (90 إلى 94.9)</option>
-                            <option value="جيد">تقدير: جيد (80 إلى 89.9)</option>
-                            <option value="متوسط">تقدير: متوسط (70 إلى 79.9)</option>
-                            <option value="مقبول">تقدير: مقبول (50 إلى 69.9)</option>
-                            <option value="مكمل">المكملون فقط (1 إلى 3 دروس)</option>
-                            <option value="راسب">الراسبون فقط (أكثر من 3 دروس)</option>
-                        </select>
+                        <select id="resTabFilterStatus"></select>
                     </div>
                     <button type="button" class="btn btn-blue" style="margin-top:12px;" onclick="generateResultsReport()">عرض النتائج والإحصائية 📊</button>
                 </div>
 
-                <!-- دليل التصنيف المعتمد -->
-                <div class="card-box" style="font-size:13px; line-height:1.7; color:#334155;">
-                    <strong style="color:#0f172a;">📌 ضوابط النجاح والتقدير المعتمدة:</strong>
-                    <div>• <b>امتياز:</b> 95 فما فوق | <b>جيد جداً:</b> 90 - 94.9</div>
-                    <div>• <b>جيد:</b> 80 - 89.9 | <b>متوسط:</b> 70 - 79.9 | <b>مقبول:</b> 50 - 69.9</div>
-                    <div>• <b>مكمل:</b> رسوب في (1 أو 2 أو 3) مواد</div>
-                    <div>• <b>راسب:</b> رسوب في أكثر من 3 مواد (4 مواد فأكثر)</div>
+                <!-- ضوابط النجاح والتقدير القابلة للتعديل الفوري -->
+                <div class="card-box" style="border-color:#eab308; background:#fefce8;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                        <strong style="color:#854d0e; font-size:15px;">⚙️ ضوابط النجاح والتقدير (قابلة للتعديل):</strong>
+                        <button type="button" class="btn-sm" style="background:#64748b; font-size:12px;" onclick="resetGradeRules()">إعادة الضبط ↺</button>
+                    </div>
+                    <div class="row-2" style="gap:6px;">
+                        <div>
+                            <label style="margin-top:4px; font-size:13px;">🌟 حد الامتياز (فما فوق):</label>
+                            <input type="text" inputmode="numeric" id="ruleImtiyaz" value="95" style="text-align:center; font-weight:bold;">
+                        </div>
+                        <div>
+                            <label style="margin-top:4px; font-size:13px;">🏅 حد جيد جداً (فما فوق):</label>
+                            <input type="text" inputmode="numeric" id="ruleJayyidJiddan" value="90" style="text-align:center; font-weight:bold;">
+                        </div>
+                        <div>
+                            <label style="margin-top:4px; font-size:13px;">👍 حد جيد (فما فوق):</label>
+                            <input type="text" inputmode="numeric" id="ruleJayyid" value="80" style="text-align:center; font-weight:bold;">
+                        </div>
+                        <div>
+                            <label style="margin-top:4px; font-size:13px;">✅ حد متوسط (فما فوق):</label>
+                            <input type="text" inputmode="numeric" id="ruleMutawassit" value="70" style="text-align:center; font-weight:bold;">
+                        </div>
+                        <div>
+                            <label style="margin-top:4px; font-size:13px;">✔️ درجة النجاح الصغرى:</label>
+                            <input type="text" inputmode="numeric" id="rulePassMin" value="50" style="text-align:center; font-weight:bold;">
+                        </div>
+                        <div>
+                            <label style="margin-top:4px; font-size:13px;">⚠️ أقصى دروس للإكمال:</label>
+                            <input type="text" inputmode="numeric" id="ruleMaxMukmil" value="3" style="text-align:center; font-weight:bold;">
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-green" style="margin-top:10px; padding:9px; font-size:14px;" onclick="applyAndSaveGradeRules()">تطبيق الضوابط الجديدة وتحديث النتائج ✅</button>
                 </div>
             </div>
 
-            <!-- النصف الأيسر: بطاقة الإحصائية + جدول النتائج الكامل لجميع المواد + شاشة كاملة -->
             <div class="pane-left" id="printableResultsSheet">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
                     <h3 id="resultsSheetTitle" style="margin:0; color:#0f172a; font-size:17px;">🏆 سجل النتائج النهائية والإحصاء</h3>
                     <div class="no-print" style="display:flex; gap:6px;">
-                        <button type="button" class="btn-sm" style="background:#2563eb;" onclick="togglePaneFullscreen('printableResultsSheet', this)">⛶ شاشة كاملة</button>
+                        <button type="button" class="btn-sm fs-toggle-btn" style="background:#2563eb;" onclick="togglePaneFullscreen('printableResultsSheet', this)">⛶ شاشة كاملة</button>
                         <button type="button" class="btn-sm" style="background:#0f172a;" onclick="printElement('printableResultsSheet')">طباعة النتائج 🖨️</button>
                     </div>
                 </div>
 
-                <!-- لوحة الإحصائيات التفصيلية -->
                 <div id="resultsStatsSummaryBox" style="margin-bottom:12px;"></div>
 
-                <!-- جدول النتائج الشامل لجميع المواد -->
                 <div id="resultsFullTableWrap" class="table-wrap">
                     <table>
                         <tbody>
