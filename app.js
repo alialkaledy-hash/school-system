@@ -15,7 +15,7 @@ const projRef = 'mjaqbngehvxmvldqjawu';
 const SUPABASE_URL = proto + projRef + '.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_ImKWOviF5IoxIPhD1VLiMg_x14gcfIe';
 
-const defaultPhotoSVG = "data:image/svg+xml,%3Csvg xmlns='http://w3.org' width='120' height='135'%3E%3Crect width='100%25' height='100%25' fill='%23e2e8f0'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2364748b' font-size='13'%3Eصورة الطالب%3C/text%3E%3C/svg%3E";
+const defaultPhotoSVG = "data:image/svg+xml,%3Csvg xmlns='http://w3.org' width='140' height='155'%3E%3Crect width='100%25' height='100%25' fill='%23e2e8f0'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2364748b' font-size='14'%3Eصورة شخصية%3C/text%3E%3C/svg%3E";
 
 let cachedStages = [];
 let cachedSections = [];
@@ -32,7 +32,6 @@ let currentSection = 'أ';
         db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         await syncAllLookups();
         renderStudentGradesGrid([]);
-        updateStudentResultHeader();
     };
     document.head.appendChild(s);
 })();
@@ -44,28 +43,6 @@ function showAlert(msg, isErr = false) {
     box.style.color = '#ffffff';
     box.innerText = msg;
     setTimeout(() => { box.style.display = 'none'; }, 3500);
-}
-
-function updateStudentResultHeader() {
-    const nameEl = document.getElementById('stName');
-    const stageEl = document.getElementById('stStage');
-    const secEl = document.getElementById('stSection');
-    if (!nameEl) return;
-
-    document.getElementById('resHeaderName').innerText = nameEl.value.trim() || 'طالب جديد';
-    document.getElementById('resHeaderStage').innerText = stageEl && stageEl.value ? stageEl.value : '-';
-    document.getElementById('resHeaderSection').innerText = secEl && secEl.value ? ('شعبة ' + secEl.value) : '-';
-}
-
-function togglePaneFullscreen(paneId, btnEl) {
-    const pane = document.getElementById(paneId);
-    if (!pane) return;
-    if (paneId === 'pane-st-left') updateStudentResultHeader();
-    const isFull = pane.classList.toggle('pane-fullscreen');
-    if (btnEl) {
-        btnEl.innerText = isFull ? '🗗 تصغير الشاشة' : '⛶ شاشة كاملة';
-        btnEl.style.background = isFull ? '#dc2626' : '#2563eb';
-    }
 }
 
 function normalizeArabic(text) {
@@ -90,24 +67,21 @@ function previewLocalImage(input, imgId) {
 }
 
 function printElement(elementId) {
-    if (elementId === 'pane-st-left') updateStudentResultHeader();
     document.querySelectorAll('.print-target').forEach(el => el.classList.remove('print-target'));
     document.getElementById(elementId).classList.add('print-target');
     window.print();
 }
 
 function switchTab(tabName) {
-    document.querySelectorAll('.pane-fullscreen').forEach(el => el.classList.remove('pane-fullscreen'));
     document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
     document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
     document.getElementById('sec-' + tabName).classList.add('active');
     document.getElementById('tab-' + tabName).classList.add('active');
 
-    if (tabName === 'students') { renderStudentGradesGrid([]); updateStudentResultHeader(); }
+    if (tabName === 'students') renderStudentGradesGrid([]);
     if (tabName === 'sections') loadSectionsDashboard();
     if (tabName === 'teachers') loadTeachersList();
     if (tabName === 'subjects') initSubjectsTab();
-    if (tabName === 'results') initResultsTab();
 }
 
 async function uploadPhoto(fileInputId) {
@@ -175,22 +149,6 @@ async function syncAllLookups() {
         subTabSubEl.innerHTML = subOptions;
         if (prevSub && [...subTabSubEl.options].some(o => o.value === prevSub)) subTabSubEl.value = prevSub;
     }
-
-    const resStageEl = document.getElementById('resTabStageSelect');
-    if (resStageEl) {
-        const prevResSt = resStageEl.value;
-        resStageEl.innerHTML = stageOptions + `<option value="ALL_STAGES">جميع المراحل الدراسية (إحصاء عام للمدرسة)</option>`;
-        if (prevResSt && [...resStageEl.options].some(o => o.value === prevResSt)) resStageEl.value = prevResSt;
-    }
-
-    const resSecEl = document.getElementById('resTabSectionSelect');
-    if (resSecEl) {
-        const prevResSec = resSecEl.value;
-        resSecEl.innerHTML = `<option value="ALL">جميع الشُعب</option>` + secOptions;
-        if (prevResSec && [...resSecEl.options].some(o => o.value === prevResSec)) resSecEl.value = prevResSec;
-    }
-
-    updateStudentResultHeader();
 }
 
 // =========================================================================
@@ -205,7 +163,7 @@ async function searchStudentsLive() {
 
     const { data, error } = await db.from('students').select('*').order('full_name');
     if (error) {
-        drop.innerHTML = `<p style="color:#dc2626; font-size:13px;">خطأ: ${error.message}</p>`;
+        drop.innerHTML = `<p style="color:#dc2626; font-size:14px;">خطأ في الاتصال: ${error.message}</p>`;
         return;
     }
 
@@ -213,18 +171,18 @@ async function searchStudentsLive() {
     const matches = (data || []).filter(s => normalizeArabic(s.full_name).includes(normQ));
 
     if (matches.length === 0) {
-        drop.innerHTML = '<p style="color:#64748b; font-size:13px; margin:6px 0 0 0;">لا يوجد طالب بهذا الاسم.</p>';
+        drop.innerHTML = '<p style="color:#64748b; font-size:14px; margin:6px 0 0 0;">لا يوجد طالب بهذا الاسم (أدخل بياناته بالأسفل لحفظه).</p>';
         return;
     }
 
     drop.innerHTML = matches.map(s => `
-        <div style="background:#fff; border:2px solid #93c5fd; padding:8px 10px; border-radius:8px; margin-top:6px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+        <div style="background:#fff; border:2px solid #93c5fd; padding:10px 14px; border-radius:10px; margin-top:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
             <div>
-                <strong style="font-size:15px; color:#0f172a;">👤 ${s.full_name}</strong>
-                <span style="color:#475569; font-size:13px; margin-right:6px;">(${s.stage_name || '-'} / شعبة ${s.section_name || 'أ'})</span>
+                <strong style="font-size:16px; color:#0f172a;">👤 ${s.full_name}</strong>
+                <span style="color:#475569; font-size:14px; margin-right:8px;">(${s.stage_name || '-'} — شعبة ${s.section_name || 'أ'})</span>
             </div>
-            <div style="display:flex; gap:5px;">
-                <button type="button" class="btn-sm" style="background:#2563eb;" onclick="loadStudentToForm(${s.id})">✏️ عرض وتعديل</button>
+            <div style="display:flex; gap:6px;">
+                <button type="button" class="btn-sm" style="background:#2563eb;" onclick="loadStudentToForm(${s.id})">✏️ عرض وتعديل الملف</button>
                 <button type="button" class="btn-sm" style="background:#dc2626;" onclick="deleteStudentRecord(${s.id}, '${s.full_name}')">🗑️ حذف</button>
             </div>
         </div>
@@ -241,14 +199,13 @@ async function deleteStudentRecord(studentId, studentName) {
 
 function resetStudentForm() {
     document.getElementById('editingStudentId').value = '';
-    document.getElementById('studentFormHeader').innerText = '📋 المعلومات الشخصية للطالب';
+    document.getElementById('studentFormHeader').innerText = '📋 استمارة معلومات ودرجات الطالب';
     ['stName', 'stAge', 'stPhone', 'stAddress', 'stNotes', 'fileStPhoto', 'searchStudentInput'].forEach(id => document.getElementById(id).value = '');
     document.getElementById('stPresentDays').value = 0;
     document.getElementById('stAbsentDays').value = 0;
     document.getElementById('searchStudentDropdown').innerHTML = '';
     document.getElementById('stPhotoPreview').src = defaultPhotoSVG;
     renderStudentGradesGrid([]);
-    updateStudentResultHeader();
     document.getElementById('stName').focus();
 }
 
@@ -286,8 +243,6 @@ async function loadStudentToForm(studentId) {
     document.getElementById('stAbsentDays').value = s.absent_days || 0;
     document.getElementById('stNotes').value = s.notes || '';
     document.getElementById('stPhotoPreview').src = s.student_photo || defaultPhotoSVG;
-
-    updateStudentResultHeader();
 
     const { data: grades } = await db.from('student_grades').select('*').eq('student_id', s.id);
     renderStudentGradesGrid(grades || []);
@@ -368,7 +323,7 @@ async function saveStudentAndGrades() {
         stage_name: document.getElementById('stStage').value,
         section_name: document.getElementById('stSection').value,
         gender: document.getElementById('stGender').value,
-        age: parseInt(toEnglishDigits(document.getElementById('stAge').value)) || null,
+        age: parseInt(document.getElementById('stAge').value) || null,
         health_status: document.getElementById('stHealth').value,
         family_status: document.getElementById('stFamily').value,
         economic_level: document.getElementById('stEcon').value,
@@ -435,7 +390,7 @@ async function loadSectionsDashboard() {
         const activeClass = st.stage_name === currentStage ? 'active' : '';
         return `<div style="display:inline-flex; align-items:center; gap:2px;">
             <button type="button" class="sec-pill ${activeClass}" onclick="selectStage('${st.stage_name}')">${st.stage_name} (${countInStage})</button>
-            ${st.id ? `<button type="button" onclick="deleteStage(${st.id}, '${st.stage_name}')" title="حذف المرحلة" style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:5px 7px; cursor:pointer; font-weight:bold;">✖</button>` : ''}
+            ${st.id ? `<button type="button" onclick="deleteStage(${st.id}, '${st.stage_name}')" title="حذف المرحلة" style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:6px 8px; cursor:pointer; font-weight:bold;">✖</button>` : ''}
         </div>`;
     }).join('');
 
@@ -446,7 +401,7 @@ async function loadSectionsDashboard() {
         const activeClass = sec.section_name === currentSection ? 'active' : '';
         return `<div style="display:inline-flex; align-items:center; gap:2px;">
             <button type="button" class="sec-pill ${activeClass}" onclick="selectSection('${sec.section_name}')">شعبة ${sec.section_name} (${countInSec})</button>
-            ${sec.id ? `<button type="button" onclick="deleteSection(${sec.id}, '${sec.section_name}')" title="حذف الشعبة" style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:5px 7px; cursor:pointer; font-weight:bold;">✖</button>` : ''}
+            ${sec.id ? `<button type="button" onclick="deleteSection(${sec.id}, '${sec.section_name}')" title="حذف الشعبة" style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:6px 8px; cursor:pointer; font-weight:bold;">✖</button>` : ''}
         </div>`;
     }).join('');
 
@@ -499,7 +454,7 @@ async function renderSectionTable(stageName, secName, stageStudents) {
     const students = stageStudents.filter(s => (s.section_name || 'أ').trim() === secName);
 
     document.getElementById('sectionSheetTitle').innerText = `📋 سجل درجات: مرحلة (${stageName}) — شعبة (${secName})`;
-    document.getElementById('sectionStudentCountBadge').innerText = `العدد: ${students.length}`;
+    document.getElementById('sectionStudentCountBadge').innerText = `عدد الطلاب: ${students.length}`;
 
     const { data: allGrades } = await db.from('student_grades').select('*');
     const gradesList = allGrades || [];
@@ -508,9 +463,9 @@ async function renderSectionTable(stageName, secName, stageStudents) {
     let html = `<table><thead><tr><th>ت</th><th>اسم الطالب الكامل</th>`;
     
     cachedSubjects.forEach(sub => {
-        html += `<th>${sub.subject_name} <button type="button" class="no-print" onclick="deleteSubject(${sub.id}, '${sub.subject_name}')" title="حذف المادة" style="background:#dc2626; color:#fff; border:none; border-radius:4px; padding:1px 5px; margin-right:4px; cursor:pointer; font-size:11px;">✖</button></th>`;
+        html += `<th>${sub.subject_name} <button type="button" class="no-print" onclick="deleteSubject(${sub.id}, '${sub.subject_name}')" title="حذف المادة" style="background:#dc2626; color:#fff; border:none; border-radius:4px; padding:1px 5px; margin-right:4px; cursor:pointer; font-size:12px;">✖</button></th>`;
     });
-    html += `<th style="background:#0369a1;">المجموع</th><th style="background:#15803d;">المعدل</th></tr></thead><tbody>`;
+    html += `<th style="background:#0369a1;">المجموع الكلي</th><th style="background:#15803d;">المعدل النهائي</th></tr></thead><tbody>`;
 
     if (students.length === 0) {
         html += `<tr><td colspan="${cachedSubjects.length + 4}" style="padding:20px; color:#64748b;">لا يوجد طلاب مسجلون في مرحلة (${stageName}) — شعبة (${secName}) حالياً.</td></tr>`;
@@ -562,8 +517,8 @@ async function deleteSubject(subId, subName) {
 
 function resetTeacherForm() {
     document.getElementById('editingTeacherId').value = '';
-    document.getElementById('teacherFormHeader').innerText = '➕ إضافة أستاذ / مدرس جديد';
-    document.getElementById('btnSaveTeacher').innerText = 'حفظ بيانات الأستاذ ⏭️';
+    document.getElementById('teacherFormHeader').innerText = '➕ إضافة أستاذ / مدرس جديد للملاك';
+    document.getElementById('btnSaveTeacher').innerText = 'حفظ بيانات الأستاذ والانتقال للقيد التالي ⏭️';
     ['tcName', 'tcSpec', 'tcSubject', 'tcLessons', 'tcAddress', 'tcUser', 'tcPass', 'fileTcPhoto'].forEach(id => document.getElementById(id).value = '');
     document.getElementById('tcName').focus();
 }
@@ -628,7 +583,7 @@ function editTeacher(id) {
     const t = cachedTeachers.find(item => item.id === id);
     if (!t) return;
     document.getElementById('editingTeacherId').value = t.id;
-    document.getElementById('teacherFormHeader').innerText = `✏️ تعديل: ${t.full_name}`;
+    document.getElementById('teacherFormHeader').innerText = `✏️ تعديل بيانات الأستاذ: ${t.full_name}`;
     document.getElementById('btnSaveTeacher').innerText = 'حفظ التعديلات ✅';
     document.getElementById('tcName').value = t.full_name || '';
     document.getElementById('tcSpec').value = t.specialization || '';
@@ -662,20 +617,20 @@ function renderTeachersCards(list) {
         <div class="teacher-card">
             <div class="teacher-card-top">
                 <div style="flex:1;">
-                    <h4 style="margin:0 0 6px 0; font-size:17px; color:#0f172a;">👨‍🏫 ${t.full_name}</h4>
-                    <span style="font-size:13px; color:#2563eb; font-weight:bold;">${t.degree || ''}</span>
+                    <h4 style="margin:0 0 6px 0; font-size:18px; color:#0f172a;">👨‍🏫 ${t.full_name}</h4>
+                    <span style="font-size:14px; color:#2563eb; font-weight:bold;">${t.degree || ''}</span>
                 </div>
                 <img src="${t.teacher_photo || defaultPhotoSVG}" class="teacher-avatar-left" alt="صورة الأستاذ">
             </div>
-            <div style="margin-top:8px; border-top:1px solid #e2e8f0; padding-top:6px; font-size:14px; line-height:1.6;">
+            <div style="margin-top:10px; border-top:1px solid #e2e8f0; padding-top:8px; font-size:15px; line-height:1.7;">
                 <div><b>🎓 الاختصاص:</b> ${t.specialization || '-'}</div>
-                <div><b>📚 المادة:</b> ${t.assigned_subject || '-'}</div>
-                <div><b>⏱️ عدد الحصص:</b> ${t.weekly_lessons || 0} حصة</div>
+                <div><b>📚 المادة التي يدرسها:</b> ${t.assigned_subject || '-'}</div>
+                <div><b>⏱️ عدد الحصص الأسبوعية:</b> ${t.weekly_lessons || 0} حصة</div>
                 <div><b>🏫 المرحلة والشعبة:</b> ${t.assigned_stage || '-'} / شعبة (${t.assigned_section || 'أ'})</div>
                 <div><b>🏠 السكن والهاتف:</b> ${t.address || '-'}</div>
-                <div class="no-print" style="color:#16a34a; font-size:13px;"><b>🔑 اليوزر:</b> ${t.username || '-'} | <b>الباسورد:</b> ${t.password || '-'}</div>
+                <div class="no-print" style="color:#16a34a; font-size:14px;"><b>🔑 اليوزر:</b> ${t.username || '-'} | <b>الباسورد:</b> ${t.password || '-'}</div>
             </div>
-            <div class="no-print" style="display:flex; gap:6px; margin-top:8px; border-top:1px dashed #cbd5e1; padding-top:6px;">
+            <div class="no-print" style="display:flex; gap:8px; margin-top:10px; border-top:1px dashed #cbd5e1; padding-top:8px;">
                 <button type="button" class="btn-sm" style="flex:1; background:#2563eb;" onclick="editTeacher(${t.id})">✏️ تعديل</button>
                 <button type="button" class="btn-sm" style="background:#dc2626;" onclick="deleteTeacher(${t.id}, '${t.full_name}')">🗑️ حذف</button>
             </div>
@@ -684,12 +639,13 @@ function renderTeachersCards(list) {
 }
 
 // =========================================================================
-// الواجهة 4: نافذة المواد (زر عرض الجداول + إضافة / تعديل / مسح الدرجات والطلاب)
+// الواجهة 4: نافذة المواد (اختيار المادة + المرحلة + الشعبة/الكل ورصد الدرجات)
 // =========================================================================
 
 async function initSubjectsTab() {
     if (!db) return;
     await syncAllLookups();
+    await renderSubjectBulkTable();
 }
 
 async function addSubjectFromSubTab() {
@@ -703,34 +659,6 @@ async function addSubjectFromSubTab() {
     await syncAllLookups();
     document.getElementById('subTabSubjectSelect').value = name;
     showAlert(`✅ تمت إضافة مادة (${name}) واختيارها`);
-    await renderSubjectBulkTable();
-}
-
-async function quickAddStudentFromSubTab() {
-    if (!db) return;
-    const input = document.getElementById('subTabQuickStudentName');
-    const full_name = input.value.trim();
-    if (!full_name) return showAlert('اكتب اسم الطالب الثلاثي أولاً!', true);
-
-    const stage_name = document.getElementById('subTabStageSelect').value;
-    const sectionVal = document.getElementById('subTabSectionSelect').value;
-    const section_name = sectionVal === 'ALL' ? (cachedSections[0]?.section_name || 'أ') : sectionVal;
-
-    const { error } = await db.from('students').insert([{ full_name, stage_name, section_name }]);
-    if (error) return showAlert('خطأ: ' + error.message, true);
-
-    input.value = '';
-    showAlert(`✅ تمت إضافة الطالب (${full_name}) إلى مرحلة (${stage_name}) — شعبة (${section_name})`);
-    await renderSubjectBulkTable();
-}
-
-async function clearStudentSubjectGrade(studentId, studentName) {
-    if (!db) return;
-    const subjectName = document.getElementById('subTabSubjectSelect').value;
-    if (!confirm(`هل تريد مسح درجات الطالب (${studentName}) في مادة (${subjectName})؟`)) return;
-
-    await db.from('student_grades').delete().eq('student_id', studentId).eq('subject_name', subjectName);
-    showAlert(`تم مسح درجات (${studentName}) في مادة (${subjectName})`);
     await renderSubjectBulkTable();
 }
 
@@ -756,11 +684,11 @@ async function renderSubjectBulkTable() {
     });
 
     const gradesList = grRes.data || [];
-    document.getElementById('subjectStudentsCountBadge').innerText = `العدد: ${students.length}`;
+    document.getElementById('subjectStudentsCountBadge').innerText = `عدد الطلاب: ${students.length}`;
 
     const tbody = document.getElementById('subjectBulkGradesBody');
     if (students.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="14" style="padding:20px; color:#64748b;">لا يوجد طلاب مسجلون في مرحلة (${stageName}) — ${secTitleText} حالياً.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="13" style="padding:20px; color:#64748b;">لا يوجد طلاب مسجلون في مرحلة (${stageName}) — ${secTitleText} حالياً.</td></tr>`;
         return;
     }
 
@@ -780,7 +708,6 @@ async function renderSubjectBulkTable() {
             <td class="g-effort" style="background:#e0f2fe; font-weight:bold; color:#0369a1;">${g.annual_effort || '-'}</td>
             <td><input type="text" inputmode="decimal" class="grade-input-cell g-final" value="${g.final_exam || ''}" oninput="recalcStudentRow(this)"></td>
             <td class="g-fingrade" style="background:#dcfce7; font-weight:bold; color:#15803d;">${g.final_grade || '-'}</td>
-            <td class="no-print"><button type="button" onclick="clearStudentSubjectGrade(${st.id}, '${st.full_name}')" title="مسح درجات الطالب في هذه المادة" style="background:#dc2626; color:#fff; border:none; border-radius:5px; padding:4px 8px; cursor:pointer; font-weight:bold;">🗑️</button></td>
         </tr>`;
     }).join('');
 }
@@ -792,7 +719,7 @@ async function saveBulkSubjectGrades() {
     if (rows.length === 0) return showAlert('لا يوجد طلاب في الجدول لحفظ درجاتهم!', true);
 
     const btn = document.getElementById('btnSaveBulkSubject');
-    btn.disabled = true; btn.innerText = 'جاري حفظ الإضافات والتعديلات... ⏳';
+    btn.disabled = true; btn.innerText = 'جاري حفظ درجات المادة لجميع الطلاب... ⏳';
 
     const studentIds = [];
     const gradesToInsert = [];
@@ -827,209 +754,12 @@ async function saveBulkSubjectGrades() {
     if (gradesToInsert.length > 0) {
         const { error } = await db.from('student_grades').insert(gradesToInsert);
         if (error) {
-            btn.disabled = false; btn.innerText = 'حفظ الإضافات والتعديلات لجميع الطلاب 💾';
+            btn.disabled = false; btn.innerText = 'حفظ درجات هذه المادة لجميع الطلاب 💾';
             return showAlert('خطأ: ' + error.message, true);
         }
     }
 
     btn.disabled = false;
-    btn.innerText = 'حفظ الإضافات والتعديلات لجميع الطلاب 💾';
+    btn.innerText = 'حفظ درجات هذه المادة لجميع الطلاب 💾';
     showAlert(`✅ تم حفظ درجات مادة (${subjectName}) لجميع الطلاب بنجاح!`);
-}
-
-// =========================================================================
-// الواجهة 5: نافذة النتائج النهائية والإحصاء الشامل والتقديرات
-// =========================================================================
-
-async function initResultsTab() {
-    if (!db) return;
-    await syncAllLookups();
-    await generateResultsReport();
-}
-
-function getAppreciationLabel(avg) {
-    if (avg >= 95) return 'امتياز';
-    if (avg >= 90) return 'جيد جداً';
-    if (avg >= 80) return 'جيد';
-    if (avg >= 70) return 'متوسط';
-    return 'مقبول';
-}
-
-async function generateResultsReport() {
-    if (!db) return;
-    const stageVal = document.getElementById('resTabStageSelect').value;
-    const secVal = document.getElementById('resTabSectionSelect').value;
-    const filterStatus = document.getElementById('resTabFilterStatus').value;
-
-    const stageTitle = stageVal === 'ALL_STAGES' ? 'جميع المراحل' : `مرحلة (${stageVal})`;
-    const secTitle = secVal === 'ALL' ? 'جميع الشُعب' : `شعبة (${secVal})`;
-    document.getElementById('resultsSheetTitle').innerText = `🏆 سجل النتائج النهائية — ${stageTitle} — ${secTitle}`;
-
-    const [stRes, grRes] = await Promise.all([
-        db.from('students').select('*').order('full_name'),
-        db.from('student_grades').select('*')
-    ]);
-
-    const allStudents = (stRes.data || []).filter(s => {
-        const matchStage = stageVal === 'ALL_STAGES' || normalizeArabic(s.stage_name) === normalizeArabic(stageVal);
-        if (!matchStage) return false;
-        if (secVal === 'ALL') return true;
-        return (s.section_name || 'أ').trim() === secVal;
-    });
-
-    const allGrades = grRes.data || [];
-
-    let stats = {
-        total: allStudents.length,
-        passed: 0,
-        imtiyaz: 0,
-        jayyidJiddan: 0,
-        jayyid: 0,
-        mutawassit: 0,
-        maqbool: 0,
-        mukmil: 0,
-        rasib: 0,
-        noGrades: 0
-    };
-
-    const evaluatedStudents = allStudents.map(st => {
-        let sum = 0;
-        let gradedCount = 0;
-        let failedSubjects = [];
-        const subjectScores = {};
-
-        cachedSubjects.forEach(sub => {
-            const rec = allGrades.find(g => g.student_id === st.id && g.subject_name === sub.subject_name);
-            if (rec) {
-                const score = rec.final_grade > 0 ? parseFloat(rec.final_grade) : parseFloat(rec.annual_effort);
-                if (!isNaN(score) && score > 0) {
-                    subjectScores[sub.subject_name] = score;
-                    sum += score;
-                    gradedCount++;
-                    if (score < 50) failedSubjects.push(sub.subject_name);
-                } else {
-                    subjectScores[sub.subject_name] = '-';
-                }
-            } else {
-                subjectScores[sub.subject_name] = '-';
-            }
-        });
-
-        const avg = gradedCount > 0 ? parseFloat((sum / gradedCount).toFixed(2)) : 0;
-        let statusCategory = '';
-        let statusBadgeHtml = '';
-
-        if (gradedCount === 0) {
-            stats.noGrades++;
-            statusCategory = 'غير مرصود';
-            statusBadgeHtml = `<span style="background:#e2e8f0; color:#475569; padding:3px 8px; border-radius:6px; font-weight:bold;">لم ترصد درجات</span>`;
-        } else if (failedSubjects.length === 0) {
-            stats.passed++;
-            const appr = getAppreciationLabel(avg);
-            statusCategory = appr;
-            if (appr === 'امتياز') { stats.imtiyaz++; statusBadgeHtml = `<span style="background:#fef08a; color:#854d0e; border:1px solid #eab308; padding:3px 8px; border-radius:6px; font-weight:bold;">🌟 ناجح (امتياز)</span>`; }
-            else if (appr === 'جيد جداً') { stats.jayyidJiddan++; statusBadgeHtml = `<span style="background:#dcfce7; color:#166534; padding:3px 8px; border-radius:6px; font-weight:bold;">🏅 ناجح (جيد جداً)</span>`; }
-            else if (appr === 'جيد') { stats.jayyid++; statusBadgeHtml = `<span style="background:#dbeafe; color:#1e40af; padding:3px 8px; border-radius:6px; font-weight:bold;">👍 ناجح (جيد)</span>`; }
-            else if (appr === 'متوسط') { stats.mutawassit++; statusBadgeHtml = `<span style="background:#e0f2fe; color:#0369a1; padding:3px 8px; border-radius:6px; font-weight:bold;">✅ ناجح (متوسط)</span>`; }
-            else { stats.maqbool++; statusBadgeHtml = `<span style="background:#f1f5f9; color:#334155; padding:3px 8px; border-radius:6px; font-weight:bold;">✔️ ناجح (مقبول)</span>`; }
-        } else if (failedSubjects.length <= 3) {
-            stats.mukmil++;
-            statusCategory = 'مكمل';
-            statusBadgeHtml = `<span style="background:#fef3c7; color:#b45309; padding:3px 8px; border-radius:6px; font-weight:bold;">⚠️ مكمل (${failedSubjects.length} درس: ${failedSubjects.join('، ')})</span>`;
-        } else {
-            stats.rasib++;
-            statusCategory = 'راسب';
-            statusBadgeHtml = `<span style="background:#fee2e2; color:#b91c1c; padding:3px 8px; border-radius:6px; font-weight:bold;">❌ راسب (${failedSubjects.length} دروس)</span>`;
-        }
-
-        return {
-            student: st,
-            subjectScores,
-            sum,
-            avg,
-            gradedCount,
-            failedCount: failedSubjects.length,
-            statusCategory,
-            statusBadgeHtml
-        };
-    });
-
-    const passRate = stats.total > 0 ? ((stats.passed / stats.total) * 100).toFixed(1) : 0;
-    document.getElementById('resultsStatsSummaryBox').innerHTML = `
-        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:8px; margin-bottom:8px;">
-            <div style="background:#f1f5f9; border:1px solid #cbd5e1; padding:8px; border-radius:8px; text-align:center;">
-                <div style="font-size:12px; color:#475569;">العدد الكلي</div>
-                <strong style="font-size:18px; color:#0f172a;">${stats.total}</strong>
-            </div>
-            <div style="background:#dcfce7; border:1px solid #86efac; padding:8px; border-radius:8px; text-align:center;">
-                <div style="font-size:12px; color:#166534;">الناجحون (${passRate}%)</div>
-                <strong style="font-size:18px; color:#15803d;">${stats.passed}</strong>
-            </div>
-            <div style="background:#fef3c7; border:1px solid #fcd34d; padding:8px; border-radius:8px; text-align:center;">
-                <div style="font-size:12px; color:#b45309;">المكملون (1-3 دروس)</div>
-                <strong style="font-size:18px; color:#d97706;">${stats.mukmil}</strong>
-            </div>
-            <div style="background:#fee2e2; border:1px solid #fca5a5; padding:8px; border-radius:8px; text-align:center;">
-                <div style="font-size:12px; color:#991b1b;">الراسبون (أكثر من 3)</div>
-                <strong style="font-size:18px; color:#dc2626;">${stats.rasib}</strong>
-            </div>
-        </div>
-        <div style="background:#fff; border:1px solid #cbd5e1; padding:8px 12px; border-radius:8px; display:flex; flex-wrap:wrap; gap:12px; font-size:13px; justify-content:space-around;">
-            <span>🌟 <b>امتياز (95+):</b> ${stats.imtiyaz}</span>
-            <span>🏅 <b>جيد جداً (90-94.9):</b> ${stats.jayyidJiddan}</span>
-            <span>👍 <b>جيد (80-89.9):</b> ${stats.jayyid}</span>
-            <span>✅ <b>متوسط (70-79.9):</b> ${stats.mutawassit}</span>
-            <span>✔️ <b>مقبول (50-69.9):</b> ${stats.maqbool}</span>
-        </div>
-    `;
-
-    const filteredList = evaluatedStudents.filter(item => {
-        if (filterStatus === 'ALL') return true;
-        if (filterStatus === 'PASSED') return ['امتياز', 'جيد جداً', 'جيد', 'متوسط', 'مقبول'].includes(item.statusCategory);
-        return item.statusCategory === filterStatus;
-    });
-
-    const wrap = document.getElementById('resultsFullTableWrap');
-    let html = `<table><thead><tr>
-        <th>ت</th>
-        <th>اسم الطالب الكامل</th>
-        <th>المرحلة</th>
-        <th>الشعبة</th>`;
-    
-    cachedSubjects.forEach(sub => {
-        html += `<th>${sub.subject_name}</th>`;
-    });
-
-    html += `<th style="background:#0369a1;">المجموع</th>
-        <th style="background:#1e40af;">المعدل</th>
-        <th style="background:#0f172a;">النتيجة والتقدير</th>
-    </tr></thead><tbody>`;
-
-    if (filteredList.length === 0) {
-        html += `<tr><td colspan="${cachedSubjects.length + 7}" style="padding:20px; color:#64748b;">لا يوجد طلبة مطابقون لهذا الاختيار.</td></tr>`;
-    } else {
-        filteredList.forEach((item, idx) => {
-            const st = item.student;
-            html += `<tr>
-                <td>${idx + 1}</td>
-                <td style="font-weight:bold; text-align:right; color:#2563eb; cursor:pointer;" onclick="switchTab('students'); loadStudentToForm(${st.id});">${st.full_name}</td>
-                <td>${st.stage_name || '-'}</td>
-                <td>شعبة ${st.section_name || 'أ'}</td>`;
-
-            cachedSubjects.forEach(sub => {
-                const sc = item.subjectScores[sub.subject_name];
-                const isFail = sc !== '-' && parseFloat(sc) < 50;
-                const cellStyle = isFail ? 'background:#fee2e2; color:#dc2626; font-weight:bold;' : 'font-weight:bold;';
-                html += `<td style="${cellStyle}">${sc}</td>`;
-            });
-
-            html += `<td style="background:#e0f2fe; font-weight:bold; color:#0369a1;">${item.sum > 0 ? item.sum.toFixed(1) : '-'}</td>
-                <td style="background:#dbeafe; font-weight:bold; color:#1e40af;">${item.avg > 0 ? item.avg + '%' : '-'}</td>
-                <td style="text-align:right;">${item.statusBadgeHtml}</td>
-            </tr>`;
-        });
-    }
-
-    html += `</tbody></table>`;
-    wrap.innerHTML = html;
 }
