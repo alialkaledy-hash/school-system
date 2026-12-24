@@ -41,6 +41,21 @@ function showAlert(msg, isErr = false) {
     setTimeout(() => { box.style.display = 'none'; }, 3500);
 }
 
+// توحيد الحروف العربية للبحث الذكي (ة=ه، أ=ا، ي=ى)
+function normalizeArabic(text) {
+    if (!text) return '';
+    return text.toString().trim().toLowerCase()
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/ة/g, 'ه')
+        .replace(/ى/g, 'ي');
+}
+
+// تحويل الأرقام الهندية إلى قياسية (0-9) تلقائياً
+function toEnglishDigits(str) {
+    if (str === null || str === undefined) return '';
+    return str.toString().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+}
+
 function previewLocalImage(input, imgId) {
     if (input.files && input.files[0]) {
         const reader = new FileReader();
@@ -88,27 +103,51 @@ async function fetchSubjects() {
 }
 
 // =========================================================================
-// الواجهة 1: ملف الطالب والإدخال والبحث المباشر
+// الواجهة 1: ملف الطالب والإدخال والبحث الذكي (تبقى النتائج ظاهرة دائماً)
 // =========================================================================
 
 async function searchStudentsLive() {
     if (!db) return;
-    const q = document.getElementById('searchStudentInput').value.trim();
+    const rawQ = document.getElementById('searchStudentInput').value.trim();
     const drop = document.getElementById('searchStudentDropdown');
-    if (!q) { drop.innerHTML = ''; return; }
+    if (!rawQ) { drop.innerHTML = ''; return; }
 
-    const { data } = await db.from('students').select('*').ilike('full_name', `%${q}%`).limit(8);
-    if (!data || data.length === 0) {
+    const { data, error } = await db.from('students').select('*').order('full_name');
+    if (error) {
+        drop.innerHTML = `<p style="color:#dc2626; font-size:14px;">خطأ في الاتصال: ${error.message}</p>`;
+        return;
+    }
+
+    const normQ = normalizeArabic(rawQ);
+    const matches = (data || []).filter(s => normalizeArabic(s.full_name).includes(normQ));
+
+    if (matches.length === 0) {
         drop.innerHTML = '<p style="color:#64748b; font-size:14px; margin:6px 0 0 0;">لا يوجد طالب بهذا الاسم (أدخل بياناته بالأسفل لحفظه).</p>';
         return;
     }
 
-    drop.innerHTML = data.map(s => `
-        <div style="background:#fff; border:1px solid #93c5fd; padding:8px 12px; border-radius:8px; margin-top:6px; display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="loadStudentToForm(${s.id})">
-            <span>👤 <b>${s.full_name}</b> (${s.stage_name || '-'} / شعبة ${s.section_name || 'أ'})</span>
-            <span style="color:#2563eb; font-weight:bold; font-size:14px;">اضغط لعرض وتعديل ملفه ⬅️</span>
+    drop.innerHTML = matches.map(s => `
+        <div style="background:#fff; border:2px solid #93c5fd; padding:10px 14px; border-radius:10px; margin-top:8px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div>
+                <strong style="font-size:16px; color:#0f172a;">👤 ${s.full_name}</strong>
+                <span style="color:#475569; font-size:14px; margin-right:8px;">(${s.stage_name || '-'} — شعبة ${s.section_name || 'أ'})</span>
+            </div>
+            <div style="display:flex; gap:6px;">
+                <button type="button" class="btn-sm" style="background:#2563eb;" onclick="loadStudentToForm(${s.id})">✏️ عرض وتعديل الملف</button>
+                <button type="button" class="btn-sm" style="background:#dc2626;" onclick="deleteStudentRecord(${s.id}, '${s.full_name}')">🗑️ حذف</button>
+            </div>
         </div>
     `).join('');
+}
+
+async function deleteStudentRecord(studentId, studentName) {
+    if (!db || !confirm(`هل أنت متأكد من حذف قيد الطالب (${studentName}) نهائياً؟`)) return;
+    await db.from('students').delete().eq('id', studentId);
+    showAlert(`تم حذف قيد الطالب (${studentName}) بنجاح`);
+    searchStudentsLive();
+    if (document.getElementById('editingStudentId').value == studentId) {
+        resetStudentForm();
+    }
 }
 
 function resetStudentForm() {
@@ -125,7 +164,6 @@ function resetStudentForm() {
 
 async function loadStudentToForm(studentId) {
     if (!db) return;
-    document.getElementById('searchStudentDropdown').innerHTML = '';
     const { data: s } = await db.from('students').select('*').eq('id', studentId).single();
     if (!s) return;
 
@@ -180,33 +218,8 @@ function renderStudentGradesGrid(existingGrades = []) {
     recalcStudentTotal();
 }
 
-    const subs = cachedSubjects.length > 0 ? cachedSubjects : [
-        { subject_name: 'التربية الإسلامية' }, { subject_name: 'اللغة العربية' },
-        { subject_name: 'اللغة الإنجليزية' }, { subject_name: 'الرياضيات' },
-        { subject_name: 'العلوم' }, { subject_name: 'الاجتماعيات' }
-    ];
-
-    const tbody = document.getElementById('studentSubjectsGradesBody');
-    tbody.innerHTML = subs.map(sub => {
-        const g = existingGrades.find(item => item.subject_name === sub.subject_name) || {};
-        return `<tr data-subject="${sub.subject_name}">
-            <td style="font-weight:bold; background:#f8fafc;">${sub.subject_name}</td>
-            <td><input type="number" class="grade-input-cell g-m1t1" value="${g.m1_t1 || ''}" oninput="recalcStudentRow(this)"></td>
-            <td><input type="number" class="grade-input-cell g-m2t1" value="${g.m2_t1 || ''}" oninput="recalcStudentRow(this)"></td>
-            <td class="g-t1avg" style="font-weight:bold;">${g.t1_avg || '-'}</td>
-            <td><input type="number" class="grade-input-cell g-mid" value="${g.mid_year || ''}" oninput="recalcStudentRow(this)"></td>
-            <td><input type="number" class="grade-input-cell g-m1t2" value="${g.m1_t2 || ''}" oninput="recalcStudentRow(this)"></td>
-            <td><input type="number" class="grade-input-cell g-m2t2" value="${g.m2_t2 || ''}" oninput="recalcStudentRow(this)"></td>
-            <td class="g-t2avg" style="font-weight:bold;">${g.t2_avg || '-'}</td>
-            <td class="g-effort" style="background:#e0f2fe; font-weight:bold; color:#0369a1;">${g.annual_effort || '-'}</td>
-            <td><input type="number" class="grade-input-cell g-final" value="${g.final_exam || ''}" oninput="recalcStudentRow(this)"></td>
-            <td class="g-fingrade" style="background:#dcfce7; font-weight:bold; color:#15803d;">${g.final_grade || '-'}</td>
-        </tr>`;
-    }).join('');
-    recalcStudentTotal();
-}
-
 function recalcStudentRow(el) {
+    el.value = toEnglishDigits(el.value);
     const tr = el.closest('tr');
     const m1t1 = parseFloat(tr.querySelector('.g-m1t1').value) || 0;
     const m2t1 = parseFloat(tr.querySelector('.g-m2t1').value) || 0;
@@ -265,8 +278,8 @@ async function saveStudentAndGrades() {
         parents_job: document.getElementById('stJob').value,
         parent_phone: document.getElementById('stPhone').value.trim(),
         address: document.getElementById('stAddress').value.trim(),
-        present_days: parseInt(document.getElementById('stPresentDays').value) || 0,
-        absent_days: parseInt(document.getElementById('stAbsentDays').value) || 0,
+        present_days: parseInt(toEnglishDigits(document.getElementById('stPresentDays').value)) || 0,
+        absent_days: parseInt(toEnglishDigits(document.getElementById('stAbsentDays').value)) || 0,
         notes: document.getElementById('stNotes').value.trim()
     };
     if (photoUrl) payload.student_photo = photoUrl;
@@ -274,14 +287,13 @@ async function saveStudentAndGrades() {
     let studentId = editId;
     if (editId) {
         const { error } = await db.from('students').update(payload).eq('id', editId);
-        if (error) { btn.disabled = false; return showAlert('خطأ: ' + error.message, true); }
+        if (error) { btn.disabled = false; btn.innerText = 'حفظ معلومات ودرجات الطالب والانتقال للقيد التالي ⏭️'; return showAlert('خطأ: ' + error.message, true); }
     } else {
         const { data, error } = await db.from('students').insert([payload]).select().single();
-        if (error) { btn.disabled = false; return showAlert('خطأ: ' + error.message, true); }
+        if (error) { btn.disabled = false; btn.innerText = 'حفظ معلومات ودرجات الطالب والانتقال للقيد التالي ⏭️'; return showAlert('خطأ: ' + error.message, true); }
         studentId = data.id;
     }
 
-    // حفظ درجات المواد
     await db.from('student_grades').delete().eq('student_id', studentId);
     const gradesToInsert = [];
     document.querySelectorAll('#studentSubjectsGradesBody tr').forEach(tr => {
@@ -311,7 +323,7 @@ async function saveStudentAndGrades() {
 }
 
 // =========================================================================
-// الواجهة 2: نافذة الشُعب (تظهر عدد الطلاب + الجدول + إضافة وحذف مادة)
+// الواجهة 2: نافذة الشُعب
 // =========================================================================
 
 async function loadSectionsDashboard() {
@@ -320,10 +332,9 @@ async function loadSectionsDashboard() {
     const { data: allStudents } = await db.from('students').select('*').order('full_name');
     const studentsList = allStudents || [];
 
-    // رسم أزرار الشُعب العشر مع عدد الطلاب في كل شعبة
     const bar = document.getElementById('sectionsButtonsBar');
     bar.innerHTML = allSectionsList.map(sec => {
-        const count = studentsList.filter(s => (s.section_name || 'أ') === sec).length;
+        const count = studentsList.filter(s => (s.section_name || 'أ').trim() === sec).length;
         const activeClass = sec === currentSection ? 'active' : '';
         return `<button type="button" class="sec-pill ${activeClass}" onclick="selectSection('${sec}')">شعبة ${sec} (${count})</button>`;
     }).join('');
@@ -339,7 +350,7 @@ async function selectSection(secName) {
 async function renderSectionTable(secName, preloadedStudents = null) {
     if (!db) return;
     const students = preloadedStudents 
-        ? preloadedStudents.filter(s => (s.section_name || 'أ') === secName)
+        ? preloadedStudents.filter(s => (s.section_name || 'أ').trim() === secName)
         : (await db.from('students').select('*').eq('section_name', secName).order('full_name')).data || [];
 
     document.getElementById('sectionSheetTitle').innerText = `📋 سجل درجات — شعبة (${secName})`;
@@ -351,7 +362,6 @@ async function renderSectionTable(secName, preloadedStudents = null) {
     const wrap = document.getElementById('sectionExcelTableWrap');
     let html = `<table><thead><tr><th>ت</th><th>اسم الطالب الكامل</th><th>المرحلة</th>`;
     
-    // أعمدة المواد مع زر حذف (✖) لكل مادة
     cachedSubjects.forEach(sub => {
         html += `<th>${sub.subject_name} <button type="button" class="no-print" onclick="deleteSubject(${sub.id}, '${sub.subject_name}')" title="حذف المادة" style="background:#dc2626; color:#fff; border:none; border-radius:4px; padding:1px 5px; margin-right:4px; cursor:pointer; font-size:12px;">✖</button></th>`;
     });
@@ -405,7 +415,7 @@ async function deleteSubject(subId, subName) {
 }
 
 // =========================================================================
-// الواجهة 3: نافذة المدرسين والملاك (الصورة أعلى اليسار وتحتها الاختصاص والحصص)
+// الواجهة 3: نافذة المدرسين والملاك
 // =========================================================================
 
 function resetTeacherForm() {
@@ -461,12 +471,12 @@ async function loadTeachersList() {
 }
 
 function filterTeachersLive() {
-    const q = document.getElementById('searchTeacherInput').value.trim().toLowerCase();
+    const q = normalizeArabic(document.getElementById('searchTeacherInput').value);
     if (!q) return renderTeachersCards(cachedTeachers);
     const filtered = cachedTeachers.filter(t => 
-        (t.full_name && t.full_name.toLowerCase().includes(q)) ||
-        (t.assigned_subject && t.assigned_subject.toLowerCase().includes(q)) ||
-        (t.specialization && t.specialization.toLowerCase().includes(q))
+        normalizeArabic(t.full_name).includes(q) ||
+        normalizeArabic(t.assigned_subject).includes(q) ||
+        normalizeArabic(t.specialization).includes(q)
     );
     renderTeachersCards(filtered);
 }
