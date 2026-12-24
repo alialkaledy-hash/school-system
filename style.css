@@ -41,21 +41,21 @@ body {
 
 .tabs {
     display: flex;
-    gap: 6px;
-    margin-bottom: 8px;
+    gap: 5px;
+    margin-bottom: 10px;
     flex-wrap: wrap;
 }
 
 .tab-btn {
     flex: 1;
-    min-width: 150px;
-    padding: 10px 8px;
+    min-width: 125px;
+    padding: 9px 6px;
     border: none;
     border-radius: 8px;
     background: #ffffff;
     color: #1e293b;
     font-weight: bold;
-    font-size: 14px;
+    font-size: 13.5px;
     cursor: pointer;
     box-shadow: 0 2px 5px rgba(0,0,0,0.06);
     border-bottom: 3px solid transparent;
@@ -72,40 +72,6 @@ body {
     border-bottom: 3px solid #38bdf8;
 }
 
-/* شريط الإحصائيات الموحد في سطر واحد تحت شريط الأزرار الرئيسية */
-.global-stats-strip {
-    background: #ffffff;
-    border: 2px solid #93c5fd;
-    border-radius: 8px;
-    padding: 7px 12px;
-    margin-bottom: 10px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    overflow-x: auto;
-    white-space: nowrap;
-    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.08);
-    font-size: 13.5px;
-}
-
-.stat-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    background: #f8fafc;
-    border: 1px solid #cbd5e1;
-    padding: 4px 10px;
-    border-radius: 20px;
-    color: #0f172a;
-}
-
-.stat-chip.total-chip {
-    background: #16a34a;
-    color: #ffffff;
-    border-color: #15803d;
-    font-weight: bold;
-}
-
 .section {
     display: none;
 }
@@ -114,7 +80,54 @@ body {
     display: block;
 }
 
-/* تكبير مساحة الشاشة اليمين إلى 45% لإظهار كامل الكتابة داخل الحقول بوضوح تام */
+/* شبكة بطاقات إحصائيات المراحل والشُعب في نافذة تفاصيل الشُعب فقط */
+.stages-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+.stage-stat-rect {
+    background: linear-gradient(180deg, #ffffff, #f8fafc);
+    border: 2px solid #93c5fd;
+    border-radius: 10px;
+    padding: 10px 12px;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.08);
+}
+
+.stage-stat-rect-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1.5px solid #e2e8f0;
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+    font-size: 15px;
+    font-weight: bold;
+    color: #1e3a8a;
+}
+
+.stage-stat-badge {
+    background: #2563eb;
+    color: #ffffff;
+    padding: 2px 10px;
+    border-radius: 15px;
+    font-size: 13px;
+}
+
+.sec-mini-pill {
+    display: inline-block;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #0f172a;
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    margin: 2px;
+    font-weight: 600;
+}
+
 .split-workspace {
     display: flex;
     gap: 12px;
@@ -167,6 +180,7 @@ label {
 
 input[type="text"],
 input[type="number"],
+input[type="date"],
 input[type="password"],
 select,
 textarea {
@@ -241,6 +255,9 @@ input:focus, select:focus, textarea:focus {
 
 .btn-blue { background: #2563eb; }
 .btn-blue:hover { background: #1d4ed8; }
+
+.btn-red { background: #dc2626; }
+.btn-red:hover { background: #b91c1c; }
 
 .btn-sm {
     padding: 6px 10px;
