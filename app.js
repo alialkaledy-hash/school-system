@@ -107,6 +107,7 @@ function switchTab(tabName) {
     if (tabName === 'sections') loadSectionsDashboard();
     if (tabName === 'teachers') loadTeachersList();
     if (tabName === 'subjects') initSubjectsTab();
+    if (tabName === 'results') initResultsTab();
 }
 
 async function uploadPhoto(fileInputId) {
@@ -174,6 +175,21 @@ async function syncAllLookups() {
         subTabSubEl.innerHTML = subOptions;
         if (prevSub && [...subTabSubEl.options].some(o => o.value === prevSub)) subTabSubEl.value = prevSub;
     }
+
+    const resStageEl = document.getElementById('resTabStageSelect');
+    if (resStageEl) {
+        const prevResSt = resStageEl.value;
+        resStageEl.innerHTML = stageOptions + `<option value="ALL_STAGES">جميع المراحل الدراسية (إحصاء عام للمدرسة)</option>`;
+        if (prevResSt && [...resStageEl.options].some(o => o.value === prevResSt)) resStageEl.value = prevResSt;
+    }
+
+    const resSecEl = document.getElementById('resTabSectionSelect');
+    if (resSecEl) {
+        const prevResSec = resSecEl.value;
+        resSecEl.innerHTML = `<option value="ALL">جميع الشُعب</option>` + secOptions;
+        if (prevResSec && [...resSecEl.options].some(o => o.value === prevResSec)) resSecEl.value = prevResSec;
+    }
+
     updateStudentResultHeader();
 }
 
@@ -819,4 +835,201 @@ async function saveBulkSubjectGrades() {
     btn.disabled = false;
     btn.innerText = 'حفظ الإضافات والتعديلات لجميع الطلاب 💾';
     showAlert(`✅ تم حفظ درجات مادة (${subjectName}) لجميع الطلاب بنجاح!`);
+}
+
+// =========================================================================
+// الواجهة 5: نافذة النتائج النهائية والإحصاء الشامل والتقديرات
+// =========================================================================
+
+async function initResultsTab() {
+    if (!db) return;
+    await syncAllLookups();
+    await generateResultsReport();
+}
+
+function getAppreciationLabel(avg) {
+    if (avg >= 95) return 'امتياز';
+    if (avg >= 90) return 'جيد جداً';
+    if (avg >= 80) return 'جيد';
+    if (avg >= 70) return 'متوسط';
+    return 'مقبول';
+}
+
+async function generateResultsReport() {
+    if (!db) return;
+    const stageVal = document.getElementById('resTabStageSelect').value;
+    const secVal = document.getElementById('resTabSectionSelect').value;
+    const filterStatus = document.getElementById('resTabFilterStatus').value;
+
+    const stageTitle = stageVal === 'ALL_STAGES' ? 'جميع المراحل' : `مرحلة (${stageVal})`;
+    const secTitle = secVal === 'ALL' ? 'جميع الشُعب' : `شعبة (${secVal})`;
+    document.getElementById('resultsSheetTitle').innerText = `🏆 سجل النتائج النهائية — ${stageTitle} — ${secTitle}`;
+
+    const [stRes, grRes] = await Promise.all([
+        db.from('students').select('*').order('full_name'),
+        db.from('student_grades').select('*')
+    ]);
+
+    const allStudents = (stRes.data || []).filter(s => {
+        const matchStage = stageVal === 'ALL_STAGES' || normalizeArabic(s.stage_name) === normalizeArabic(stageVal);
+        if (!matchStage) return false;
+        if (secVal === 'ALL') return true;
+        return (s.section_name || 'أ').trim() === secVal;
+    });
+
+    const allGrades = grRes.data || [];
+
+    let stats = {
+        total: allStudents.length,
+        passed: 0,
+        imtiyaz: 0,
+        jayyidJiddan: 0,
+        jayyid: 0,
+        mutawassit: 0,
+        maqbool: 0,
+        mukmil: 0,
+        rasib: 0,
+        noGrades: 0
+    };
+
+    const evaluatedStudents = allStudents.map(st => {
+        let sum = 0;
+        let gradedCount = 0;
+        let failedSubjects = [];
+        const subjectScores = {};
+
+        cachedSubjects.forEach(sub => {
+            const rec = allGrades.find(g => g.student_id === st.id && g.subject_name === sub.subject_name);
+            if (rec) {
+                const score = rec.final_grade > 0 ? parseFloat(rec.final_grade) : parseFloat(rec.annual_effort);
+                if (!isNaN(score) && score > 0) {
+                    subjectScores[sub.subject_name] = score;
+                    sum += score;
+                    gradedCount++;
+                    if (score < 50) failedSubjects.push(sub.subject_name);
+                } else {
+                    subjectScores[sub.subject_name] = '-';
+                }
+            } else {
+                subjectScores[sub.subject_name] = '-';
+            }
+        });
+
+        const avg = gradedCount > 0 ? parseFloat((sum / gradedCount).toFixed(2)) : 0;
+        let statusCategory = '';
+        let statusBadgeHtml = '';
+
+        if (gradedCount === 0) {
+            stats.noGrades++;
+            statusCategory = 'غير مرصود';
+            statusBadgeHtml = `<span style="background:#e2e8f0; color:#475569; padding:3px 8px; border-radius:6px; font-weight:bold;">لم ترصد درجات</span>`;
+        } else if (failedSubjects.length === 0) {
+            stats.passed++;
+            const appr = getAppreciationLabel(avg);
+            statusCategory = appr;
+            if (appr === 'امتياز') { stats.imtiyaz++; statusBadgeHtml = `<span style="background:#fef08a; color:#854d0e; border:1px solid #eab308; padding:3px 8px; border-radius:6px; font-weight:bold;">🌟 ناجح (امتياز)</span>`; }
+            else if (appr === 'جيد جداً') { stats.jayyidJiddan++; statusBadgeHtml = `<span style="background:#dcfce7; color:#166534; padding:3px 8px; border-radius:6px; font-weight:bold;">🏅 ناجح (جيد جداً)</span>`; }
+            else if (appr === 'جيد') { stats.jayyid++; statusBadgeHtml = `<span style="background:#dbeafe; color:#1e40af; padding:3px 8px; border-radius:6px; font-weight:bold;">👍 ناجح (جيد)</span>`; }
+            else if (appr === 'متوسط') { stats.mutawassit++; statusBadgeHtml = `<span style="background:#e0f2fe; color:#0369a1; padding:3px 8px; border-radius:6px; font-weight:bold;">✅ ناجح (متوسط)</span>`; }
+            else { stats.maqbool++; statusBadgeHtml = `<span style="background:#f1f5f9; color:#334155; padding:3px 8px; border-radius:6px; font-weight:bold;">✔️ ناجح (مقبول)</span>`; }
+        } else if (failedSubjects.length <= 3) {
+            stats.mukmil++;
+            statusCategory = 'مكمل';
+            statusBadgeHtml = `<span style="background:#fef3c7; color:#b45309; padding:3px 8px; border-radius:6px; font-weight:bold;">⚠️ مكمل (${failedSubjects.length} درس: ${failedSubjects.join('، ')})</span>`;
+        } else {
+            stats.rasib++;
+            statusCategory = 'راسب';
+            statusBadgeHtml = `<span style="background:#fee2e2; color:#b91c1c; padding:3px 8px; border-radius:6px; font-weight:bold;">❌ راسب (${failedSubjects.length} دروس)</span>`;
+        }
+
+        return {
+            student: st,
+            subjectScores,
+            sum,
+            avg,
+            gradedCount,
+            failedCount: failedSubjects.length,
+            statusCategory,
+            statusBadgeHtml
+        };
+    });
+
+    const passRate = stats.total > 0 ? ((stats.passed / stats.total) * 100).toFixed(1) : 0;
+    document.getElementById('resultsStatsSummaryBox').innerHTML = `
+        <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:8px; margin-bottom:8px;">
+            <div style="background:#f1f5f9; border:1px solid #cbd5e1; padding:8px; border-radius:8px; text-align:center;">
+                <div style="font-size:12px; color:#475569;">العدد الكلي</div>
+                <strong style="font-size:18px; color:#0f172a;">${stats.total}</strong>
+            </div>
+            <div style="background:#dcfce7; border:1px solid #86efac; padding:8px; border-radius:8px; text-align:center;">
+                <div style="font-size:12px; color:#166534;">الناجحون (${passRate}%)</div>
+                <strong style="font-size:18px; color:#15803d;">${stats.passed}</strong>
+            </div>
+            <div style="background:#fef3c7; border:1px solid #fcd34d; padding:8px; border-radius:8px; text-align:center;">
+                <div style="font-size:12px; color:#b45309;">المكملون (1-3 دروس)</div>
+                <strong style="font-size:18px; color:#d97706;">${stats.mukmil}</strong>
+            </div>
+            <div style="background:#fee2e2; border:1px solid #fca5a5; padding:8px; border-radius:8px; text-align:center;">
+                <div style="font-size:12px; color:#991b1b;">الراسبون (أكثر من 3)</div>
+                <strong style="font-size:18px; color:#dc2626;">${stats.rasib}</strong>
+            </div>
+        </div>
+        <div style="background:#fff; border:1px solid #cbd5e1; padding:8px 12px; border-radius:8px; display:flex; flex-wrap:wrap; gap:12px; font-size:13px; justify-content:space-around;">
+            <span>🌟 <b>امتياز (95+):</b> ${stats.imtiyaz}</span>
+            <span>🏅 <b>جيد جداً (90-94.9):</b> ${stats.jayyidJiddan}</span>
+            <span>👍 <b>جيد (80-89.9):</b> ${stats.jayyid}</span>
+            <span>✅ <b>متوسط (70-79.9):</b> ${stats.mutawassit}</span>
+            <span>✔️ <b>مقبول (50-69.9):</b> ${stats.maqbool}</span>
+        </div>
+    `;
+
+    const filteredList = evaluatedStudents.filter(item => {
+        if (filterStatus === 'ALL') return true;
+        if (filterStatus === 'PASSED') return ['امتياز', 'جيد جداً', 'جيد', 'متوسط', 'مقبول'].includes(item.statusCategory);
+        return item.statusCategory === filterStatus;
+    });
+
+    const wrap = document.getElementById('resultsFullTableWrap');
+    let html = `<table><thead><tr>
+        <th>ت</th>
+        <th>اسم الطالب الكامل</th>
+        <th>المرحلة</th>
+        <th>الشعبة</th>`;
+    
+    cachedSubjects.forEach(sub => {
+        html += `<th>${sub.subject_name}</th>`;
+    });
+
+    html += `<th style="background:#0369a1;">المجموع</th>
+        <th style="background:#1e40af;">المعدل</th>
+        <th style="background:#0f172a;">النتيجة والتقدير</th>
+    </tr></thead><tbody>`;
+
+    if (filteredList.length === 0) {
+        html += `<tr><td colspan="${cachedSubjects.length + 7}" style="padding:20px; color:#64748b;">لا يوجد طلبة مطابقون لهذا الاختيار.</td></tr>`;
+    } else {
+        filteredList.forEach((item, idx) => {
+            const st = item.student;
+            html += `<tr>
+                <td>${idx + 1}</td>
+                <td style="font-weight:bold; text-align:right; color:#2563eb; cursor:pointer;" onclick="switchTab('students'); loadStudentToForm(${st.id});">${st.full_name}</td>
+                <td>${st.stage_name || '-'}</td>
+                <td>شعبة ${st.section_name || 'أ'}</td>`;
+
+            cachedSubjects.forEach(sub => {
+                const sc = item.subjectScores[sub.subject_name];
+                const isFail = sc !== '-' && parseFloat(sc) < 50;
+                const cellStyle = isFail ? 'background:#fee2e2; color:#dc2626; font-weight:bold;' : 'font-weight:bold;';
+                html += `<td style="${cellStyle}">${sc}</td>`;
+            });
+
+            html += `<td style="background:#e0f2fe; font-weight:bold; color:#0369a1;">${item.sum > 0 ? item.sum.toFixed(1) : '-'}</td>
+                <td style="background:#dbeafe; font-weight:bold; color:#1e40af;">${item.avg > 0 ? item.avg + '%' : '-'}</td>
+                <td style="text-align:right;">${item.statusBadgeHtml}</td>
+            </tr>`;
+        });
+    }
+
+    html += `</tbody></table>`;
+    wrap.innerHTML = html;
 }
