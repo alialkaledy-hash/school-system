@@ -46,7 +46,6 @@ function showAlert(msg, isErr = false) {
     setTimeout(() => { box.style.display = 'none'; }, 3500);
 }
 
-// تحديث ترويسة معلومات الطالب أعلى الجدول (تظهر في الشاشة الكاملة والطباعة)
 function updateStudentResultHeader() {
     const nameEl = document.getElementById('stName');
     const stageEl = document.getElementById('stStage');
@@ -58,7 +57,6 @@ function updateStudentResultHeader() {
     document.getElementById('resHeaderSection').innerText = secEl && secEl.value ? ('شعبة ' + secEl.value) : '-';
 }
 
-// زر تكبير وتصغير النافذة بملء الشاشة
 function togglePaneFullscreen(paneId, btnEl) {
     const pane = document.getElementById(paneId);
     if (!pane) return;
@@ -670,13 +668,12 @@ function renderTeachersCards(list) {
 }
 
 // =========================================================================
-// الواجهة 4: نافذة المواد (اختيار المادة + المرحلة + الشعبة/الكل ورصد الدرجات)
+// الواجهة 4: نافذة المواد (زر عرض الجداول + إضافة / تعديل / مسح الدرجات والطلاب)
 // =========================================================================
 
 async function initSubjectsTab() {
     if (!db) return;
     await syncAllLookups();
-    await renderSubjectBulkTable();
 }
 
 async function addSubjectFromSubTab() {
@@ -690,6 +687,34 @@ async function addSubjectFromSubTab() {
     await syncAllLookups();
     document.getElementById('subTabSubjectSelect').value = name;
     showAlert(`✅ تمت إضافة مادة (${name}) واختيارها`);
+    await renderSubjectBulkTable();
+}
+
+async function quickAddStudentFromSubTab() {
+    if (!db) return;
+    const input = document.getElementById('subTabQuickStudentName');
+    const full_name = input.value.trim();
+    if (!full_name) return showAlert('اكتب اسم الطالب الثلاثي أولاً!', true);
+
+    const stage_name = document.getElementById('subTabStageSelect').value;
+    const sectionVal = document.getElementById('subTabSectionSelect').value;
+    const section_name = sectionVal === 'ALL' ? (cachedSections[0]?.section_name || 'أ') : sectionVal;
+
+    const { error } = await db.from('students').insert([{ full_name, stage_name, section_name }]);
+    if (error) return showAlert('خطأ: ' + error.message, true);
+
+    input.value = '';
+    showAlert(`✅ تمت إضافة الطالب (${full_name}) إلى مرحلة (${stage_name}) — شعبة (${section_name})`);
+    await renderSubjectBulkTable();
+}
+
+async function clearStudentSubjectGrade(studentId, studentName) {
+    if (!db) return;
+    const subjectName = document.getElementById('subTabSubjectSelect').value;
+    if (!confirm(`هل تريد مسح درجات الطالب (${studentName}) في مادة (${subjectName})؟`)) return;
+
+    await db.from('student_grades').delete().eq('student_id', studentId).eq('subject_name', subjectName);
+    showAlert(`تم مسح درجات (${studentName}) في مادة (${subjectName})`);
     await renderSubjectBulkTable();
 }
 
@@ -719,7 +744,7 @@ async function renderSubjectBulkTable() {
 
     const tbody = document.getElementById('subjectBulkGradesBody');
     if (students.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="13" style="padding:20px; color:#64748b;">لا يوجد طلاب مسجلون في مرحلة (${stageName}) — ${secTitleText} حالياً.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="14" style="padding:20px; color:#64748b;">لا يوجد طلاب مسجلون في مرحلة (${stageName}) — ${secTitleText} حالياً.</td></tr>`;
         return;
     }
 
@@ -739,6 +764,7 @@ async function renderSubjectBulkTable() {
             <td class="g-effort" style="background:#e0f2fe; font-weight:bold; color:#0369a1;">${g.annual_effort || '-'}</td>
             <td><input type="text" inputmode="decimal" class="grade-input-cell g-final" value="${g.final_exam || ''}" oninput="recalcStudentRow(this)"></td>
             <td class="g-fingrade" style="background:#dcfce7; font-weight:bold; color:#15803d;">${g.final_grade || '-'}</td>
+            <td class="no-print"><button type="button" onclick="clearStudentSubjectGrade(${st.id}, '${st.full_name}')" title="مسح درجات الطالب في هذه المادة" style="background:#dc2626; color:#fff; border:none; border-radius:5px; padding:4px 8px; cursor:pointer; font-weight:bold;">🗑️</button></td>
         </tr>`;
     }).join('');
 }
@@ -750,7 +776,7 @@ async function saveBulkSubjectGrades() {
     if (rows.length === 0) return showAlert('لا يوجد طلاب في الجدول لحفظ درجاتهم!', true);
 
     const btn = document.getElementById('btnSaveBulkSubject');
-    btn.disabled = true; btn.innerText = 'جاري حفظ درجات المادة لجميع الطلاب... ⏳';
+    btn.disabled = true; btn.innerText = 'جاري حفظ الإضافات والتعديلات... ⏳';
 
     const studentIds = [];
     const gradesToInsert = [];
@@ -785,12 +811,12 @@ async function saveBulkSubjectGrades() {
     if (gradesToInsert.length > 0) {
         const { error } = await db.from('student_grades').insert(gradesToInsert);
         if (error) {
-            btn.disabled = false; btn.innerText = 'حفظ درجات هذه المادة لجميع الطلاب 💾';
+            btn.disabled = false; btn.innerText = 'حفظ الإضافات والتعديلات لجميع الطلاب 💾';
             return showAlert('خطأ: ' + error.message, true);
         }
     }
 
     btn.disabled = false;
-    btn.innerText = 'حفظ درجات هذه المادة لجميع الطلاب 💾';
+    btn.innerText = 'حفظ الإضافات والتعديلات لجميع الطلاب 💾';
     showAlert(`✅ تم حفظ درجات مادة (${subjectName}) لجميع الطلاب بنجاح!`);
 }
