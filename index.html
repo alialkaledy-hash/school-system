@@ -93,7 +93,7 @@
                     </div>
                 </div>
 
-                <!-- ترويسة معلومات الطالب الأساسية أعلى الجدول (تظهر في الشاشة الكاملة والطباعة دائماً) -->
+                <!-- ترويسة معلومات الطالب الأساسية أعلى الجدول -->
                 <div id="studentResultHeaderCard" style="background:#eff6ff; border:2px solid #93c5fd; border-radius:10px; padding:10px 14px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                     <div>
                         <span style="color:#475569; font-size:13px;">اسم الطالب:</span>
@@ -157,7 +157,6 @@
     <!-- ===================================================================== -->
     <div id="sec-sections" class="section">
         <div class="split-workspace">
-            <!-- النصف الأيمن: إدارة واختيار المراحل والشُعب والمواد -->
             <div class="pane-right no-print">
                 <h3 style="margin:0 0 10px 0; font-size:17px;">🏫 إدارة المراحل والشُعب والمواد</h3>
 
@@ -189,7 +188,6 @@
                 </div>
             </div>
 
-            <!-- النصف الأيسر: سجل درجات الشعبة + شاشة كاملة -->
             <div class="pane-left" id="printableSectionSheet">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
                     <h3 id="sectionSheetTitle" style="margin:0; color:#0f172a; font-size:17px;">سجل درجات الشعبة</h3>
@@ -209,7 +207,6 @@
     <!-- ===================================================================== -->
     <div id="sec-teachers" class="section">
         <div class="split-workspace">
-            <!-- النصف الأيمن: البحث وإضافة/تعديل المدرس -->
             <div class="pane-right no-print" id="teacherFormContainer">
                 <div class="card-box" style="border-color:#2563eb; background:#eff6ff;">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
@@ -246,7 +243,6 @@
                 </div>
             </div>
 
-            <!-- النصف الأيسر: بطاقات كادر المدرسين + شاشة كاملة -->
             <div class="pane-left" id="pane-teachers-left">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
                     <h3 style="margin:0; font-size:17px;">👨‍🏫 كادر المدرسين والملاك</h3>
@@ -261,38 +257,51 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- الواجهة 4: تقسيم الشاشة (يمين: اختيار المادة والمرحلة | يسار: جدول رصد الدرجات) -->
+    <!-- الواجهة 4: نافذة المواد (زر عرض الجداول + إضافة وتعديل ومسح الدرجات والطلاب) -->
     <!-- ===================================================================== -->
     <div id="sec-subjects" class="section">
         <div class="split-workspace">
-            <!-- النصف الأيمن: خيارات المادة والمرحلة والشعبة -->
+            <!-- النصف الأيمن: خيارات المادة والمرحلة والشعبة + زر عرض الجداول -->
             <div class="pane-right no-print">
                 <h3 style="margin:0 0 10px 0; color:#1e3a8a; font-size:17px;">📚 خيارات رصد درجات المادة</h3>
                 <div class="card-box" style="background:#eff6ff; border-color:#93c5fd;">
                     <div>
                         <label>1️⃣ اختر اسم المادة الدراسية:</label>
-                        <select id="subTabSubjectSelect" onchange="renderSubjectBulkTable()"></select>
+                        <select id="subTabSubjectSelect"></select>
                     </div>
                     <div>
                         <label>2️⃣ اختر المرحلة الدراسية:</label>
-                        <select id="subTabStageSelect" onchange="renderSubjectBulkTable()"></select>
+                        <select id="subTabStageSelect"></select>
                     </div>
                     <div>
                         <label>3️⃣ اختر الشعبة (أو جميع طلاب المرحلة):</label>
-                        <select id="subTabSectionSelect" onchange="renderSubjectBulkTable()"></select>
+                        <select id="subTabSectionSelect"></select>
+                    </div>
+
+                    <!-- زر عرض الجداول المطلوب -->
+                    <button type="button" class="btn btn-blue" style="margin-top:12px;" onclick="renderSubjectBulkTable()">عرض الجداول 🔍</button>
+                </div>
+
+                <!-- إضافة طالب جديد مباشرة لهذه المرحلة والشعبة -->
+                <div class="card-box">
+                    <label style="margin:0 0 6px 0; color:#0f172a;">➕ إضافة طالب جديد للمرحلة والشعبة المختارة:</label>
+                    <div style="display:flex; gap:6px;">
+                        <input type="text" id="subTabQuickStudentName" placeholder="اكتب اسم الطالب الثلاثي واللقب..." style="margin:0;">
+                        <button type="button" class="btn-sm" style="background:#0284c7; white-space:nowrap;" onclick="quickAddStudentFromSubTab()">إضافة طالب</button>
                     </div>
                 </div>
 
+                <!-- إضافة مادة جديدة للمنهاج -->
                 <div class="card-box">
-                    <label style="margin:0 0 6px 0;">➕ إضافة مادة جديدة للمنهاج:</label>
+                    <label style="margin:0 0 6px 0; color:#0f172a;">➕ إضافة مادة جديدة للمنهاج:</label>
                     <div style="display:flex; gap:6px;">
                         <input type="text" id="subTabNewSubjectInput" placeholder="اكتب اسم مادة جديدة..." style="margin:0;">
-                        <button type="button" class="btn-sm" style="background:#16a34a; white-space:nowrap;" onclick="addSubjectFromSubTab()">إضافة</button>
+                        <button type="button" class="btn-sm" style="background:#16a34a; white-space:nowrap;" onclick="addSubjectFromSubTab()">إضافة مادة</button>
                     </div>
                 </div>
             </div>
 
-            <!-- النصف الأيسر: جدول رصد الدرجات لجميع الطلاب + شاشة كاملة -->
+            <!-- النصف الأيسر: جدول رصد الدرجات (إضافة / تعديل / مسح) + شاشة كاملة -->
             <div class="pane-left" id="printableSubjectSheet">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; margin-bottom:8px;">
                     <h3 id="subjectSheetTitle" style="margin:0; color:#0f172a; font-size:17px;">📊 سجل درجات المادة</h3>
@@ -320,13 +329,16 @@
                                 <th style="background:#0369a1;">السعي</th>
                                 <th>آخر السنة</th>
                                 <th style="background:#15803d;">النهائية</th>
+                                <th class="no-print" style="background:#991b1b;">مسح</th>
                             </tr>
                         </thead>
-                        <tbody id="subjectBulkGradesBody"></tbody>
+                        <tbody id="subjectBulkGradesBody">
+                            <tr><td colspan="14" style="padding:20px; color:#64748b;">اختر المادة والمرحلة والشعبة من اليمين ثم اضغط <b>(عرض الجداول 🔍)</b>.</td></tr>
+                        </tbody>
                     </table>
                 </div>
 
-                <button type="button" id="btnSaveBulkSubject" class="btn btn-green no-print" onclick="saveBulkSubjectGrades()">حفظ درجات هذه المادة لجميع الطلاب 💾</button>
+                <button type="button" id="btnSaveBulkSubject" class="btn btn-green no-print" onclick="saveBulkSubjectGrades()">حفظ الإضافات والتعديلات لجميع الطلاب 💾</button>
             </div>
         </div>
     </div>
