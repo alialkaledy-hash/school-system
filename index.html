@@ -18,13 +18,13 @@
 
     <div class="school-header">
         <h1 id="displaySchoolName">🏫 منظومة إدارة المدرسة الذكية</h1>
-        <div class="subtitle">الإدارة المدرسية • شؤون الطلبة • سجلات الشُعب • كادر المدرسين والملاك</div>
+        <div class="subtitle">الإدارة المدرسية • شؤون الطلبة • سجلات المراحل والشُعب • كادر المدرسين والملاك</div>
     </div>
 
     <!-- شريط التنقل بين الواجهات الثلاث -->
     <div class="tabs no-print">
         <button type="button" class="tab-btn active" id="tab-students" onclick="switchTab('students')">1. ملف الطالب والإدخال</button>
-        <button type="button" class="tab-btn" id="tab-sections" onclick="switchTab('sections')">2. نافذة الشُعب والمواد</button>
+        <button type="button" class="tab-btn" id="tab-sections" onclick="switchTab('sections')">2. نافذة المراحل والشُعب</button>
         <button type="button" class="tab-btn" id="tab-teachers" onclick="switchTab('teachers')">3. المدرسين والملاك</button>
     </div>
 
@@ -47,21 +47,18 @@
                 <button type="button" class="btn-sm no-print" style="background:#0f172a;" onclick="printElement('printableStudentSheet')">طباعة الطالب مع نتيجته 🖨️</button>
             </div>
 
-            <!-- المعلومات يمين والصورة أعلى الجهة اليسرى -->
             <div class="student-top-layout">
                 <div class="student-fields-area">
                     <input type="hidden" id="editingStudentId" value="">
                     <div class="row-3">
                         <div><label>الاسم الثلاثي واللقب:</label><input type="text" id="stName"></div>
-                        <div><label>المرحلة الدراسية:</label><input type="text" id="stStage" placeholder="مثال: الخامس الابتدائي"></div>
+                        <div>
+                            <label>المرحلة الدراسية:</label>
+                            <select id="stStage"></select>
+                        </div>
                         <div>
                             <label>الشعبة:</label>
-                            <select id="stSection">
-                                <option value="أ">شعبة أ</option><option value="ب">شعبة ب</option><option value="ج">شعبة ج</option>
-                                <option value="د">شعبة د</option><option value="هـ">شعبة هـ</option><option value="و">شعبة و</option>
-                                <option value="ز">شعبة ز</option><option value="ح">شعبة ح</option><option value="ط">شعبة ط</option>
-                                <option value="ي">شعبة ي</option>
-                            </select>
+                            <select id="stSection"></select>
                         </div>
                     </div>
                     <div class="row-3">
@@ -80,7 +77,6 @@
                     </div>
                 </div>
 
-                <!-- مربع صورة الطالب أعلى اليسار -->
                 <div class="student-photo-box">
                     <img id="stPhotoPreview" class="student-photo-preview" src="data:image/svg+xml,%3Csvg xmlns='http://w3.org' width='140' height='155'%3E%3Crect width='100%25' height='100%25' fill='%23e2e8f0'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%2364748b' font-size='14'%3Eصورة الطالب%3C/text%3E%3C/svg%3E" alt="صورة الطالب">
                     <div class="no-print" style="margin-top:8px;">
@@ -90,7 +86,6 @@
                 </div>
             </div>
 
-            <!-- أسفل المعلومات والصورة: جدول بالمواد الدراسية وبجانبها مربعات الدرجات -->
             <h4 style="margin:18px 0 6px 0; color:#1e293b;">📊 جدول المواد الدراسية والدرجات لكل امتحان:</h4>
             <div class="table-wrap">
                 <table>
@@ -113,15 +108,14 @@
                 </table>
             </div>
 
-            <!-- الأسفل: عدد أيام الحضور والغياب + المجموع والمعدل + الملاحظات -->
             <div class="row-3" style="margin-top:14px; background:#f8fafc; padding:12px; border-radius:8px; border:1px solid #cbd5e1; align-items:center;">
                 <div>
                     <label style="margin:0; color:#166534;">✅ عدد أيام الحضور:</label>
-                    <input type="number" id="stPresentDays" value="0" style="border-color:#16a34a; font-weight:bold;">
+                    <input type="text" inputmode="numeric" id="stPresentDays" value="0" style="border-color:#16a34a; font-weight:bold;">
                 </div>
                 <div>
                     <label style="margin:0; color:#991b1b;">❌ عدد أيام الغياب:</label>
-                    <input type="number" id="stAbsentDays" value="0" style="border-color:#dc2626; font-weight:bold;">
+                    <input type="text" inputmode="numeric" id="stAbsentDays" value="0" style="border-color:#dc2626; font-weight:bold;">
                 </div>
                 <div id="stFinalAvgBadge" style="font-size:17px; font-weight:bold; color:#1e40af; text-align:center; padding-top:15px;">
                     المجموع: 0 | المعدل: 0%
@@ -136,28 +130,45 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- الواجهة 2: نافذة الشُعب (تظهر عدد الطلاب + الجدول + إضافة وحذف مادة) -->
+    <!-- الواجهة 2: نافذة المراحل والشُعب والمواد (إضافة وحذف مرحلة / شعبة / مادة) -->
     <!-- ===================================================================== -->
     <div id="sec-sections" class="section">
         <div class="card-box no-print">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
-                <h3 style="margin:0;">🏫 نافذة الشُعب (اضغط على الشعبة لعرض الطلاب والدرجات)</h3>
+                <h3 style="margin:0;">🏫 إدارة وعرض المراحل الدراسية والشُعب والمواد</h3>
                 <button type="button" class="btn-sm" style="background:#0f172a; padding:9px 15px;" onclick="printElement('printableSectionSheet')">طباعة سجل الشعبة 🖨️</button>
             </div>
 
-            <!-- شريط الشُعب العشر مع عدد الطلاب داخل كل شعبة -->
-            <div class="sections-bar" id="sectionsButtonsBar"></div>
+            <!-- 1. شريط المراحل الدراسية + إضافة وحذف مرحلة -->
+            <div style="margin-top:14px; background:#fff; padding:12px; border-radius:10px; border:1px solid #cbd5e1;">
+                <label style="margin:0 0 6px 0; color:#0f172a;">1️⃣ اختر المرحلة الدراسية:</label>
+                <div class="sections-bar" id="stagesButtonsBar"></div>
+                <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+                    <input type="text" id="newStageInput" placeholder="اكتب اسم مرحلة جديدة (مثلاً: الأول المتوسط)..." style="max-width:280px; margin:0;">
+                    <button type="button" class="btn-sm" style="background:#2563eb; padding:8px 14px;" onclick="addNewStage()">➕ إضافة مرحلة</button>
+                </div>
+            </div>
 
-            <!-- إضافة وحذف مادة دراسية من الجدول مباشرة -->
-            <div style="margin-top:14px; padding-top:12px; border-top:1px dashed #cbd5e1; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-                <input type="text" id="newSubjectNameInput" placeholder="اكتب اسم مادة جديدة لإضافتها للجدول..." style="max-width:300px; margin:0;">
-                <button type="button" class="btn-sm" style="background:#16a34a; padding:10px 16px;" onclick="addNewSubject()">➕ إضافة مادة للجدول</button>
-                <span style="font-size:14px; color:#64748b;">(لحذف أي مادة اضغط على زر <b>✖</b> بجانب اسم المادة في رأس الجدول)</span>
+            <!-- 2. شريط الشُعب للمرحلة المختارة + إضافة وحذف شعبة -->
+            <div style="margin-top:12px; background:#fff; padding:12px; border-radius:10px; border:1px solid #cbd5e1;">
+                <label style="margin:0 0 6px 0; color:#0f172a;">2️⃣ اختر الشعبة (يظهر عدد طلاب المرحلة المختارة داخل كل شعبة):</label>
+                <div class="sections-bar" id="sectionsButtonsBar"></div>
+                <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
+                    <input type="text" id="newSectionInput" placeholder="اكتب اسم شعبة جديدة (مثلاً: و، ز، متميزين)..." style="max-width:280px; margin:0;">
+                    <button type="button" class="btn-sm" style="background:#0284c7; padding:8px 14px;" onclick="addNewSection()">➕ إضافة شعبة</button>
+                </div>
+            </div>
+
+            <!-- 3. إضافة وحذف مادة دراسية -->
+            <div style="margin-top:12px; background:#fff; padding:12px; border-radius:10px; border:1px solid #cbd5e1; display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                <input type="text" id="newSubjectNameInput" placeholder="اكتب اسم مادة جديدة لإضافتها للجدول..." style="max-width:280px; margin:0;">
+                <button type="button" class="btn-sm" style="background:#16a34a; padding:9px 15px;" onclick="addNewSubject()">➕ إضافة مادة للجدول</button>
+                <span style="font-size:13px; color:#64748b;">(لحذف أي مرحلة أو شعبة أو مادة اضغط على زر <b>✖</b> بجانبها)</span>
             </div>
         </div>
 
         <div id="printableSectionSheet" class="card-box" style="background:#fff;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
                 <h3 id="sectionSheetTitle" style="margin:0; color:#0f172a;">سجل درجات الشعبة</h3>
                 <span id="sectionStudentCountBadge" style="background:#2563eb; color:#fff; padding:5px 14px; border-radius:20px; font-weight:bold;">عدد الطلاب: 0</span>
             </div>
@@ -166,7 +177,7 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- الواجهة 3: نافذة المدرسين والملاك (البحث + الإضافة + الصورة أعلى اليسار) -->
+    <!-- الواجهة 3: نافذة المدرسين والملاك -->
     <!-- ===================================================================== -->
     <div id="sec-teachers" class="section">
         <div class="card-box no-print" style="border-color:#2563eb; background:#eff6ff;">
@@ -186,16 +197,14 @@
                 <div><label>المادة التي يدرسها:</label><input type="text" id="tcSubject" placeholder="مثال: الرياضيات"></div>
             </div>
             <div class="row-3">
-                <div><label>عدد الحصص الأسبوعية:</label><input type="number" id="tcLessons" placeholder="مثال: 18"></div>
-                <div><label>المرحلة التي يدرسها:</label><input type="text" id="tcStage" placeholder="مثال: الخامس الابتدائي"></div>
+                <div><label>عدد الحصص الأسبوعية:</label><input type="text" inputmode="numeric" id="tcLessons" placeholder="مثال: 18"></div>
+                <div>
+                    <label>المرحلة التي يدرسها:</label>
+                    <select id="tcStage"></select>
+                </div>
                 <div>
                     <label>الشعبة:</label>
-                    <select id="tcSection">
-                        <option value="أ">شعبة أ</option><option value="ب">شعبة ب</option><option value="ج">شعبة ج</option>
-                        <option value="د">شعبة د</option><option value="هـ">شعبة هـ</option><option value="و">شعبة و</option>
-                        <option value="ز">شعبة ز</option><option value="ح">شعبة ح</option><option value="ط">شعبة ط</option>
-                        <option value="ي">شعبة ي</option>
-                    </select>
+                    <select id="tcSection"></select>
                 </div>
             </div>
             <div class="row-3">
