@@ -1,10 +1,13 @@
 // ========================================================
-// 1. إعداد الاتصال بـ Supabase (ضع مفاتيح مشروعك القديم هنا)
+// 1. إعدادات الاتصال وأسماء الجداول (عدلها لتطابق مشروعك القديم)
 // ========================================================
 const SUPABASE_URL = 'ضع_رابط_مشروعك_هنا';
 const SUPABASE_KEY = 'ضع_مفتاح_ANON_KEY_هنا';
-const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const STUDENTS_TABLE = 'students'; // غيّره إذا كان اسم الجدول القديم مختلفاً
+const TEACHERS_TABLE = 'teachers'; // غيّره إذا كان اسم الجدول القديم مختلفاً
+const SUBJECTS_TABLE = 'subjects';
 
+let supabaseClient = null;
 let allStudents = [];
 let allTeachers = [];
 let allSubjects = [];
@@ -16,76 +19,15 @@ const AVATAR_BOY = "data:image/svg+xml;utf8,<svg xmlns='http://w3.org' viewBox='
 const AVATAR_GIRL = "data:image/svg+xml;utf8,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23fce7f3'/><circle cx='50' cy='38' r='18' fill='%23db2777'/><path d='M20 88 C20 65, 80 65, 80 88' fill='%23db2777'/></svg>";
 
 // ========================================================
-// 2. التهيئة وتحميل اسم المدرسة والبيانات القديمة
+// 2. دوال الواجهة والتنقل (تعمل دائماً بدون أي عوائق)
 // ========================================================
-document.addEventListener('DOMContentLoaded', async () => {
-  updateDefaultAvatar('student');
-  updateDefaultAvatar('teacher');
-  await loadSchoolSettings();
-  await refreshAllData();
-});
-
-async function loadSchoolSettings() {
-  try {
-    const { data } = await supabaseClient.from('school_settings').select('*').eq('id', 1).single();
-    if (data && data.school_name) {
-      document.getElementById('school-name-display').innerText = '🏫 ' + data.school_name;
-    }
-  } catch (e) {
-    const localName = localStorage.getItem('school_name');
-    if (localName) document.getElementById('school-name-display').innerText = '🏫 ' + localName;
-  }
-}
-
-async function editSchoolName() {
-  const current = document.getElementById('school-name-display').innerText.replace('🏫 ', '').trim();
-  const newName = prompt('أدخل اسم المدرسة الجديد:', current);
-  if (!newName || !newName.trim()) return;
-
-  const cleanName = newName.trim();
-  document.getElementById('school-name-display').innerText = '🏫 ' + cleanName;
-  localStorage.setItem('school_name', cleanName);
-
-  await supabaseClient.from('school_settings').upsert({ id: 1, school_name: cleanName });
-}
-
-async function refreshAllData() {
-  try {
-    const [stRes, tcRes, sbRes] = await Promise.all([
-      supabaseClient.from('students').select('*').order('id', { ascending: false }),
-      supabaseClient.from('teachers').select('*').order('id', { ascending: false }),
-      supabaseClient.from('subjects').select('*').order('id', { ascending: true })
-    ]);
-
-    if (stRes.error) console.error('خطأ الطلاب:', stRes.error.message);
-    if (tcRes.error) console.error('خطأ المدرسين:', tcRes.error.message);
-
-    // مواءمة البيانات القديمة مع الجديدة تلقائياً
-    allStudents = (stRes.data || []).map(s => ({
-      ...s,
-      full_name: s.full_name || s.name || s.student_name || 'بدون اسم',
-      stage: s.stage || 'الأول',
-      section: s.section || 'أ',
-      gender: s.gender || 'ذكر'
-    }));
-
-    allTeachers = (tcRes.data || []).map(t => ({
-      ...t,
-      name: t.name || t.teacher_name || 'بدون اسم',
-      gender: t.gender || 'ذكر',
-      stage_section: t.stage_section || 'غير محدد'
-    }));
-
-    allSubjects = sbRes.data || [];
-
-    populateRoleAndSubjectDropdowns();
-    renderStudentsTable();
-    renderAuditTable();
-    renderTeachersList();
-    renderGradesTable();
-  } catch (err) {
-    console.error('خطأ في الاتصال بقاعدة البيانات:', err);
-  }
+function showStatusBanner(msg, isError = false) {
+  const bar = document.getElementById('db-status-bar');
+  if (!bar) return;
+  bar.style.display = 'block';
+  bar.style.background = isError ? '#fee2e2' : '#fef3c7';
+  bar.style.color = isError ? '#991b1b' : '#92400e';
+  bar.innerText = msg;
 }
 
 function switchTab(tabId, btnElement) {
@@ -94,18 +36,33 @@ function switchTab(tabId, btnElement) {
   if (btnElement) btnElement.classList.add('active');
 
   document.querySelectorAll('.tab-section').forEach(sec => sec.classList.remove('active'));
-  document.getElementById('right-' + tabId).classList.add('active');
-  document.getElementById('left-' + tabId).classList.add('active');
+  const rightEl = document.getElementById('right-' + tabId);
+  const leftEl = document.getElementById('left-' + tabId);
+  if (rightEl) rightEl.classList.add('active');
+  if (leftEl) leftEl.classList.add('active');
 }
 
-// ========================================================
-// 3. الصور التفاعلية والأيقونات حسب الجنس
-// ========================================================
+function editSchoolName() {
+  const displayEl = document.getElementById('school-name-display');
+  const current = displayEl.innerText.replace('🏫 ', '').trim();
+  const newName = prompt('أدخل اسم المدرسة الجديد:', current);
+  if (!newName || !newName.trim()) return;
+
+  const cleanName = newName.trim();
+  displayEl.innerText = '🏫 ' + cleanName;
+  localStorage.setItem('school_name', cleanName);
+
+  if (supabaseClient) {
+    supabaseClient.from('school_settings').upsert({ id: 1, school_name: cleanName }).then(() => {});
+  }
+}
+
 function updateDefaultAvatar(type) {
-  const gender = document.getElementById(`${type}-gender`).value;
+  const genderEl = document.getElementById(`${type}-gender`);
   const preview = document.getElementById(`${type}-photo-preview`);
+  if (!genderEl || !preview) return;
   if (!preview.dataset.customImage) {
-    preview.src = (gender === 'أنثى') ? AVATAR_GIRL : AVATAR_BOY;
+    preview.src = (genderEl.value === 'أنثى') ? AVATAR_GIRL : AVATAR_BOY;
   }
 }
 
@@ -119,6 +76,96 @@ function previewImage(input, previewId) {
     };
     reader.readAsDataURL(input.files[0]);
   }
+}
+
+// ========================================================
+// 3. التهيئة وتحميل البيانات عند فتح الصفحة
+// ========================================================
+document.addEventListener('DOMContentLoaded', async () => {
+  // استرجاع اسم المدرسة
+  const savedSchool = localStorage.getItem('school_name');
+  if (savedSchool) {
+    document.getElementById('school-name-display').innerText = '🏫 ' + savedSchool;
+  }
+
+  updateDefaultAvatar('student');
+  updateDefaultAvatar('teacher');
+
+  // محاولة تهيئة Supabase بأمان تام
+  try {
+    if (window.supabase && SUPABASE_URL.startsWith('http')) {
+      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      await refreshAllData();
+    } else {
+      showStatusBanner('⚠️ تنبيه: لم يتم إدخال رابط ومفتاح Supabase في ملف app.js بعد. النظام يعمل الآن بالوضع التجريبي المحلي.');
+      loadFromLocalFallback();
+    }
+  } catch (err) {
+    showStatusBanner('⚠️ تعذر الاتصال بـ Supabase: ' + err.message, true);
+    loadFromLocalFallback();
+  }
+});
+
+function loadFromLocalFallback() {
+  allStudents = JSON.parse(localStorage.getItem('local_students') || '[]');
+  allTeachers = JSON.parse(localStorage.getItem('local_teachers') || '[]');
+  allSubjects = JSON.parse(localStorage.getItem('local_subjects') || '[]');
+  renderAllViews();
+}
+
+function saveToLocalFallback() {
+  localStorage.setItem('local_students', JSON.stringify(allStudents));
+  localStorage.setItem('local_teachers', JSON.stringify(allTeachers));
+  localStorage.setItem('local_subjects', JSON.stringify(allSubjects));
+}
+
+async function refreshAllData() {
+  if (!supabaseClient) {
+    saveToLocalFallback();
+    renderAllViews();
+    return;
+  }
+
+  try {
+    const [stRes, tcRes, sbRes] = await Promise.all([
+      supabaseClient.from(STUDENTS_TABLE).select('*').order('id', { ascending: false }),
+      supabaseClient.from(TEACHERS_TABLE).select('*').order('id', { ascending: false }),
+      supabaseClient.from(SUBJECTS_TABLE).select('*').order('id', { ascending: true })
+    ]);
+
+    if (stRes.error) {
+      showStatusBanner(`⚠️ خطأ في قراءة جدول الطلاب (${STUDENTS_TABLE}): ${stRes.error.message}`, true);
+    }
+
+    // مواءمة أسماء الأعمدة القديمة والجديدة تلقائياً
+    allStudents = (stRes.data || []).map(s => ({
+      ...s,
+      full_name: s.full_name || s.name || s.student_name || 'بدون اسم',
+      stage: s.stage || s.grade_level || 'الأول',
+      section: s.section || s.class_section || 'أ',
+      gender: s.gender || 'ذكر'
+    }));
+
+    allTeachers = (tcRes.data || []).map(t => ({
+      ...t,
+      name: t.name || t.teacher_name || 'بدون اسم',
+      gender: t.gender || 'ذكر',
+      stage_section: t.stage_section || 'غير محدد'
+    }));
+
+    allSubjects = sbRes.data || [];
+    renderAllViews();
+  } catch (e) {
+    showStatusBanner('⚠️ حدث خطأ أثناء جلب البيانات: ' + e.message, true);
+  }
+}
+
+function renderAllViews() {
+  populateRoleAndSubjectDropdowns();
+  renderStudentsTable();
+  renderAuditTable();
+  renderTeachersList();
+  renderGradesTable();
 }
 
 // ========================================================
@@ -140,14 +187,16 @@ async function undoAction() {
   const lastAction = undoStack.pop();
   redoStack.push(lastAction);
 
-  if (lastAction.type === 'delete') {
-    const { id, ...recordWithoutId } = lastAction.data;
-    await supabaseClient.from(lastAction.table).insert([recordWithoutId]);
-  } else if (lastAction.type === 'update') {
-    await supabaseClient.from(lastAction.table).update(lastAction.oldData).eq('id', lastAction.id);
+  if (supabaseClient) {
+    if (lastAction.type === 'delete') {
+      const { id, ...recordWithoutId } = lastAction.data;
+      await supabaseClient.from(lastAction.table).insert([recordWithoutId]);
+    } else if (lastAction.type === 'update') {
+      await supabaseClient.from(lastAction.table).update(lastAction.oldData).eq('id', lastAction.id);
+    }
+    await refreshAllData();
   }
   updateUndoRedoButtons();
-  await refreshAllData();
 }
 
 async function redoAction() {
@@ -155,13 +204,15 @@ async function redoAction() {
   const action = redoStack.pop();
   undoStack.push(action);
 
-  if (action.type === 'delete') {
-    await supabaseClient.from(action.table).delete().eq('id', action.data.id);
-  } else if (action.type === 'update') {
-    await supabaseClient.from(action.table).update(action.newData).eq('id', action.id);
+  if (supabaseClient) {
+    if (action.type === 'delete') {
+      await supabaseClient.from(action.table).delete().eq('id', action.data.id);
+    } else if (action.type === 'update') {
+      await supabaseClient.from(action.table).update(action.newData).eq('id', action.id);
+    }
+    await refreshAllData();
   }
   updateUndoRedoButtons();
-  await refreshAllData();
 }
 
 // ========================================================
@@ -182,19 +233,30 @@ async function saveStudent() {
 
   if (!payload.full_name) return alert('يرجى إدخال اسم الطالب');
 
-  if (id) {
-    const oldStudent = allStudents.find(s => s.id == id);
-    const { error } = await supabaseClient.from('students').update(payload).eq('id', id);
-    if (error) return alert('خطأ في التعديل: ' + error.message);
-    pushUndoState({ type: 'update', table: 'students', id: id, oldData: oldStudent, newData: payload });
+  if (supabaseClient) {
+    if (id) {
+      const oldStudent = allStudents.find(s => s.id == id);
+      const { error } = await supabaseClient.from(STUDENTS_TABLE).update(payload).eq('id', id);
+      if (error) return alert('خطأ في التعديل: ' + error.message);
+      pushUndoState({ type: 'update', table: STUDENTS_TABLE, id: id, oldData: oldStudent, newData: payload });
+    } else {
+      const { error } = await supabaseClient.from(STUDENTS_TABLE).insert([payload]);
+      if (error) return alert('خطأ في الحفظ: ' + error.message);
+    }
+    await refreshAllData();
   } else {
-    const { error } = await supabaseClient.from('students').insert([payload]);
-    if (error) return alert('خطأ في الحفظ: ' + error.message);
+    if (id) {
+      const idx = allStudents.findIndex(s => s.id == id);
+      if (idx !== -1) allStudents[idx] = { ...allStudents[idx], ...payload };
+    } else {
+      allStudents.unshift({ id: Date.now(), ...payload, grades: {} });
+    }
+    saveToLocalFallback();
+    renderAllViews();
   }
 
   // الانتقال التلقائي لقيد جديد فور الحفظ
   resetStudentForm();
-  await refreshAllData();
 }
 
 function editStudentById(id) {
@@ -232,9 +294,15 @@ async function deleteStudent(id) {
   if (!st) return;
   if (!confirm(`⚠️ تحذير هام: هل أنت متأكد من حذف قيد الطالب (${st.full_name}) نهائياً؟`)) return;
 
-  await supabaseClient.from('students').delete().eq('id', id);
-  pushUndoState({ type: 'delete', table: 'students', data: st });
-  await refreshAllData();
+  if (supabaseClient) {
+    await supabaseClient.from(STUDENTS_TABLE).delete().eq('id', id);
+    pushUndoState({ type: 'delete', table: STUDENTS_TABLE, data: st });
+    await refreshAllData();
+  } else {
+    allStudents = allStudents.filter(s => s.id != id);
+    saveToLocalFallback();
+    renderAllViews();
+  }
 }
 
 function deleteSelectedStudentBySearch() {
@@ -264,8 +332,8 @@ function renderStudentsTable() {
         <td>${st.attendance || 'حاضر'}</td>
         <td class="grade-col">${gradesSummary}</td>
         <td class="no-print">
-          <button class="btn btn-blue" onclick="editStudentById(${st.id})">تعديل</button>
-          <button class="btn btn-danger" onclick="deleteStudent(${st.id})">حذف</button>
+          <button type="button" class="btn btn-blue" onclick="editStudentById(${st.id})">تعديل</button>
+          <button type="button" class="btn btn-danger" onclick="deleteStudent(${st.id})">حذف</button>
         </td>
       </tr>
     `;
@@ -365,19 +433,30 @@ async function saveTeacher() {
 
   if (!payload.name) return alert('يرجى إدخال اسم الأستاذ');
 
-  if (id) {
-    const oldT = allTeachers.find(t => t.id == id);
-    const { error } = await supabaseClient.from('teachers').update(payload).eq('id', id);
-    if (error) return alert('خطأ في التعديل: ' + error.message);
-    pushUndoState({ type: 'update', table: 'teachers', id: id, oldData: oldT, newData: payload });
+  if (supabaseClient) {
+    if (id) {
+      const oldT = allTeachers.find(t => t.id == id);
+      const { error } = await supabaseClient.from(TEACHERS_TABLE).update(payload).eq('id', id);
+      if (error) return alert('خطأ في التعديل: ' + error.message);
+      pushUndoState({ type: 'update', table: TEACHERS_TABLE, id: id, oldData: oldT, newData: payload });
+    } else {
+      const { error } = await supabaseClient.from(TEACHERS_TABLE).insert([payload]);
+      if (error) return alert('خطأ في الحفظ: ' + error.message);
+    }
+    await refreshAllData();
   } else {
-    const { error } = await supabaseClient.from('teachers').insert([payload]);
-    if (error) return alert('خطأ في الحفظ: ' + error.message);
+    if (id) {
+      const idx = allTeachers.findIndex(t => t.id == id);
+      if (idx !== -1) allTeachers[idx] = { ...allTeachers[idx], ...payload };
+    } else {
+      allTeachers.unshift({ id: Date.now(), ...payload });
+    }
+    saveToLocalFallback();
+    renderAllViews();
   }
 
   // الانتقال التلقائي لقيد جديد فور الحفظ
   resetTeacherForm();
-  await refreshAllData();
 }
 
 function editTeacher(id) {
@@ -418,9 +497,15 @@ async function deleteTeacher(id) {
   if (!t) return;
   if (!confirm(`⚠️ تحذير هام: هل أنت متأكد من حذف قيد الأستاذ (${t.name})؟`)) return;
 
-  await supabaseClient.from('teachers').delete().eq('id', id);
-  pushUndoState({ type: 'delete', table: 'teachers', data: t });
-  await refreshAllData();
+  if (supabaseClient) {
+    await supabaseClient.from(TEACHERS_TABLE).delete().eq('id', id);
+    pushUndoState({ type: 'delete', table: TEACHERS_TABLE, data: t });
+    await refreshAllData();
+  } else {
+    allTeachers = allTeachers.filter(x => x.id != id);
+    saveToLocalFallback();
+    renderAllViews();
+  }
 }
 
 function deleteSelectedTeacherBySearch() {
@@ -452,8 +537,8 @@ function renderTeachersList() {
         <p style="font-size:13px;"><strong>الحصص:</strong> ${t.lessons_count} حصة</p>
         <p style="font-size:13px; color:#1d4ed8;"><strong>المراحل والشعب:</strong> ${t.stage_section}</p>
         <div style="display:flex; gap:6px; margin-top:auto;">
-          <button class="btn btn-blue" style="flex:1; justify-content:center;" onclick="editTeacher(${t.id})">تعديل</button>
-          <button class="btn btn-danger" style="flex:1; justify-content:center;" onclick="deleteTeacher(${t.id})">حذف</button>
+          <button type="button" class="btn btn-blue" style="flex:1; justify-content:center;" onclick="editTeacher(${t.id})">تعديل</button>
+          <button type="button" class="btn btn-danger" style="flex:1; justify-content:center;" onclick="deleteTeacher(${t.id})">حذف</button>
         </div>
       </div>
     `;
@@ -516,9 +601,15 @@ async function addSubject() {
   const teacherUser = document.getElementById('new-subject-teacher').value;
 
   if (!name) return alert('أدخل اسم المادة الدراسية');
-  await supabaseClient.from('subjects').insert([{ subject_name: name, stage_name: stage, teacher_username: teacherUser }]);
+  if (supabaseClient) {
+    await supabaseClient.from(SUBJECTS_TABLE).insert([{ subject_name: name, stage_name: stage, teacher_username: teacherUser }]);
+    await refreshAllData();
+  } else {
+    allSubjects.push({ id: Date.now(), subject_name: name, stage_name: stage, teacher_username: teacherUser });
+    saveToLocalFallback();
+    renderAllViews();
+  }
   document.getElementById('new-subject-name').value = '';
-  await refreshAllData();
 }
 
 function renderGradesTable() {
@@ -570,8 +661,12 @@ async function updateStudentGrade(studentId, subjectName, newGrade) {
   const st = allStudents.find(s => s.id == studentId);
   if (!st) return;
   const updatedGrades = { ...(st.grades || {}), [subjectName]: Number(newGrade) };
-  await supabaseClient.from('students').update({ grades: updatedGrades }).eq('id', studentId);
   st.grades = updatedGrades;
+  if (supabaseClient) {
+    await supabaseClient.from(STUDENTS_TABLE).update({ grades: updatedGrades }).eq('id', studentId);
+  } else {
+    saveToLocalFallback();
+  }
 }
 
 // ========================================================
@@ -589,6 +684,7 @@ function exportCurrentTable(format) {
   if (!element) return;
 
   if (format === 'excel') {
+    if (!window.XLSX) return alert('مكتبة Excel قيد التحميل، حاول بعد ثانية');
     const wb = XLSX.utils.table_to_book(element, { sheet: "القائمة" });
     XLSX.writeFile(wb, `كشف_المدرسة_${Date.now()}.xlsx`);
   } 
@@ -602,6 +698,7 @@ function exportCurrentTable(format) {
     link.click();
   } 
   else if (format === 'pdf') {
+    if (!window.html2pdf) return alert('مكتبة PDF قيد التحميل، حاول بعد ثانية');
     const opt = {
       margin: 10,
       filename: `كشف_المدرسة_${Date.now()}.pdf`,
