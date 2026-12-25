@@ -1,49 +1,91 @@
 // ========================================================
-// 1. إعداد الاتصال بـ Supabase
+// 1. إعداد الاتصال بـ Supabase (ضع مفاتيح مشروعك القديم هنا)
 // ========================================================
 const SUPABASE_URL = 'ضع_رابط_مشروعك_هنا';
 const SUPABASE_KEY = 'ضع_مفتاح_ANON_KEY_هنا';
-const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-// مخازن البيانات المحلية
 let allStudents = [];
 let allTeachers = [];
 let allSubjects = [];
 let currentActiveTab = 'students-tab';
-
-// سجل التراجع والإعادة (Undo / Redo)
 let undoStack = [];
 let redoStack = [];
 
-// أيقونات افتراضية للذكر والأنثى (SVG مدمج)
 const AVATAR_BOY = "data:image/svg+xml;utf8,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23dbeafe'/><circle cx='50' cy='38' r='18' fill='%232563eb'/><path d='M20 88 C20 65, 80 65, 80 88' fill='%232563eb'/></svg>";
 const AVATAR_GIRL = "data:image/svg+xml;utf8,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23fce7f3'/><circle cx='50' cy='38' r='18' fill='%23db2777'/><path d='M20 88 C20 65, 80 65, 80 88' fill='%23db2777'/></svg>";
 
 // ========================================================
-// 2. التهيئة والتنقل بين النوافذ
+// 2. التهيئة وتحميل اسم المدرسة والبيانات القديمة
 // ========================================================
 document.addEventListener('DOMContentLoaded', async () => {
   updateDefaultAvatar('student');
   updateDefaultAvatar('teacher');
+  await loadSchoolSettings();
   await refreshAllData();
 });
 
+async function loadSchoolSettings() {
+  try {
+    const { data } = await supabaseClient.from('school_settings').select('*').eq('id', 1).single();
+    if (data && data.school_name) {
+      document.getElementById('school-name-display').innerText = '🏫 ' + data.school_name;
+    }
+  } catch (e) {
+    const localName = localStorage.getItem('school_name');
+    if (localName) document.getElementById('school-name-display').innerText = '🏫 ' + localName;
+  }
+}
+
+async function editSchoolName() {
+  const current = document.getElementById('school-name-display').innerText.replace('🏫 ', '').trim();
+  const newName = prompt('أدخل اسم المدرسة الجديد:', current);
+  if (!newName || !newName.trim()) return;
+
+  const cleanName = newName.trim();
+  document.getElementById('school-name-display').innerText = '🏫 ' + cleanName;
+  localStorage.setItem('school_name', cleanName);
+
+  await supabaseClient.from('school_settings').upsert({ id: 1, school_name: cleanName });
+}
+
 async function refreshAllData() {
-  const [stRes, tcRes, sbRes] = await Promise.all([
-    supabaseClient.from('students').select('*').order('id', { ascending: false }),
-    supabaseClient.from('teachers').select('*').order('id', { ascending: false }),
-    supabaseClient.from('subjects').select('*').order('id', { ascending: true })
-  ]);
+  try {
+    const [stRes, tcRes, sbRes] = await Promise.all([
+      supabaseClient.from('students').select('*').order('id', { ascending: false }),
+      supabaseClient.from('teachers').select('*').order('id', { ascending: false }),
+      supabaseClient.from('subjects').select('*').order('id', { ascending: true })
+    ]);
 
-  if (stRes.data) allStudents = stRes.data;
-  if (tcRes.data) allTeachers = tcRes.data;
-  if (sbRes.data) allSubjects = sbRes.data;
+    if (stRes.error) console.error('خطأ الطلاب:', stRes.error.message);
+    if (tcRes.error) console.error('خطأ المدرسين:', tcRes.error.message);
 
-  populateRoleAndSubjectDropdowns();
-  renderStudentsTable();
-  renderAuditTable();
-  renderTeachersList();
-  renderGradesTable();
+    // مواءمة البيانات القديمة مع الجديدة تلقائياً
+    allStudents = (stRes.data || []).map(s => ({
+      ...s,
+      full_name: s.full_name || s.name || s.student_name || 'بدون اسم',
+      stage: s.stage || 'الأول',
+      section: s.section || 'أ',
+      gender: s.gender || 'ذكر'
+    }));
+
+    allTeachers = (tcRes.data || []).map(t => ({
+      ...t,
+      name: t.name || t.teacher_name || 'بدون اسم',
+      gender: t.gender || 'ذكر',
+      stage_section: t.stage_section || 'غير محدد'
+    }));
+
+    allSubjects = sbRes.data || [];
+
+    populateRoleAndSubjectDropdowns();
+    renderStudentsTable();
+    renderAuditTable();
+    renderTeachersList();
+    renderGradesTable();
+  } catch (err) {
+    console.error('خطأ في الاتصال بقاعدة البيانات:', err);
+  }
 }
 
 function switchTab(tabId, btnElement) {
@@ -114,7 +156,7 @@ async function redoAction() {
   undoStack.push(action);
 
   if (action.type === 'delete') {
-    await supabaseClient.from(action.table).delete().eq('full_name', action.data.full_name || action.data.name);
+    await supabaseClient.from(action.table).delete().eq('id', action.data.id);
   } else if (action.type === 'update') {
     await supabaseClient.from(action.table).update(action.newData).eq('id', action.id);
   }
@@ -123,7 +165,7 @@ async function redoAction() {
 }
 
 // ========================================================
-// 5. إدارة الطلاب والبطاقة المدرسية
+// 5. إدارة الطلاب + الانتقال التلقائي لقيد جديد بعد الحفظ
 // ========================================================
 async function saveStudent() {
   const id = document.getElementById('student-id').value;
@@ -142,12 +184,15 @@ async function saveStudent() {
 
   if (id) {
     const oldStudent = allStudents.find(s => s.id == id);
-    await supabaseClient.from('students').update(payload).eq('id', id);
+    const { error } = await supabaseClient.from('students').update(payload).eq('id', id);
+    if (error) return alert('خطأ في التعديل: ' + error.message);
     pushUndoState({ type: 'update', table: 'students', id: id, oldData: oldStudent, newData: payload });
   } else {
-    await supabaseClient.from('students').insert([payload]);
+    const { error } = await supabaseClient.from('students').insert([payload]);
+    if (error) return alert('خطأ في الحفظ: ' + error.message);
   }
 
+  // الانتقال التلقائي لقيد جديد فور الحفظ
   resetStudentForm();
   await refreshAllData();
 }
@@ -156,7 +201,6 @@ function editStudentById(id) {
   const st = allStudents.find(s => s.id == id);
   if (!st) return;
 
-  // الانتقال تلقائياً لنافذة البطاقة المدرسية عند الضغط على اسم الطالب من أي جدول
   switchTab('students-tab', document.querySelectorAll('.nav-btn')[0]);
 
   document.getElementById('student-id').value = st.id;
@@ -176,9 +220,11 @@ function resetStudentForm() {
   document.getElementById('student-id').value = '';
   document.getElementById('student-name').value = '';
   document.getElementById('student-phone').value = '';
+  document.getElementById('student-photo-file').value = '';
   const preview = document.getElementById('student-photo-preview');
   delete preview.dataset.customImage;
   updateDefaultAvatar('student');
+  document.getElementById('student-name').focus();
 }
 
 async function deleteStudent(id) {
@@ -229,14 +275,13 @@ function renderStudentsTable() {
 function filterStudentsTable() { renderStudentsTable(); }
 
 // ========================================================
-// 6. إدارة الشعب والمراحل والجرودات (مع شريط الإحصائية الحصري)
+// 6. إدارة الشعب والمراحل والجرودات
 // ========================================================
 function renderAuditTable() {
   const nameFilter = document.getElementById('audit-student-name').value.trim();
   const stageFilter = document.getElementById('audit-stage-filter').value;
   const sectionFilter = document.getElementById('audit-section-filter').value;
 
-  // 1. تحديث شريط إحصائية الشعب والمراحل (يظهر في هذه النافذة فقط)
   const statsBar = document.getElementById('sections-stats-bar');
   const stageCounts = {};
   allStudents.forEach(s => {
@@ -249,7 +294,6 @@ function renderAuditTable() {
     statsBar.innerHTML += `<span class="stat-badge">${label}: ${count} طالب</span>`;
   });
 
-  // 2. تعبئة جدول الجرد
   const tbody = document.getElementById('audit-tbody');
   tbody.innerHTML = '';
 
@@ -275,7 +319,7 @@ function renderAuditTable() {
 }
 
 // ========================================================
-// 7. إدارة المدرسين (مربعات الاختيار المتعددة)
+// 7. إدارة المدرسين + الانتقال التلقائي لقيد جديد بعد الحفظ
 // ========================================================
 function toggleSections() {
   const checked = document.querySelectorAll('.stage-cb:checked');
@@ -323,12 +367,15 @@ async function saveTeacher() {
 
   if (id) {
     const oldT = allTeachers.find(t => t.id == id);
-    await supabaseClient.from('teachers').update(payload).eq('id', id);
+    const { error } = await supabaseClient.from('teachers').update(payload).eq('id', id);
+    if (error) return alert('خطأ في التعديل: ' + error.message);
     pushUndoState({ type: 'update', table: 'teachers', id: id, oldData: oldT, newData: payload });
   } else {
-    await supabaseClient.from('teachers').insert([payload]);
+    const { error } = await supabaseClient.from('teachers').insert([payload]);
+    if (error) return alert('خطأ في الحفظ: ' + error.message);
   }
 
+  // الانتقال التلقائي لقيد جديد فور الحفظ
   resetTeacherForm();
   await refreshAllData();
 }
@@ -356,11 +403,14 @@ function resetTeacherForm() {
   document.getElementById('teacher-name').value = '';
   document.getElementById('teacher-specialty').value = '';
   document.getElementById('teacher-subject').value = '';
+  document.getElementById('teacher-lessons').value = '0';
   document.getElementById('teacher-user').value = '';
+  document.getElementById('teacher-photo-file').value = '';
   setCheckboxesFromSavedText('');
   const preview = document.getElementById('teacher-photo-preview');
   delete preview.dataset.customImage;
   updateDefaultAvatar('teacher');
+  document.getElementById('teacher-name').focus();
 }
 
 async function deleteTeacher(id) {
@@ -416,7 +466,6 @@ function filterTeachersList() { renderTeachersList(); }
 // 8. المواد الدراسية وصلاحيات المدرسين والدرجات
 // ========================================================
 function populateRoleAndSubjectDropdowns() {
-  // قائمة تبديل الدور (آدمن / مدرس)
   const roleSelect = document.getElementById('current-user-role');
   const currentVal = roleSelect.value;
   roleSelect.innerHTML = `<option value="admin">مدير النظام (Admin - صلاحية كاملة)</option>`;
@@ -425,7 +474,6 @@ function populateRoleAndSubjectDropdowns() {
   });
   if (currentVal) roleSelect.value = currentVal;
 
-  // قائمة اختيار الأستاذ عند إضافة مادة
   const teacherSelect = document.getElementById('new-subject-teacher');
   teacherSelect.innerHTML = '';
   allTeachers.forEach(t => {
@@ -437,7 +485,6 @@ function populateRoleAndSubjectDropdowns() {
 
 function handleRoleChange() {
   const role = document.getElementById('current-user-role').value;
-  // إخفاء لوحة إضافة المواد عن غير الآدمن
   document.getElementById('admin-subject-manager').style.display = (role === 'admin') ? 'block' : 'none';
   updateAllowedSubjectsDropdown();
   renderGradesTable();
@@ -450,7 +497,6 @@ function updateAllowedSubjectsDropdown() {
 
   let allowedSubjects = allSubjects;
   if (role !== 'admin') {
-    // حصر المواد بالمواد المرتبطة بهذا الأستاذ فقط
     allowedSubjects = allSubjects.filter(sub => sub.teacher_username === role);
   }
 
@@ -485,7 +531,6 @@ function renderGradesTable() {
 
   if (!selectedSubject) return;
 
-  // إذا كان المستخدم مدرساً، نتحقق من المراحل والشعب المسموحة له فقط
   let teacherObj = null;
   if (role !== 'admin') {
     teacherObj = allTeachers.find(t => t.username === role);
@@ -495,7 +540,6 @@ function renderGradesTable() {
     const matchStage = stageFilter === 'all' || st.stage === stageFilter;
     const matchSec = sectionFilter === 'all' || st.section === sectionFilter;
     
-    // تقييد المدرس بمراحله وشعبه فقط
     if (teacherObj && teacherObj.stage_section && teacherObj.stage_section !== 'غير محدد') {
       const allowedStage = teacherObj.stage_section.includes(st.stage);
       const allowedSection = !teacherObj.stage_section.includes('شعبة') || teacherObj.stage_section.includes(st.section);
