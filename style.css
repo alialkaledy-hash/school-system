@@ -30,11 +30,11 @@ body {
 
 .school-header h1 {
     margin: 0;
-    font-size: 22px;
+    font-size: 21px;
 }
 
 .school-header .subtitle {
-    font-size: 13px;
+    font-size: 12.5px;
     color: #cbd5e1;
     margin-top: 3px;
 }
@@ -42,20 +42,20 @@ body {
 .tabs {
     display: flex;
     gap: 5px;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
     flex-wrap: wrap;
 }
 
 .tab-btn {
     flex: 1;
-    min-width: 125px;
+    min-width: 130px;
     padding: 9px 6px;
     border: none;
     border-radius: 8px;
     background: #ffffff;
     color: #1e293b;
     font-weight: bold;
-    font-size: 13.5px;
+    font-size: 13px;
     cursor: pointer;
     box-shadow: 0 2px 5px rgba(0,0,0,0.06);
     border-bottom: 3px solid transparent;
@@ -72,60 +72,57 @@ body {
     border-bottom: 3px solid #38bdf8;
 }
 
+/* شريط الإحصائيات المتناسق تحت شريط الأزرار الرئيسية على عرض الشاشة (سطر أو سطرين) */
+.top-stats-banner {
+    width: 100%;
+    background: #ffffff;
+    border: 1.5px solid #93c5fd;
+    border-radius: 10px;
+    padding: 8px 12px;
+    margin-bottom: 10px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.08);
+}
+
+.stat-pill-box {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    padding: 4px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s;
+}
+
+.stat-pill-box:hover {
+    border-color: #2563eb;
+    background: #eff6ff;
+}
+
+.stat-pill-total {
+    background: #16a34a;
+    color: #ffffff;
+    border-color: #15803d;
+    font-weight: bold;
+    cursor: default;
+}
+
+.stat-pill-total:hover {
+    background: #16a34a;
+}
+
 .section {
     display: none;
 }
 
 .section.active {
     display: block;
-}
-
-/* شبكة بطاقات إحصائيات المراحل والشُعب في نافذة تفاصيل الشُعب فقط */
-.stages-stats-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-    gap: 10px;
-    margin-bottom: 12px;
-}
-
-.stage-stat-rect {
-    background: linear-gradient(180deg, #ffffff, #f8fafc);
-    border: 2px solid #93c5fd;
-    border-radius: 10px;
-    padding: 10px 12px;
-    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.08);
-}
-
-.stage-stat-rect-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 1.5px solid #e2e8f0;
-    padding-bottom: 6px;
-    margin-bottom: 6px;
-    font-size: 15px;
-    font-weight: bold;
-    color: #1e3a8a;
-}
-
-.stage-stat-badge {
-    background: #2563eb;
-    color: #ffffff;
-    padding: 2px 10px;
-    border-radius: 15px;
-    font-size: 13px;
-}
-
-.sec-mini-pill {
-    display: inline-block;
-    background: #eff6ff;
-    border: 1px solid #bfdbfe;
-    color: #0f172a;
-    padding: 3px 8px;
-    border-radius: 6px;
-    font-size: 12.5px;
-    margin: 2px;
-    font-weight: 600;
 }
 
 .split-workspace {
@@ -135,8 +132,8 @@ body {
 }
 
 .pane-right {
-    width: 45%;
-    min-width: 440px;
+    width: 42%;
+    min-width: 380px;
     flex-shrink: 0;
 }
 
@@ -150,13 +147,25 @@ body {
     box-shadow: 0 2px 8px rgba(0,0,0,0.05);
 }
 
-@media (max-width: 1050px) {
+/* التجاوب التام مع شاشات الموبايل والتابلت */
+@media (max-width: 950px) {
     .split-workspace {
         flex-direction: column;
     }
     .pane-right, .pane-left {
         width: 100%;
         min-width: 100%;
+    }
+    .tab-btn {
+        min-width: 48%;
+        font-size: 12.5px;
+    }
+    .row-2, .row-3 {
+        grid-template-columns: 1fr;
+    }
+    .student-top-layout {
+        flex-direction: column-reverse;
+        align-items: center;
     }
 }
 
@@ -200,6 +209,18 @@ input:focus, select:focus, textarea:focus {
     box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
+.combo-action-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.combo-action-row select,
+.combo-action-row input {
+    flex: 1;
+    margin: 0;
+}
+
 .row-2 {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -221,6 +242,7 @@ input:focus, select:focus, textarea:focus {
 .student-fields-area {
     flex: 1;
     min-width: 0;
+    width: 100%;
 }
 
 .student-photo-box {
@@ -260,13 +282,14 @@ input:focus, select:focus, textarea:focus {
 .btn-red:hover { background: #b91c1c; }
 
 .btn-sm {
-    padding: 6px 10px;
+    padding: 7px 11px;
     border: none;
-    border-radius: 6px;
+    border-radius: 7px;
     color: #ffffff;
     font-weight: bold;
     font-size: 13px;
     cursor: pointer;
+    white-space: nowrap;
 }
 
 .table-wrap {
