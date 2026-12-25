@@ -16,6 +16,7 @@ let cachedFinanceTxs = [];
 let currentStage = 'السادس';
 let currentSection = 'أ';
 let activeStudentCardStage = '';
+let showEmptyStagesInBanner = false;
 
 let gradeRules = {
     imtiyaz: 95,
@@ -124,6 +125,7 @@ function exitAllFullscreenPanes() {
     s.onload = async function() {
         db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
         await syncAllLookups();
+        await renderTopStatsBanner();
         activeStudentCardStage = document.getElementById('stStage').value || currentStage;
         renderStudentCardStagePills();
         renderStudentGradesGrid([]);
@@ -132,6 +134,52 @@ function exitAllFullscreenPanes() {
     };
     document.head.appendChild(s);
 })();
+
+// شريط الإحصائيات المتناسق تحت شريط الأزرار الرئيسية على عرض الشاشة (سطر أو سطرين)
+async function renderTopStatsBanner(preloadedStudents = null) {
+    const banner = document.getElementById('topStatsBanner');
+    if (!banner || !db) return;
+
+    let studentsList = preloadedStudents;
+    if (!studentsList) {
+        const { data } = await db.from('students').select('id, stage_name, section_name');
+        studentsList = data || [];
+    }
+
+    let html = '<span class="stat-pill-box stat-pill-total">👥 إجمالي طلاب المدرسة: ' + studentsList.length + '</span>';
+
+    cachedStages.forEach(st => {
+        const inStage = studentsList.filter(s => normalizeArabic(s.stage_name) === normalizeArabic(st.stage_name));
+        if (!showEmptyStagesInBanner && inStage.length === 0) return;
+
+        const secParts = cachedSections.map(sec => {
+            const cnt = inStage.filter(s => (s.section_name || 'أ').trim() === sec.section_name).length;
+            return cnt > 0 ? ('شعبة ' + sec.section_name + ': <b>' + cnt + '</b>') : null;
+        }).filter(Boolean).join(' • ');
+
+        const isSelected = st.stage_name === currentStage ? 'border-color:#2563eb; background:#eff6ff;' : '';
+        html += '<div class="stat-pill-box" style="' + isSelected + '" onclick="quickJumpToStage(\'' + st.stage_name + '\')" title="انقر لعرض هذه المرحلة">' +
+            '<b style="color:#1e3a8a;">' + st.stage_name + ' (' + inStage.length + ')</b>' +
+            (secParts ? '<span style="color:#475569; font-size:12px;">[' + secParts + ']</span>' : '') +
+        '</div>';
+    });
+
+    html += '<button type="button" class="btn-sm no-print" style="background:#64748b; font-size:11.5px; padding:4px 8px; margin-right:auto;" onclick="toggleBannerEmptyStages()">' +
+        (showEmptyStagesInBanner ? 'إخفاء الفارغة 🔼' : 'عرض كل المراحل 🔽') +
+    '</button>';
+
+    banner.innerHTML = html;
+}
+
+function toggleBannerEmptyStages() {
+    showEmptyStagesInBanner = !showEmptyStagesInBanner;
+    renderTopStatsBanner();
+}
+
+async function quickJumpToStage(stageName) {
+    currentStage = stageName;
+    switchTab('sections');
+}
 
 function setTodayDatesForFinance() {
     const today = new Date().toISOString().split('T')[0];
@@ -211,6 +259,8 @@ function switchTab(tabName) {
     document.getElementById('sec-' + tabName).classList.add('active');
     document.getElementById('tab-' + tabName).classList.add('active');
 
+    renderTopStatsBanner();
+
     if (tabName === 'students') {
         activeStudentCardStage = document.getElementById('stStage').value || currentStage;
         renderStudentCardStagePills();
@@ -267,20 +317,31 @@ async function syncAllLookups() {
     const secOptions = cachedSections.map(s => '<option value="' + s.section_name + '">شعبة ' + s.section_name + '</option>').join('');
     const subOptions = cachedSubjects.map(s => '<option value="' + s.subject_name + '">' + s.subject_name + '</option>').join('');
 
-    ['stStage', 'subTabStageSelect', 'finStageSelect'].forEach(id => {
+    ['stStage', 'subTabStageSelect', 'finStageSelect', 'secTabStageCombo'].forEach(id => {
         const el = document.getElementById(id);
         if (el) {
             const prev = el.value;
             el.innerHTML = (id === 'subTabStageSelect' ? '<option value="ALL_STAGES">جميع المراحل الدراسية</option>' : '') + stageOptions;
-            if (prev && [...el.options].some(o => o.value === prev)) el.value = prev;
+            if (id === 'secTabStageCombo') el.value = currentStage;
+            else if (prev && [...el.options].some(o => o.value === prev)) el.value = prev;
         }
     });
 
-    const stSecEl = document.getElementById('stSection');
-    if (stSecEl) {
-        const prev = stSecEl.value;
-        stSecEl.innerHTML = secOptions;
-        if (prev && [...stSecEl.options].some(o => o.value === prev)) stSecEl.value = prev;
+    ['stSection', 'secTabSectionCombo'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+            const prev = el.value;
+            el.innerHTML = secOptions;
+            if (id === 'secTabSectionCombo') el.value = currentSection;
+            else if (prev && [...el.options].some(o => o.value === prev)) el.value = prev;
+        }
+    });
+
+    const secTabSubEl = document.getElementById('secTabSubjectCombo');
+    if (secTabSubEl) {
+        const prev = secTabSubEl.value;
+        secTabSubEl.innerHTML = subOptions;
+        if (prev && [...secTabSubEl.options].some(o => o.value === prev)) secTabSubEl.value = prev;
     }
 
     const subTabSecEl = document.getElementById('subTabSectionSelect');
@@ -362,6 +423,7 @@ async function quickAddStageFromStudentCard() {
     const clean = name.trim();
     await db.from('stages').insert([{ stage_name: clean }]);
     await syncAllLookups();
+    await renderTopStatsBanner();
     document.getElementById('stStage').value = clean;
     await switchStudentCardStage(clean);
     showAlert('✅ تمت إضافة مرحلة (' + clean + ') وتفعيلها للطالب');
@@ -405,6 +467,7 @@ async function deleteStudentRecord(studentId, studentName) {
     if (!db || !confirm('هل أنت متأكد من حذف قيد الطالب (' + studentName + ') نهائياً؟')) return;
     await db.from('students').delete().eq('id', studentId);
     showAlert('تم حذف قيد الطالب (' + studentName + ') بنجاح');
+    await renderTopStatsBanner();
     searchStudentsLive();
     if (document.getElementById('editingStudentId').value == studentId) resetStudentForm();
 }
@@ -592,12 +655,13 @@ async function saveStudentAndGrades() {
 
     btn.disabled = false;
     btn.innerText = 'حفظ درجات المرحلة والبطاقة والانتقال للقيد التالي ⏭️';
+    await renderTopStatsBanner();
     resetStudentForm();
     showAlert('✅ تم حفظ البطاقة ودرجات مرحلة (' + targetStage + ') بنجاح! جاهز للقيد التالي');
 }
 
 // =========================================================================
-// الواجهة 2: تفاصيل الشُعب والمراحل (بطاقات ومستطيلات إحصاء المراحل والشُعب حصراً)
+// الواجهة 2: إدارة الشُعب والمراحل والمواد الدراسية (قوائم منسدلة ComboBox مرتبة)
 // =========================================================================
 
 async function loadSectionsDashboard() {
@@ -606,54 +670,40 @@ async function loadSectionsDashboard() {
     const { data: allStudents } = await db.from('students').select('*').order('full_name');
     const studentsList = allStudents || [];
 
-    const totalBadge = document.getElementById('totalSchoolStudentsBadge');
-    if (totalBadge) totalBadge.innerText = 'إجمالي طلاب المدرسة: ' + studentsList.length;
+    await renderTopStatsBanner(studentsList);
 
-    const rectContainer = document.getElementById('stagesRectanglesContainer');
-    if (rectContainer) {
-        rectContainer.innerHTML = cachedStages.map(st => {
-            const inStage = studentsList.filter(s => normalizeArabic(s.stage_name) === normalizeArabic(st.stage_name));
-            const secsHtml = cachedSections.map(sec => {
-                const cnt = inStage.filter(s => (s.section_name || 'أ').trim() === sec.section_name).length;
-                return '<span class="sec-mini-pill">شعبة ' + sec.section_name + ': <b>' + cnt + '</b></span>';
-            }).join('');
-
-            return '<div class="stage-stat-rect">' +
-                '<div class="stage-stat-rect-head">' +
-                    '<span>🎓 مرحلة ' + st.stage_name + '</span>' +
-                    '<span class="stage-stat-badge">' + inStage.length + ' طالب</span>' +
-                '</div>' +
-                '<div>' + secsHtml + '</div>' +
-            '</div>';
+    const stageCombo = document.getElementById('secTabStageCombo');
+    if (stageCombo) {
+        stageCombo.innerHTML = cachedStages.map(st => {
+            const cnt = studentsList.filter(s => normalizeArabic(s.stage_name) === normalizeArabic(st.stage_name)).length;
+            return '<option value="' + st.stage_name + '">' + st.stage_name + ' (' + cnt + ' طالب)</option>';
         }).join('');
+        if ([...stageCombo.options].some(o => o.value === currentStage)) stageCombo.value = currentStage;
     }
 
-    const stagesBar = document.getElementById('stagesButtonsBar');
-    stagesBar.innerHTML = cachedStages.map(st => {
-        const countInStage = studentsList.filter(s => normalizeArabic(s.stage_name) === normalizeArabic(st.stage_name)).length;
-        const activeClass = st.stage_name === currentStage ? 'active' : '';
-        return '<div style="display:inline-flex; align-items:center; gap:2px;">' +
-            '<button type="button" class="sec-pill ' + activeClass + '" onclick="selectStage(\'' + st.stage_name + '\')">' + st.stage_name + ' (' + countInStage + ')</button>' +
-            (st.id ? '<button type="button" onclick="deleteStage(' + st.id + ', \'' + st.stage_name + '\')" title="حذف المرحلة" style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:5px 7px; cursor:pointer; font-weight:bold;">✖</button>' : '') +
-        '</div>';
-    }).join('');
-
     const stageStudents = studentsList.filter(s => normalizeArabic(s.stage_name) === normalizeArabic(currentStage));
-    const secBar = document.getElementById('sectionsButtonsBar');
-    secBar.innerHTML = cachedSections.map(sec => {
-        const countInSec = stageStudents.filter(s => (s.section_name || 'أ').trim() === sec.section_name).length;
-        const activeClass = sec.section_name === currentSection ? 'active' : '';
-        return '<div style="display:inline-flex; align-items:center; gap:2px;">' +
-            '<button type="button" class="sec-pill ' + activeClass + '" onclick="selectSection(\'' + sec.section_name + '\')">شعبة ' + sec.section_name + ' (' + countInSec + ')</button>' +
-            (sec.id ? '<button type="button" onclick="deleteSection(' + sec.id + ', \'' + sec.section_name + '\')" title="حذف الشعبة" style="background:#dc2626; color:#fff; border:none; border-radius:6px; padding:5px 7px; cursor:pointer; font-weight:bold;">✖</button>' : '') +
-        '</div>';
-    }).join('');
+
+    const secCombo = document.getElementById('secTabSectionCombo');
+    if (secCombo) {
+        secCombo.innerHTML = cachedSections.map(sec => {
+            const cnt = stageStudents.filter(s => (s.section_name || 'أ').trim() === sec.section_name).length;
+            return '<option value="' + sec.section_name + '">شعبة ' + sec.section_name + ' (' + cnt + ' طالب)</option>';
+        }).join('');
+        if ([...secCombo.options].some(o => o.value === currentSection)) secCombo.value = currentSection;
+    }
 
     renderSectionTable(currentStage, currentSection, stageStudents);
 }
 
-async function selectStage(stageName) { currentStage = stageName; await loadSectionsDashboard(); }
-async function selectSection(secName) { currentSection = secName; await loadSectionsDashboard(); }
+async function onSecTabStageComboChange() {
+    currentStage = document.getElementById('secTabStageCombo').value;
+    await loadSectionsDashboard();
+}
+
+async function onSecTabSectionComboChange() {
+    currentSection = document.getElementById('secTabSectionCombo').value;
+    await loadSectionsDashboard();
+}
 
 async function addNewStage() {
     if (!db) return;
@@ -667,10 +717,14 @@ async function addNewStage() {
     await loadSectionsDashboard();
 }
 
-async function deleteStage(id, name) {
-    if (!db || !confirm('هل تريد حذف مرحلة (' + name + ') من القائمة؟')) return;
-    await db.from('stages').delete().eq('id', id);
-    showAlert('تم حذف مرحلة (' + name + ')');
+async function deleteSelectedStageFromCombo() {
+    if (!db) return;
+    const stName = document.getElementById('secTabStageCombo').value;
+    const found = cachedStages.find(s => s.stage_name === stName);
+    if (!found || !found.id) return showAlert('لا يمكن حذف هذه المرحلة الافتراضية', true);
+    if (!confirm('هل تريد حذف مرحلة (' + stName + ') من القائمة؟')) return;
+    await db.from('stages').delete().eq('id', found.id);
+    showAlert('تم حذف مرحلة (' + stName + ')');
     await loadSectionsDashboard();
 }
 
@@ -686,10 +740,36 @@ async function addNewSection() {
     await loadSectionsDashboard();
 }
 
-async function deleteSection(id, name) {
-    if (!db || !confirm('هل تريد حذف شعبة (' + name + ') من القائمة؟')) return;
-    await db.from('sections').delete().eq('id', id);
-    showAlert('تم حذف شعبة (' + name + ')');
+async function deleteSelectedSectionFromCombo() {
+    if (!db) return;
+    const secName = document.getElementById('secTabSectionCombo').value;
+    const found = cachedSections.find(s => s.section_name === secName);
+    if (!found || !found.id) return showAlert('لا يمكن حذف هذه الشعبة الافتراضية', true);
+    if (!confirm('هل تريد حذف شعبة (' + secName + ') من القائمة؟')) return;
+    await db.from('sections').delete().eq('id', found.id);
+    showAlert('تم حذف شعبة (' + secName + ')');
+    await loadSectionsDashboard();
+}
+
+async function addNewSubject() {
+    if (!db) return;
+    const input = document.getElementById('newSubjectNameInput');
+    const name = input.value.trim();
+    if (!name) return showAlert('اكتب اسم المادة أولاً!', true);
+    await db.from('subjects').insert([{ subject_name: name }]);
+    input.value = '';
+    showAlert('✅ تمت إضافة مادة (' + name + ') إلى المنهاج بنجاح');
+    await loadSectionsDashboard();
+}
+
+async function deleteSelectedSubjectFromCombo() {
+    if (!db) return;
+    const subName = document.getElementById('secTabSubjectCombo').value;
+    const found = cachedSubjects.find(s => s.subject_name === subName);
+    if (!found || !found.id) return showAlert('لا يمكن حذف هذه المادة', true);
+    if (!confirm('هل تريد حذف مادة (' + subName + ') من الجدول؟')) return;
+    await db.from('subjects').delete().eq('id', found.id);
+    showAlert('تم حذف مادة (' + subName + ') من الجدول');
     await loadSectionsDashboard();
 }
 
@@ -707,7 +787,7 @@ async function renderSectionTable(stageName, secName, stageStudents) {
     let html = '<table><thead><tr><th>ت</th><th>اسم الطالب الكامل</th>';
 
     cachedSubjects.forEach(sub => {
-        html += '<th>' + sub.subject_name + ' <button type="button" class="no-print" onclick="deleteSubject(' + sub.id + ', \'' + sub.subject_name + '\')" title="حذف المادة" style="background:#dc2626; color:#fff; border:none; border-radius:4px; padding:1px 5px; margin-right:4px; cursor:pointer; font-size:11px;">✖</button></th>';
+        html += '<th>' + sub.subject_name + '</th>';
     });
     html += '<th style="background:#0369a1;">المجموع</th><th style="background:#15803d;">المعدل</th></tr></thead><tbody>';
 
@@ -735,24 +815,6 @@ async function renderSectionTable(stageName, secName, stageStudents) {
 
     html += '</tbody></table>';
     wrap.innerHTML = html;
-}
-
-async function addNewSubject() {
-    if (!db) return;
-    const input = document.getElementById('newSubjectNameInput');
-    const name = input.value.trim();
-    if (!name) return showAlert('اكتب اسم المادة أولاً!', true);
-    await db.from('subjects').insert([{ subject_name: name }]);
-    input.value = '';
-    showAlert('✅ تمت إضافة مادة (' + name + ') إلى الجدول بنجاح');
-    await loadSectionsDashboard();
-}
-
-async function deleteSubject(subId, subName) {
-    if (!db || !confirm('هل تريد حذف مادة (' + subName + ') من الجدول؟')) return;
-    await db.from('subjects').delete().eq('id', subId);
-    showAlert('تم حذف مادة (' + subName + ') من الجدول');
-    await loadSectionsDashboard();
 }
 // =========================================================================
 // الواجهة 3: المدرسين والملاك + تعدد المراحل والشُعب + عرض وجرد الحصص
@@ -1019,6 +1081,7 @@ async function quickAddStudentFromSubTab() {
     if (error) return showAlert('خطأ: ' + error.message, true);
 
     input.value = '';
+    await renderTopStatsBanner();
     showAlert('✅ تمت إضافة الطالب (' + full_name + ') إلى مرحلة (' + stage_name + ') — شعبة (' + section_name + ')');
     await renderSubjectBulkTable();
 }
@@ -1646,7 +1709,7 @@ function renderFinanceTransactionsTable() {
 }
 
 // =========================================================================
-// الواجهة 7: الباك اب (النسخ الاحتياطي والاستعادة من الحاسوب أو الهارد أو السحابة)
+// الواجهة 7: إدارة البيانات (النسخ الاحتياطي والاستعادة)
 // =========================================================================
 
 async function initBackupTab() {
@@ -1753,6 +1816,7 @@ async function restoreFullBackup() {
         if (d.financial_transactions && d.financial_transactions.length > 0) await db.from('financial_transactions').upsert(d.financial_transactions);
 
         await syncAllLookups();
+        await renderTopStatsBanner();
         await initBackupTab();
         showAlert('✅ تمت استعادة جميع بيانات النسخة الاحتياطية بنجاح!');
     } catch (err) {
