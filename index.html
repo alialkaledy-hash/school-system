@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <title>منظومة إدارة المدرسة الذكية</title>
   <link rel="stylesheet" href="style.css">
-  <!-- مكتبات Supabase و Excel و PDF -->
+  <!-- روابط المكتبات الصحيحة والكاملة -->
   <script src="https://jsdelivr.net"></script>
   <script src="https://cloudflare.com"></script>
   <script src="https://cloudflare.com"></script>
@@ -15,15 +15,18 @@
   <header class="main-header">
     <div class="header-top">
       <div class="school-title">
-        <h1>🏫 منظومة إدارة المدرسة الذكية</h1>
-        <span>الإدارة المدرسية • البطاقة المدرسية • إدارة الشعب والمراحل • الكادر التدريسي • المواد الدراسية</span>
+        <div style="display: flex; align-items: center; gap: 10px;">
+          <h1 id="school-name-display">🏫 منظومة إدارة المدرسة الذكية</h1>
+          <button class="btn btn-warning" style="padding: 3px 10px; font-size: 12px;" onclick="editSchoolName()">✏️ تعديل اسم المدرسة</button>
+        </div>
+        <span id="school-details-display">الإدارة المدرسية • البطاقة المدرسية • إدارة الشعب والمراحل • الكادر التدريسي • المواد الدراسية</span>
       </div>
+
       <!-- محاكي الصلاحيات (آدمن أو مدرس) -->
       <div class="role-switcher">
         <label style="font-size: 13px;">الدخول بصفة:</label>
         <select id="current-user-role" onchange="handleRoleChange()" style="padding: 4px 8px; font-weight: bold;">
           <option value="admin">مدير النظام (Admin - صلاحية كاملة)</option>
-          <!-- سيتم تعبئة أسماء المدرسين هنا تلقائياً لتجربة صلاحية كل مدرس -->
         </select>
       </div>
     </div>
@@ -65,7 +68,6 @@
           <h3 style="margin-bottom: 10px;">🪪 البطاقة المدرسية (إضافة / تعديل طالب)</h3>
           <input type="hidden" id="student-id">
           
-          <!-- مربع الصورة التفاعلي للطالب -->
           <div style="text-align: center; margin-bottom: 12px;">
             <div class="photo-upload-box" onclick="document.getElementById('student-photo-file').click()" title="اضغط لاختيار صورة من الاستوديو أو الكاميرا">
               <img id="student-photo-preview" src="" alt="صورة الطالب">
@@ -121,7 +123,7 @@
           </div>
 
           <div style="margin-top: 12px; display: flex; gap: 8px;">
-            <button class="btn btn-primary" style="flex: 1; justify-content: center;" onclick="saveStudent()">💾 حفظ بيانات الطالب</button>
+            <button class="btn btn-primary" style="flex: 1; justify-content: center;" onclick="saveStudent()">💾 حفظ والانتقال لقيد جديد</button>
             <button class="btn btn-dark" onclick="resetStudentForm()">جديد</button>
           </div>
         </div>
@@ -176,7 +178,6 @@
           <h3>👨‍🏫 إضافة / تعديل أستاذ</h3>
           <input type="hidden" id="teacher-id">
 
-          <!-- مربع الصورة التفاعلي للأستاذ -->
           <div style="text-align: center; margin: 10px 0;">
             <div class="photo-upload-box" onclick="document.getElementById('teacher-photo-file').click()" title="اضغط لاختيار صورة من الاستوديو أو الكاميرا">
               <img id="teacher-photo-preview" src="" alt="صورة الأستاذ">
@@ -218,7 +219,6 @@
               <input type="text" id="teacher-user">
             </div>
 
-            <!-- مربعات اختيار المراحل والشعب المتعددة -->
             <div class="form-group full">
               <label style="font-weight: bold;">المراحل والشعب (اختر مرحلة لتظهر الشعب):</label>
               <div id="stages-checkboxes" style="display: flex; flex-wrap: wrap; gap: 8px; background: #f8fafc; padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1;">
@@ -242,7 +242,7 @@
           </div>
 
           <div style="margin-top: 12px; display: flex; gap: 8px;">
-            <button class="btn btn-primary" style="flex: 1; justify-content: center;" onclick="saveTeacher()">💾 حفظ بيانات الأستاذ</button>
+            <button class="btn btn-primary" style="flex: 1; justify-content: center;" onclick="saveTeacher()">💾 حفظ والانتقال لقيد جديد</button>
             <button class="btn btn-dark" onclick="resetTeacherForm()">جديد</button>
           </div>
         </div>
@@ -250,7 +250,6 @@
 
       <!-- [د] أوامر نافذة المواد الدراسية والدرجات -->
       <div id="right-subjects-tab" class="tab-section">
-        <!-- إدارة المواد والمراحل (تظهر للآدمن فقط) -->
         <div id="admin-subject-manager" class="card-box">
           <h3>📚 إضافة مادة دراسية جديدة وربطها بأستاذ</h3>
           <div class="form-grid" style="margin-top: 8px;">
@@ -277,7 +276,6 @@
           <button class="btn btn-primary" style="width: 100%; margin-top: 10px; justify-content: center;" onclick="addSubject()">➕ إضافة المادة الدراسية</button>
         </div>
 
-        <!-- فلترة واستعراض الدرجات -->
         <div class="card-box">
           <h3>🎯 فلترة درجات المواد الدراسية</h3>
           <div class="form-grid" style="margin-top: 8px;">
@@ -316,7 +314,6 @@
     <!-- ########## القسم الأيسر: الجداول والنتائج والتصدير ########## -->
     <main class="left-panel">
 
-      <!-- شريط التصدير والطباعة الموحد لكل الجداول -->
       <div class="card-box no-print" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
           <button class="btn btn-danger" onclick="exportCurrentTable('pdf')">📄 ترحيل PDF</button>
@@ -350,11 +347,9 @@
         </div>
       </div>
 
-      <!-- [ب] شاشة إدارة الشعب والمراحل (تحتوي على شريط الإحصائية حصراً) -->
+      <!-- [ب] شاشة إدارة الشعب والمراحل -->
       <div id="left-sections-tab" class="tab-section">
-        <!-- شريط إحصائية عدد الطلاب في الشعب والمراحل (حصري لهذه النافذة) -->
         <div id="sections-stats-bar" class="stats-bar"></div>
-
         <div class="table-wrapper" id="printable-sections">
           <table id="audit-table">
             <thead>
