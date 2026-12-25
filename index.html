@@ -4,11 +4,6 @@
   <meta charset="UTF-8">
   <title>منظومة إدارة المدرسة الذكية</title>
   <link rel="stylesheet" href="style.css">
-  <!-- روابط المكتبات الصحيحة والكاملة -->
-    <!-- روابط المكتبات الكاملة والصحيحة (لا تختصرها) -->
-  <script src="https://jsdelivr.net"></script>
-  <script src="https://cloudflare.com"></script>
-  <script src="https://cloudflare.com"></script>
 </head>
 <body>
 
@@ -18,7 +13,7 @@
       <div class="school-title">
         <div style="display: flex; align-items: center; gap: 10px;">
           <h1 id="school-name-display">🏫 منظومة إدارة المدرسة الذكية</h1>
-          <button class="btn btn-warning" style="padding: 3px 10px; font-size: 12px;" onclick="editSchoolName()">✏️ تعديل اسم المدرسة</button>
+          <button type="button" class="btn btn-warning" style="padding: 3px 10px; font-size: 12px;" onclick="editSchoolName()">✏️ تعديل اسم المدرسة</button>
         </div>
         <span id="school-details-display">الإدارة المدرسية • البطاقة المدرسية • إدارة الشعب والمراحل • الكادر التدريسي • المواد الدراسية</span>
       </div>
@@ -33,12 +28,15 @@
     </div>
 
     <nav class="nav-tabs">
-      <button class="nav-btn active" onclick="switchTab('students-tab', this)">1. البطاقة المدرسية (الطلاب)</button>
-      <button class="nav-btn" onclick="switchTab('sections-tab', this)">2. إدارة الشعب والمراحل</button>
-      <button class="nav-btn" onclick="switchTab('teachers-tab', this)">3. المدرسين والملاك</button>
-      <button class="nav-btn" onclick="switchTab('subjects-tab', this)">4. المواد الدراسية والدرجات</button>
+      <button type="button" class="nav-btn active" onclick="switchTab('students-tab', this)">1. البطاقة المدرسية (الطلاب)</button>
+      <button type="button" class="nav-btn" onclick="switchTab('sections-tab', this)">2. إدارة الشعب والمراحل</button>
+      <button type="button" class="nav-btn" onclick="switchTab('teachers-tab', this)">3. المدرسين والملاك</button>
+      <button type="button" class="nav-btn" onclick="switchTab('subjects-tab', this)">4. المواد الدراسية والدرجات</button>
     </nav>
   </header>
+
+  <!-- شريط حالة الاتصال بقاعدة البيانات -->
+  <div id="db-status-bar" style="background: #fef3c7; color: #92400e; padding: 6px 20px; font-size: 13px; text-align: center; border-bottom: 1px solid #f59e0b; display: none;"></div>
 
   <!-- ================= 2. مساحة العمل المقسمة ================= -->
   <div class="workspace">
@@ -50,8 +48,8 @@
       <div class="card-box" style="display: flex; justify-content: space-between; align-items: center; background: #f8fafc;">
         <span style="font-size: 13px; font-weight: bold;">سجل العمليات:</span>
         <div style="display: flex; gap: 6px;">
-          <button id="btn-undo" class="btn btn-warning" onclick="undoAction()" disabled>↩️ تراجع</button>
-          <button id="btn-redo" class="btn btn-blue" onclick="redoAction()" disabled>↪️ تقديم</button>
+          <button type="button" id="btn-undo" class="btn btn-warning" onclick="undoAction()" disabled>↩️ تراجع</button>
+          <button type="button" id="btn-redo" class="btn btn-blue" onclick="redoAction()" disabled>↪️ تقديم</button>
         </div>
       </div>
 
@@ -61,7 +59,7 @@
           <h3 style="margin-bottom: 10px;">🔍 بحث وحذف قيد طالب</h3>
           <div style="display: flex; gap: 6px;">
             <input type="text" id="search-student-input" placeholder="ابحث باسم الطالب..." onkeyup="filterStudentsTable()" style="flex: 1;">
-            <button class="btn btn-danger" onclick="deleteSelectedStudentBySearch()">🗑️ حذف قيد</button>
+            <button type="button" class="btn btn-danger" onclick="deleteSelectedStudentBySearch()">🗑️ حذف قيد</button>
           </div>
         </div>
 
@@ -124,8 +122,8 @@
           </div>
 
           <div style="margin-top: 12px; display: flex; gap: 8px;">
-            <button class="btn btn-primary" style="flex: 1; justify-content: center;" onclick="saveStudent()">💾 حفظ والانتقال لقيد جديد</button>
-            <button class="btn btn-dark" onclick="resetStudentForm()">جديد</button>
+            <button type="button" class="btn btn-primary" style="flex: 1; justify-content: center;" onclick="saveStudent()">💾 حفظ والانتقال لقيد جديد</button>
+            <button type="button" class="btn btn-dark" onclick="resetStudentForm()">جديد</button>
           </div>
         </div>
       </div>
@@ -171,7 +169,7 @@
           <h3>🔍 بحث وحذف قيد أستاذ</h3>
           <div style="display: flex; gap: 6px; margin-top: 8px;">
             <input type="text" id="search-teacher-input" placeholder="ابحث بالاسم أو المادة..." onkeyup="filterTeachersList()" style="flex: 1;">
-            <button class="btn btn-danger" onclick="deleteSelectedTeacherBySearch()">🗑️ حذف قيد</button>
+            <button type="button" class="btn btn-danger" onclick="deleteSelectedTeacherBySearch()">🗑️ حذف قيد</button>
           </div>
         </div>
 
@@ -243,8 +241,8 @@
           </div>
 
           <div style="margin-top: 12px; display: flex; gap: 8px;">
-            <button class="btn btn-primary" style="flex: 1; justify-content: center;" onclick="saveTeacher()">💾 حفظ والانتقال لقيد جديد</button>
-            <button class="btn btn-dark" onclick="resetTeacherForm()">جديد</button>
+            <button type="button" class="btn btn-primary" style="flex: 1; justify-content: center;" onclick="saveTeacher()">💾 حفظ والانتقال لقيد جديد</button>
+            <button type="button" class="btn btn-dark" onclick="resetTeacherForm()">جديد</button>
           </div>
         </div>
       </div>
@@ -274,7 +272,7 @@
               <select id="new-subject-teacher"></select>
             </div>
           </div>
-          <button class="btn btn-primary" style="width: 100%; margin-top: 10px; justify-content: center;" onclick="addSubject()">➕ إضافة المادة الدراسية</button>
+          <button type="button" class="btn btn-primary" style="width: 100%; margin-top: 10px; justify-content: center;" onclick="addSubject()">➕ إضافة المادة الدراسية</button>
         </div>
 
         <div class="card-box">
@@ -317,13 +315,13 @@
 
       <div class="card-box no-print" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-          <button class="btn btn-danger" onclick="exportCurrentTable('pdf')">📄 ترحيل PDF</button>
-          <button class="btn btn-blue" onclick="exportCurrentTable('word')">📝 ترحيل Word</button>
-          <button class="btn btn-primary" onclick="exportCurrentTable('excel')">📊 ترحيل Excel</button>
+          <button type="button" class="btn btn-danger" onclick="exportCurrentTable('pdf')">📄 ترحيل PDF</button>
+          <button type="button" class="btn btn-blue" onclick="exportCurrentTable('word')">📝 ترحيل Word</button>
+          <button type="button" class="btn btn-primary" onclick="exportCurrentTable('excel')">📊 ترحيل Excel</button>
         </div>
         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-          <button class="btn btn-dark" onclick="printTable(true)">🖨️ طباعة مع الدرجات</button>
-          <button class="btn btn-warning" onclick="printTable(false)">🔒 طباعة بدون درجات (للخصوصية)</button>
+          <button type="button" class="btn btn-dark" onclick="printTable(true)">🖨️ طباعة مع الدرجات</button>
+          <button type="button" class="btn btn-warning" onclick="printTable(false)">🔒 طباعة بدون درجات (للخصوصية)</button>
         </div>
       </div>
 
@@ -393,6 +391,10 @@
     </main>
   </div>
 
+  <!-- تحميل المكتبات الخارجية ثم ملف app.js -->
+  <script src="https://jsdelivr.net"></script>
+  <script src="https://cloudflare.com"></script>
+  <script src="https://cloudflare.com"></script>
   <script src="app.js"></script>
 </body>
 </html>
