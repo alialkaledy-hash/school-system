@@ -45,17 +45,12 @@ let portalBranding = JSON.parse(localStorage.getItem('portal_branding') || JSON.
   img3: 'https://unsplash.com'
 }));
 
-let currentSession = {
-  role: 'admin',
-  userId: 'admin',
-  displayName: '🛡️ الآدمن / الإدارة',
-  subjectFilter: null
-};
-
+let currentSession = { role: 'admin', userId: 'admin', displayName: '🛡️ الآدمن / الإدارة', subjectFilter: null };
 let currentActiveTab = 'students-tab';
 let currentLayoutMode = 'split';
 let selectedAuditStage = null;
 let selectedAuditSection = null;
+let currentLightboxIndex = 0;
 
 const DEFAULT_RUBRIC = [
   { key: 'c1', label: 'نشاط صفي', max: 40 },
@@ -67,7 +62,7 @@ const AVATAR_BOY = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<sv
 const AVATAR_GIRL = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' fill='#fce7f3'/><circle cx='50' cy='38' r='18' fill='#db2777'/><path d='M20 88 C20 65, 80 65, 80 88' fill='#db2777'/></svg>");
 
 // ========================================================
-// 2. إدارة البوابات المعزولة والهوية البصرية وواجهة ولي الأمر
+// 2. إدارة البوابات المعزولة والهوية البصرية وعارض الصور
 // ========================================================
 function getPortalModeFromUrl() {
   const params = new URLSearchParams(window.location.search);
@@ -95,6 +90,32 @@ function applyPortalBrandingUI() {
   if (pAdText) pAdText.innerText = portalBranding.adText;
   if (pGal1) pGal1.src = portalBranding.img1;
   if (pGal2) pGal2.src = portalBranding.img2;
+}
+
+function openGalleryLightbox(index) {
+  currentLightboxIndex = index;
+  const modal = document.getElementById('gallery-lightbox-modal');
+  if (!modal) return;
+  modal.style.display = 'flex';
+  updateLightboxImage();
+}
+
+function closeGalleryLightbox() {
+  const modal = document.getElementById('gallery-lightbox-modal');
+  if (modal) modal.style.display = 'none';
+}
+
+function navigateGalleryLightbox(step) {
+  currentLightboxIndex = (currentLightboxIndex + step + 3) % 3;
+  updateLightboxImage();
+}
+
+function updateLightboxImage() {
+  const imgs = [portalBranding.img1, portalBranding.img2, portalBranding.img3];
+  const imgEl = document.getElementById('lightbox-active-img');
+  const counterEl = document.getElementById('lightbox-counter');
+  if (imgEl) imgEl.src = imgs[currentLightboxIndex] || '';
+  if (counterEl) counterEl.innerText = 'صورة (' + (currentLightboxIndex + 1) + ' من 3) — استخدم الأسهم ◀ ▶ للتنقل أو Esc للإغلاق';
 }
 
 function configureIsolatedLoginGate() {
@@ -172,23 +193,17 @@ function performLogin(role) {
   if (role === 'admin') {
     const u = document.getElementById('login-admin-user').value.trim();
     const p = document.getElementById('login-admin-pass').value;
-    if (u !== authCredentials.adminUser || p !== authCredentials.adminPass) {
-      return alert('❌ اسم المستخدم أو كلمة مرور الآدمن غير صحيحة');
-    }
+    if (u !== authCredentials.adminUser || p !== authCredentials.adminPass) return alert('❌ اسم المستخدم أو كلمة مرور الآدمن غير صحيحة');
     currentSession = { role: 'admin', userId: 'admin', displayName: '🛡️ الآدمن (صلاحية كاملة)', subjectFilter: null };
   } else if (role === 'principal') {
     const u = document.getElementById('login-principal-user').value.trim();
     const p = document.getElementById('login-principal-pass').value;
-    if (u !== authCredentials.principalUser || p !== authCredentials.principalPass) {
-      return alert('❌ اسم المستخدم أو كلمة مرور المدير غير صحيحة');
-    }
+    if (u !== authCredentials.principalUser || p !== authCredentials.principalPass) return alert('❌ اسم المستخدم أو كلمة مرور المدير غير صحيحة');
     currentSession = { role: 'principal', userId: 'principal', displayName: '👔 مدير المدرسة', subjectFilter: null };
   } else if (role === 'supervisor') {
     const u = document.getElementById('login-supervisor-user').value.trim();
     const p = document.getElementById('login-supervisor-pass').value;
-    if (u !== authCredentials.supervisorUser || p !== authCredentials.supervisorPass) {
-      return alert('❌ اسم المستخدم أو كلمة مرور الإشراف غير صحيحة');
-    }
+    if (u !== authCredentials.supervisorUser || p !== authCredentials.supervisorPass) return alert('❌ اسم المستخدم أو كلمة مرور الإشراف غير صحيحة');
     const supChoice = document.getElementById('login-supervisor-select').value;
     if (supChoice.startsWith('sub:')) {
       const subName = supChoice.replace('sub:', '');
@@ -200,7 +215,6 @@ function performLogin(role) {
     const tUser = document.getElementById('login-teacher-select').value;
     const tPass = document.getElementById('login-teacher-pass').value;
     const teacherPasswords = JSON.parse(localStorage.getItem('teacher_passwords') || '{}');
-
     if (tUser === 'demo_teacher') {
       if (tPass !== '1111') return alert('❌ كلمة المرور التجريبية هي: 1111');
       currentSession = { role: 'teacher', userId: 'demo_teacher', displayName: '👨‍🏫 مدرس تجريبي', subjectFilter: null };
@@ -208,18 +222,13 @@ function performLogin(role) {
       const tObj = allTeachers.find(function(t) { return t.username === tUser; });
       const expectedPass = teacherPasswords[tUser] || '1111';
       if (tPass !== expectedPass) return alert('❌ كلمة مرور المدرس غير صحيحة (الافتراضية 1111)');
-      currentSession = {
-        role: 'teacher',
-        userId: tUser,
-        displayName: tObj ? '👨‍🏫 المدرس: ' + tObj.name : '👨‍🏫 المدرس',
-        subjectFilter: tObj ? tObj.subject : null
-      };
+      currentSession = { role: 'teacher', userId: tUser, displayName: tObj ? '👨‍🏫 المدرس: ' + tObj.name : '👨‍🏫 المدرس', subjectFilter: tObj ? tObj.subject : null };
     }
   } else if (role === 'parent') {
     const q = toEnDigits(document.getElementById('login-parent-query').value.trim());
     if (!q) return alert('يرجى إدخال رقم القيد العام أو اسم الطالب');
     const student = allStudents.find(function(s) { return (s.reg_number && toEnDigits(s.reg_number) === q) || s.full_name.includes(q); });
-    if (!student) return alert('⚠️ لم يتم العثور على طالب مطابق. تأكد من رقم القيد العام أو الاسم.');
+    if (!student) return alert('⚠️ لم يتم العثور على طالب مطابق.');
     openParentPortal(student);
     return;
   }
@@ -255,17 +264,13 @@ function applyRolePermissionsUI() {
 
   adminOnlyEls.forEach(function(el) { el.style.display = 'none'; });
   const allowedTabs = rolePermissions[currentSession.role] || [];
-  let firstAllowedBtn = null;
-  let firstAllowedTab = null;
+  let firstAllowedBtn = null, firstAllowedTab = null;
 
   navBtns.forEach(function(b) {
     const tab = b.dataset.tab;
     if (tab !== 'settings-tab' && allowedTabs.includes(tab)) {
       b.style.display = 'inline-block';
-      if (!firstAllowedBtn) {
-        firstAllowedBtn = b;
-        firstAllowedTab = tab;
-      }
+      if (!firstAllowedBtn) { firstAllowedBtn = b; firstAllowedTab = tab; }
     } else {
       b.style.display = 'none';
     }
@@ -283,9 +288,7 @@ function applyRolePermissionsUI() {
     if (tfAdminSubBox) tfAdminSubBox.style.display = 'block';
   }
 
-  if (firstAllowedTab) {
-    switchTab(firstAllowedTab, firstAllowedBtn);
-  }
+  if (firstAllowedTab) switchTab(firstAllowedTab, firstAllowedBtn);
 }
 
 function openParentPortal(st) {
@@ -300,24 +303,14 @@ function openParentPortal(st) {
   const currentYear = new Date().getFullYear();
 
   const stageSubjectNames = allSubjects.filter(function(s) { return s.stage_name === st.stage; }).map(function(s) { return s.subject_name; });
-  const recordedSubjectNames = Object.keys(st.detailed_grades || {});
-  const gradeSubjectNames = Object.keys(st.grades || {});
-  const allDisplaySubjects = Array.from(new Set([...stageSubjectNames, ...recordedSubjectNames, ...gradeSubjectNames]));
+  const allDisplaySubjects = Array.from(new Set([...stageSubjectNames, ...Object.keys(st.detailed_grades || {}), ...Object.keys(st.grades || {})]));
+  if (allDisplaySubjects.length === 0) allDisplaySubjects.push('التربية الإسلامية', 'اللغة العربية', 'اللغة الإنكليزية', 'الاجتماعيات', 'الرياضيات', 'الأحياء', 'الكيمياء', 'الفيزياء', 'الحاسوب');
 
-  if (allDisplaySubjects.length === 0) {
-    allDisplaySubjects.push('التربية الإسلامية', 'اللغة العربية', 'اللغة الإنكليزية', 'الاجتماعيات', 'الرياضيات', 'الأحياء', 'الكيمياء', 'الفيزياء', 'الحاسوب');
-  }
-
-  let rowsHtml = '';
-  let grandTotal = 0;
-  let failedD1 = [];
-  let failedD2 = [];
-
+  let rowsHtml = '', grandTotal = 0, failedD1 = [], failedD2 = [];
   allDisplaySubjects.forEach(function(subName) {
     const rec = (st.detailed_grades && st.detailed_grades[subName]) ? st.detailed_grades[subName] : {};
     const calc = computeIraqiSubjectRecord(rec);
     const fallbackGrade = (st.grades && st.grades[subName] !== undefined) ? Number(toEnDigits(st.grades[subName])) : 0;
-
     const finalD1 = calc.final_grade || fallbackGrade;
     const afterIkmal = calc.needs_ikmal && calc.after_ikmal ? calc.after_ikmal : '';
     const effective = afterIkmal ? Number(afterIkmal) : finalD1;
@@ -326,29 +319,15 @@ function openParentPortal(st) {
     if (finalD1 > 0 && finalD1 < 50) failedD1.push(subName);
     if (effective > 0 && effective < 50) failedD2.push(subName);
 
-    rowsHtml += '<tr>' +
-      '<td style="font-weight:bold; background:#fef9c3;">' + subName + '</td>' +
-      '<td dir="ltr">' + (calc.term1_avg ? toEnDigits(calc.term1_avg) : '-') + '</td>' +
-      '<td dir="ltr">' + (calc.midyear ? toEnDigits(calc.midyear) : '-') + '</td>' +
-      '<td dir="ltr">' + (calc.term2_avg ? toEnDigits(calc.term2_avg) : '-') + '</td>' +
-      '<td dir="ltr" style="font-weight:bold;">' + (calc.saee ? toEnDigits(calc.saee) : '-') + '</td>' +
-      '<td dir="ltr">' + (calc.final_exam ? toEnDigits(calc.final_exam) : '-') + '</td>' +
-      '<td dir="ltr" style="font-weight:bold; color:#1d4ed8;">' + (finalD1 ? toEnDigits(finalD1) : '-') + '</td>' +
-      '<td dir="ltr">' + (calc.needs_ikmal ? (calc.ikmal_exam ? toEnDigits(calc.ikmal_exam) : '-') : '-') + '</td>' +
-      '<td dir="ltr" style="font-weight:bold; color:#15803d;">' + (afterIkmal ? toEnDigits(afterIkmal) : '-') + '</td>' +
-    '</tr>';
+    rowsHtml += '<tr><td style="font-weight:bold; background:#fef9c3;">' + subName + '</td><td dir="ltr">' + (calc.term1_avg ? toEnDigits(calc.term1_avg) : '-') + '</td><td dir="ltr">' + (calc.midyear ? toEnDigits(calc.midyear) : '-') + '</td><td dir="ltr">' + (calc.term2_avg ? toEnDigits(calc.term2_avg) : '-') + '</td><td dir="ltr" style="font-weight:bold;">' + (calc.saee ? toEnDigits(calc.saee) : '-') + '</td><td dir="ltr">' + (calc.final_exam ? toEnDigits(calc.final_exam) : '-') + '</td><td dir="ltr" style="font-weight:bold; color:#1d4ed8;">' + (finalD1 ? toEnDigits(finalD1) : '-') + '</td><td dir="ltr">' + (calc.needs_ikmal ? (calc.ikmal_exam ? toEnDigits(calc.ikmal_exam) : '-') : '-') + '</td><td dir="ltr" style="font-weight:bold; color:#15803d;">' + (afterIkmal ? toEnDigits(afterIkmal) : '-') + '</td></tr>';
   });
 
   const isPassedD1 = failedD1.length === 0;
   const d1ResultText = isPassedD1 ? 'ناجح (الدور الأول)' : (failedD1.length <= 2 ? 'مكمل بـ (' + failedD1.join('، ') + ')' : 'راسب');
   const d2ResultText = failedD2.length === 0 ? 'ناجح (الدور الثاني)' : 'راسب';
-
   const resultSummaryHtml = isPassedD1
     ? '<div style="margin-top:14px; border:1px solid #1e3a8a; padding:10px; border-radius:6px; background:#ffffff; text-align:center;"><strong>النتيجة النهائية:</strong> <span style="color:#16a34a; font-weight:bold; font-size:15px;">' + d1ResultText + '</span></div>'
-    : '<div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-top:14px; border:1px solid #1e3a8a; padding:10px; border-radius:6px; background:#ffffff;">' +
-        '<div><strong>نتيجة الدور الأول:</strong> <span style="color:#d97706; font-weight:bold;">' + d1ResultText + '</span></div>' +
-        '<div><strong>نتيجة الدور الثاني:</strong> <span style="color:#15803d; font-weight:bold;">' + d2ResultText + '</span></div>' +
-      '</div>';
+    : '<div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-top:14px; border:1px solid #1e3a8a; padding:10px; border-radius:6px; background:#ffffff;"><div><strong>نتيجة الدور الأول:</strong> <span style="color:#d97706; font-weight:bold;">' + d1ResultText + '</span></div><div><strong>نتيجة الدور الثاني:</strong> <span style="color:#15803d; font-weight:bold;">' + d2ResultText + '</span></div></div>';
 
   const attEntries = Object.entries(st.attendance_log || {});
   const absences = attEntries.filter(function(item) { return item[1].status === 'غائب'; });
@@ -357,31 +336,12 @@ function openParentPortal(st) {
     : attEntries.map(function(item) { return '<div style="padding:5px 0; border-bottom:1px dashed #cbd5e1;">📅 <strong>التاريخ (<span dir="ltr">' + toEnDigits(item[0]) + '</span>):</strong> ' + item[1].status + '</div>'; }).join('');
 
   document.getElementById('parent-portal-content').innerHTML =
-    '<div class="iraqi-card">' +
-      '<div style="text-align:center; background:#1e3a8a; color:white; padding:8px; border-radius:6px; margin-bottom:12px;">' +
-        '<h2 style="margin:0;">بطاقة الدرجات النهائية للعام الدراسي (' + toEnDigits(currentYear - 1) + ' - ' + toEnDigits(currentYear) + ')</h2>' +
-      '</div>' +
-      '<div class="iraqi-card-header">' +
-        '<div>' +
-          '<p style="margin:4px 0;"><strong>اسم الطالب:</strong> ' + st.full_name + '</p>' +
-          '<p style="margin:4px 0;"><strong>صفه وشعبته:</strong> ' + st.stage + ' — شعبة (' + st.section + ')</p>' +
-          '<p style="margin:4px 0;"><strong>رقمه في سجل القيد العام:</strong> <span dir="ltr">' + (toEnDigits(st.reg_number) || 'غير مسجل') + '</span></p>' +
-        '</div>' +
-        '<div style="text-align:center;"><div style="font-size:28px;">🇮🇶</div><strong style="color:#1e3a8a;">وزارة التربية العراقية</strong></div>' +
-        '<div style="text-align:left;"><p style="margin:4px 0;"><strong>حالة الدوام:</strong> ' + (st.status || 'مستمر بالدراسة') + '</p><p style="margin:4px 0;"><strong>إدارة المدرسة:</strong> ' + schoolName + '</p></div>' +
-      '</div>' +
-      '<table class="iraqi-table" style="width:100%;">' +
-        '<thead><tr><th>الدروس</th><th>معدل الفصل الأول</th><th>درجة نصف السنة</th><th>معدل الفصل الثاني</th><th>درجة السعي السنوي</th><th>درجة الامتحان النهائي</th><th>الدرجة النهائية</th><th>درجة الإكمال</th><th>الدرجة النهائية بعد الإكمال</th></tr></thead>' +
-        '<tbody>' + rowsHtml + '<tr style="background:#fef08a; font-weight:bold;"><td>المجموع الكلي</td><td colspan="8" dir="ltr" style="font-size:16px; color:#1e3a8a;">' + toEnDigits(grandTotal) + '</td></tr></tbody>' +
-      '</table>' +
-      resultSummaryHtml +
-      '<div style="display:flex; justify-content:space-between; margin-top:20px; padding-top:10px; font-weight:bold;"><span>توقيع ولي الأمر: ...................</span><span>مدير المدرسة: ' + principalName + '</span></div>' +
-    '</div>' +
+    '<div class="iraqi-card"><div style="text-align:center; background:#1e3a8a; color:white; padding:8px; border-radius:6px; margin-bottom:12px;"><h2 style="margin:0;">بطاقة الدرجات النهائية للعام الدراسي (' + toEnDigits(currentYear - 1) + ' - ' + toEnDigits(currentYear) + ')</h2></div><div class="iraqi-card-header"><div><p style="margin:4px 0;"><strong>اسم الطالب:</strong> ' + st.full_name + '</p><p style="margin:4px 0;"><strong>صفه وشعبته:</strong> ' + st.stage + ' — شعبة (' + st.section + ')</p><p style="margin:4px 0;"><strong>رقم القيد:</strong> <span dir="ltr">' + (toEnDigits(st.reg_number) || '-') + '</span></p></div><div style="text-align:center;"><div style="font-size:28px;">🇮🇶</div><strong style="color:#1e3a8a;">وزارة التربية العراقية</strong></div><div style="text-align:left;"><p style="margin:4px 0;"><strong>حالة الدوام:</strong> ' + (st.status || 'مستمر بالدراسة') + '</p><p style="margin:4px 0;"><strong>إدارة المدرسة:</strong> ' + schoolName + '</p></div></div><table class="iraqi-table" style="width:100%;"><thead><tr><th>الدروس</th><th>معدل ف1</th><th>نصف السنة</th><th>معدل ف2</th><th>السعي السنوي</th><th>أخير السنة</th><th>الدرجة النهائية</th><th>الإكمال</th><th>بعد الإكمال</th></tr></thead><tbody>' + rowsHtml + '<tr style="background:#fef08a; font-weight:bold;"><td>المجموع الكلي</td><td colspan="8" dir="ltr" style="font-size:16px; color:#1e3a8a;">' + toEnDigits(grandTotal) + '</td></tr></tbody></table>' + resultSummaryHtml + '<div style="display:flex; justify-content:space-between; margin-top:20px; padding-top:10px; font-weight:bold;"><span>توقيع ولي الأمر: ...................</span><span>مدير المدرسة: ' + principalName + '</span></div></div>' +
     '<div class="card-box no-print" style="margin-top: 14px;"><h3>📅 سجل الحضور والغياب للطالب (إجمالي أيام الغياب: <span dir="ltr">' + toEnDigits(absences.length) + '</span>)</h3><div style="margin-top: 8px;">' + attHtml + '</div></div>';
 }
 
 // ========================================================
-// 3. دوال الواجهة، الدبل كليك للتكبير، زر Esc، وتقسيم الشاشة
+// 3. دوال الواجهة + الحسابات العراقية + تحميل البيانات من Supabase
 // ========================================================
 function showStatusBanner(msg, isError) {
   const bar = document.getElementById('db-status-bar');
@@ -400,38 +360,30 @@ function setLayoutMode(mode) {
   if (!rightBox || !leftBox) return;
 
   if (mode === 'split') {
-    rightBox.style.display = 'block';
-    leftBox.style.display = 'block';
-    rightBox.style.width = '38%';
-    rightBox.style.flex = 'none';
-    leftBox.style.flex = '1';
+    rightBox.style.display = 'block'; leftBox.style.display = 'block';
+    rightBox.style.width = '38%'; rightBox.style.flex = 'none'; leftBox.style.flex = '1';
     if (resizer) resizer.style.display = 'flex';
   } else if (mode === 'full-left') {
-    rightBox.style.display = 'none';
-    if (resizer) resizer.style.display = 'none';
-    leftBox.style.display = 'block';
-    leftBox.style.width = '100%';
-    leftBox.style.flex = '1';
+    rightBox.style.display = 'none'; if (resizer) resizer.style.display = 'none';
+    leftBox.style.display = 'block'; leftBox.style.width = '100%'; leftBox.style.flex = '1';
   } else if (mode === 'full-right') {
-    leftBox.style.display = 'none';
-    if (resizer) resizer.style.display = 'none';
-    rightBox.style.display = 'block';
-    rightBox.style.width = '100%';
-    rightBox.style.flex = '1';
+    leftBox.style.display = 'none'; if (resizer) resizer.style.display = 'none';
+    rightBox.style.display = 'block'; rightBox.style.width = '100%'; rightBox.style.flex = '1';
   }
 }
 
-function toggleHeaderExpand() {
-  setLayoutMode(currentLayoutMode === 'split' ? 'full-left' : 'split');
-}
+function toggleHeaderExpand() { setLayoutMode(currentLayoutMode === 'split' ? 'full-left' : 'split'); }
 
 document.addEventListener('keydown', function(e) {
+  const modal = document.getElementById('gallery-lightbox-modal');
+  if (modal && modal.style.display === 'flex') {
+    if (e.key === 'Escape') { closeGalleryLightbox(); return; }
+    if (e.key === 'ArrowRight') { navigateGalleryLightbox(-1); return; }
+    if (e.key === 'ArrowLeft') { navigateGalleryLightbox(1); return; }
+  }
   if (e.key === 'Escape') {
     const reportCard = document.getElementById('official-report-card-container');
-    if (currentActiveTab === 'results-tab' && reportCard && reportCard.style.display !== 'none') {
-      closeOfficialReportCard();
-      return;
-    }
+    if (currentActiveTab === 'results-tab' && reportCard && reportCard.style.display !== 'none') { closeOfficialReportCard(); return; }
     if (currentActiveTab === 'sections-tab') {
       if (selectedAuditSection) { openStageSections(selectedAuditStage); return; }
       if (selectedAuditStage) { showStagesOverview(); return; }
@@ -447,37 +399,20 @@ function initPanelResizer() {
   if (!resizer || !rightBox || !workspace) return;
 
   let isDragging = false;
-  resizer.addEventListener('mousedown', function(e) {
-    isDragging = true;
-    resizer.classList.add('active');
-    document.body.style.cursor = 'col-resize';
-    e.preventDefault();
-  });
-
+  resizer.addEventListener('mousedown', function(e) { isDragging = true; resizer.classList.add('active'); document.body.style.cursor = 'col-resize'; e.preventDefault(); });
   document.addEventListener('mousemove', function(e) {
     if (!isDragging) return;
     const rect = workspace.getBoundingClientRect();
     const newRightWidth = rect.right - e.clientX;
-    if (newRightWidth >= 240 && newRightWidth <= rect.width - 280) {
-      rightBox.style.width = newRightWidth + 'px';
-      rightBox.style.flex = 'none';
-    }
+    if (newRightWidth >= 240 && newRightWidth <= rect.width - 280) { rightBox.style.width = newRightWidth + 'px'; rightBox.style.flex = 'none'; }
   });
-
-  document.addEventListener('mouseup', function() {
-    if (isDragging) {
-      isDragging = false;
-      resizer.classList.remove('active');
-      document.body.style.cursor = '';
-    }
-  });
+  document.addEventListener('mouseup', function() { if (isDragging) { isDragging = false; resizer.classList.remove('active'); document.body.style.cursor = ''; } });
 }
 
 function updateContextualExportBar() {
   const titleEl = document.getElementById('export-context-title');
   const noGradesBtn = document.getElementById('btn-print-no-grades');
   if (!titleEl || !noGradesBtn) return;
-
   const tabMeta = {
     'students-tab': { title: '📄 تصدير وطباعة: سجل البطاقة المدرسية', hasGrades: true },
     'teachers-tab': { title: '📄 تصدير وطباعة: كشف الملاك والمدرسين', hasGrades: false },
@@ -489,7 +424,6 @@ function updateContextualExportBar() {
     'results-tab': { title: '📄 تصدير وطباعة: النتائج النهائية المعتمدة', hasGrades: true },
     'settings-tab': { title: '🛡️ لوحة الضبط وإدارة الصلاحيات', hasGrades: false }
   };
-
   const info = tabMeta[currentActiveTab] || { title: '📄 تصدير وطباعة', hasGrades: true };
   titleEl.innerText = info.title;
   noGradesBtn.style.display = info.hasGrades ? 'inline-flex' : 'none';
@@ -499,7 +433,6 @@ function switchTab(tabId, btnElement) {
   currentActiveTab = tabId;
   document.querySelectorAll('.nav-btn').forEach(function(b) { b.classList.remove('active'); });
   if (btnElement) btnElement.classList.add('active');
-
   document.querySelectorAll('.tab-section').forEach(function(sec) { sec.classList.remove('active'); });
   const rightEl = document.getElementById('right-' + tabId);
   const leftEl = document.getElementById('left-' + tabId);
@@ -507,7 +440,6 @@ function switchTab(tabId, btnElement) {
   if (leftEl) leftEl.classList.add('active');
 
   updateContextualExportBar();
-
   if (tabId === 'sections-tab') showStagesOverview();
   if (tabId === 'subjects-tab') renderSubjectsSummary();
   if (tabId === 'teacher-field-tab') renderTeacherField();
@@ -548,16 +480,11 @@ function editSchoolName() {
   const current = displayEl.innerText.replace('🏫 ', '').trim();
   const newName = prompt('أدخل اسم المدرسة الجديد:', current);
   if (!newName || !newName.trim()) return;
-
   const cleanName = newName.trim();
   displayEl.innerText = '🏫 ' + cleanName;
   const loginTitle = document.getElementById('login-school-title');
   if (loginTitle) loginTitle.innerText = cleanName;
   localStorage.setItem('school_name', cleanName);
-
-  if (supabaseClient) {
-    supabaseClient.from('school_settings').upsert({ id: 1, school_name: cleanName }).then(function() {});
-  }
 }
 
 function editPrincipalName() {
@@ -567,45 +494,6 @@ function editPrincipalName() {
   localStorage.setItem('principal_name', newName.trim());
   if (currentActiveTab === 'results-tab') renderResultsTab();
 }
-// ========================================================
-// 4. عارض الصور التفاعلي (Lightbox) + استرجاع البيانات السابقة + الحسابات العراقية
-// ========================================================
-let currentLightboxIndex = 0;
-
-function openGalleryLightbox(index) {
-  currentLightboxIndex = index;
-  const modal = document.getElementById('gallery-lightbox-modal');
-  if (!modal) return;
-  modal.style.display = 'flex';
-  updateLightboxImage();
-}
-
-function closeGalleryLightbox() {
-  const modal = document.getElementById('gallery-lightbox-modal');
-  if (modal) modal.style.display = 'none';
-}
-
-function navigateGalleryLightbox(step) {
-  currentLightboxIndex = (currentLightboxIndex + step + 3) % 3;
-  updateLightboxImage();
-}
-
-function updateLightboxImage() {
-  const imgs = [portalBranding.img1, portalBranding.img2, portalBranding.img3];
-  const imgEl = document.getElementById('lightbox-active-img');
-  const counterEl = document.getElementById('lightbox-counter');
-  if (imgEl) imgEl.src = imgs[currentLightboxIndex] || '';
-  if (counterEl) counterEl.innerText = 'صورة (' + (currentLightboxIndex + 1) + ' من 3) — استخدم الأسهم ◀ ▶ للتنقل أو Esc للإغلاق';
-}
-
-document.addEventListener('keydown', function(e) {
-  const modal = document.getElementById('gallery-lightbox-modal');
-  if (modal && modal.style.display === 'flex') {
-    if (e.key === 'Escape') { e.stopImmediatePropagation(); closeGalleryLightbox(); }
-    else if (e.key === 'ArrowRight') navigateGalleryLightbox(-1);
-    else if (e.key === 'ArrowLeft') navigateGalleryLightbox(1);
-  }
-});
 
 function toEnDigits(val) {
   if (val === null || val === undefined) return '';
@@ -616,23 +504,16 @@ function calculateAgeFromBirthYear() {
   const birthInput = document.getElementById('student-birth-year');
   const ageInput = document.getElementById('student-age');
   if (!birthInput || !ageInput) return;
-
   const yearVal = parseInt(toEnDigits(birthInput.value));
   const currentYear = new Date().getFullYear();
-  if (yearVal && yearVal >= 1990 && yearVal <= currentYear) {
-    ageInput.value = (currentYear - yearVal) + ' سنة';
-  } else {
-    ageInput.value = '';
-  }
+  ageInput.value = (yearVal && yearVal >= 1990 && yearVal <= currentYear) ? ((currentYear - yearVal) + ' سنة') : '';
 }
 
 function updateDefaultAvatar(type) {
   const genderEl = document.getElementById(type + '-gender');
   const preview = document.getElementById(type + '-photo-preview');
   if (!genderEl || !preview) return;
-  if (!preview.dataset.customImage) {
-    preview.src = (genderEl.value === 'أنثى') ? AVATAR_GIRL : AVATAR_BOY;
-  }
+  if (!preview.dataset.customImage) preview.src = (genderEl.value === 'أنثى') ? AVATAR_GIRL : AVATAR_BOY;
 }
 
 function previewImage(input, previewId) {
@@ -649,8 +530,7 @@ function previewImage(input, previewId) {
 
 function getRubricForSubject(subjectName) {
   const saved = subjectRubrics[subjectName];
-  if (saved && saved.length === 3) return saved;
-  return JSON.parse(JSON.stringify(DEFAULT_RUBRIC));
+  return (saved && saved.length === 3) ? saved : JSON.parse(JSON.stringify(DEFAULT_RUBRIC));
 }
 
 function customizeSubjectRubric() {
@@ -659,8 +539,6 @@ function customizeSubjectRubric() {
   const updated = [];
   let sumMax = 0;
 
-  alert('تخصيص مفردات النشاط لمادة (' + subjectName + '):\nسيتم سؤالك عن اسم كل خانة من الخانات الثلاث ودرجتها العظمى (يفضل أن يكون مجموعها = 100).');
-
   for (let i = 0; i < 3; i++) {
     const newLabel = prompt('اسم المفردة رقم (' + (i + 1) + '):', current[i].label);
     if (newLabel === null) return;
@@ -668,19 +546,9 @@ function customizeSubjectRubric() {
     if (newMaxStr === null) return;
     const maxVal = parseInt(toEnDigits(newMaxStr)) || 0;
     sumMax += maxVal;
-    updated.push({
-      key: current[i].key,
-      label: newLabel.trim() || current[i].label,
-      max: maxVal
-    });
+    updated.push({ key: current[i].key, label: newLabel.trim() || current[i].label, max: maxVal });
   }
-
-  if (sumMax !== 100) {
-    if (!confirm('⚠️ تنبيه: مجموع الدرجات العظمى المدخلة هو (' + sumMax + ') وليس (100). هل تريد حفظها على أي حال؟')) {
-      return;
-    }
-  }
-
+  if (sumMax !== 100 && !confirm('⚠️ مجموع الدرجات العظمى هو (' + sumMax + ') وليس 100. هل تريد الحفظ؟')) return;
   subjectRubrics[subjectName] = updated;
   localStorage.setItem('subject_rubrics', JSON.stringify(subjectRubrics));
   renderTeacherField();
@@ -723,27 +591,16 @@ function computeIraqiSubjectRecord(rec) {
   const hasIkmalExam = needs_ikmal && r.ikmal_exam !== '' && r.ikmal_exam !== undefined && r.ikmal_exam !== null;
   const ikmal_exam = hasIkmalExam ? num(r.ikmal_exam) : 0;
   const after_ikmal = hasIkmalExam ? Math.round((saee + ikmal_exam) / 2) : 0;
-
   const effective_grade = hasIkmalExam ? after_ikmal : final_grade;
 
-  return {
-    m1_act_sum, m1_final, m2_act_sum, m2_final, term1_avg, midyear,
-    t2_m1_act_sum, t2_m1_final, t2_m2_act_sum, t2_m2_final, term2_avg, saee,
-    final_exam, total_sum, final_grade, needs_ikmal, ikmal_exam, after_ikmal, effective_grade
-  };
+  return { m1_act_sum, m1_final, m2_act_sum, m2_final, term1_avg, midyear, t2_m1_act_sum, t2_m1_final, t2_m2_act_sum, t2_m2_final, term2_avg, saee, final_exam, total_sum, final_grade, needs_ikmal, ikmal_exam, after_ikmal, effective_grade };
 }
 
 function getStudentOverallResult(st) {
-  const gradesObj = st.grades || {};
-  const entries = Object.entries(gradesObj).filter(function(item) {
-    return item[1] !== '' && item[1] !== null && !isNaN(Number(toEnDigits(item[1])));
-  });
-  if (entries.length === 0) {
-    return { total: 0, avg: '0.0', failedSubjects: [], statusText: 'لا توجد درجات', badgeColor: '#64748b' };
-  }
+  const entries = Object.entries(st.grades || {}).filter(function(item) { return item[1] !== '' && item[1] !== null && !isNaN(Number(toEnDigits(item[1]))); });
+  if (entries.length === 0) return { total: 0, avg: '0.0', failedSubjects: [], statusText: 'لا توجد درجات', badgeColor: '#64748b' };
 
-  let total = 0;
-  let failedSubjects = [];
+  let total = 0, failedSubjects = [];
   entries.forEach(function(item) {
     const num = Number(toEnDigits(item[1]));
     total += num;
@@ -751,18 +608,11 @@ function getStudentOverallResult(st) {
   });
 
   const avg = toEnDigits((total / entries.length).toFixed(1));
-  if (failedSubjects.length === 0) {
-    return { total: Number(toEnDigits(total)), avg, failedSubjects, statusText: 'ناجح (الدور الأول)', badgeColor: '#16a34a' };
-  } else if (failedSubjects.length <= 2) {
-    return { total: Number(toEnDigits(total)), avg, failedSubjects, statusText: 'مكمل (' + failedSubjects.join('، ') + ')', badgeColor: '#d97706' };
-  } else {
-    return { total: Number(toEnDigits(total)), avg, failedSubjects, statusText: 'راسب (' + toEnDigits(failedSubjects.length) + ' دروس)', badgeColor: '#dc2626' };
-  }
+  if (failedSubjects.length === 0) return { total: Number(toEnDigits(total)), avg: avg, failedSubjects: failedSubjects, statusText: 'ناجح (الدور الأول)', badgeColor: '#16a34a' };
+  if (failedSubjects.length <= 2) return { total: Number(toEnDigits(total)), avg: avg, failedSubjects: failedSubjects, statusText: 'مكمل (' + failedSubjects.join('، ') + ')', badgeColor: '#d97706' };
+  return { total: Number(toEnDigits(total)), avg: avg, failedSubjects: failedSubjects, statusText: 'راسب (' + toEnDigits(failedSubjects.length) + ' دروس)', badgeColor: '#dc2626' };
 }
 
-// ========================================================
-// 5. التهيئة وتحميل البيانات من Supabase + استرجاع البيانات المحلية
-// ========================================================
 document.addEventListener('DOMContentLoaded', async function() {
   const savedSchool = localStorage.getItem('school_name');
   if (savedSchool) {
@@ -800,28 +650,9 @@ document.addEventListener('DOMContentLoaded', async function() {
 });
 
 function loadFromLocalFallback() {
-  let recoveredStudents = JSON.parse(localStorage.getItem('local_students') || '[]');
-  let recoveredTeachers = JSON.parse(localStorage.getItem('local_teachers') || '[]');
-  let recoveredSubjects = JSON.parse(localStorage.getItem('local_subjects') || '[]');
-
-  if (recoveredStudents.length === 0) {
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.toLowerCase().includes('student')) {
-        try {
-          const parsed = JSON.parse(localStorage.getItem(k));
-          if (Array.isArray(parsed) && parsed.length > 0 && (parsed[0].full_name || parsed[0].name)) {
-            recoveredStudents = parsed;
-            break;
-          }
-        } catch (e) {}
-      }
-    }
-  }
-
-  allStudents = recoveredStudents;
-  allTeachers = recoveredTeachers;
-  allSubjects = recoveredSubjects;
+  allStudents = JSON.parse(localStorage.getItem('local_students') || '[]');
+  allTeachers = JSON.parse(localStorage.getItem('local_teachers') || '[]');
+  allSubjects = JSON.parse(localStorage.getItem('local_subjects') || '[]');
   renderAllViews();
 }
 
@@ -832,12 +663,7 @@ function saveToLocalFallback() {
 }
 
 async function refreshAllData() {
-  if (!supabaseClient) {
-    saveToLocalFallback();
-    renderAllViews();
-    return;
-  }
-
+  if (!supabaseClient) { saveToLocalFallback(); renderAllViews(); return; }
   try {
     const [stRes, tcRes, sbRes] = await Promise.all([
       supabaseClient.from(STUDENTS_TABLE).select('*').order('id', { ascending: false }),
@@ -845,16 +671,14 @@ async function refreshAllData() {
       supabaseClient.from(SUBJECTS_TABLE).select('*').order('id', { ascending: true })
     ]);
 
-    if (stRes.error) {
-      showStatusBanner('⚠️ خطأ من قاعدة البيانات: ' + stRes.error.message, true);
-    }
+    if (stRes.error) showStatusBanner('⚠️ خطأ من قاعدة البيانات: ' + stRes.error.message, true);
 
     allStudents = (stRes.data || []).map(function(s) {
       return Object.assign({}, s, {
-        full_name: s.full_name || s.name || s.student_name || 'بدون اسم',
+        full_name: s.full_name || s.name || 'بدون اسم',
         reg_number: toEnDigits(s.reg_number || ''),
-        stage: s.stage || s.grade_level || schoolStages[0] || 'الأول متوسط',
-        section: s.section || s.class_section || schoolSections[0] || 'أ',
+        stage: s.stage || schoolStages[0] || 'الأول متوسط',
+        section: s.section || schoolSections[0] || 'أ',
         gender: s.gender || 'ذكر',
         birth_year: toEnDigits(s.birth_year || ''),
         status: s.status || 'مستمر بالدراسة',
@@ -866,20 +690,10 @@ async function refreshAllData() {
     });
 
     allTeachers = (tcRes.data || []).map(function(t) {
-      return Object.assign({}, t, {
-        name: t.name || t.teacher_name || 'بدون اسم',
-        gender: t.gender || 'ذكر',
-        stage_section: t.stage_section || 'غير محدد'
-      });
+      return Object.assign({}, t, { name: t.name || 'بدون اسم', gender: t.gender || 'ذكر', stage_section: t.stage_section || 'غير محدد' });
     });
 
     allSubjects = sbRes.data || [];
-
-    if (allStudents.length === 0) {
-      const localBackup = JSON.parse(localStorage.getItem('local_students') || '[]');
-      if (localBackup.length > 0) allStudents = localBackup;
-    }
-
     renderAllViews();
   } catch (e) {
     loadFromLocalFallback();
@@ -898,20 +712,9 @@ function renderAllViews() {
   renderSupervisorDashboard();
   renderResultsTab();
   renderSettingsTab();
-
-  if (currentActiveTab === 'sections-tab') {
-    if (selectedAuditStage && selectedAuditSection) {
-      openSectionStudents(selectedAuditStage, selectedAuditSection);
-    } else if (selectedAuditStage) {
-      openStageSections(selectedAuditStage);
-    } else {
-      showStagesOverview();
-    }
-  }
 }
-
 // ========================================================
-// 6. إدارة الطلاب + إدارة المراحل والشعب الديناميكية
+// 6. إدارة الطلاب + المراحل والشعب
 // ========================================================
 async function saveStudent() {
   const id = document.getElementById('student-id').value;
@@ -951,7 +754,6 @@ async function saveStudent() {
     saveToLocalFallback();
     renderAllViews();
   }
-
   resetStudentForm();
 }
 
@@ -961,7 +763,6 @@ function editStudentById(id) {
   if (!st) return;
 
   switchTab('students-tab', document.querySelector('[data-tab="students-tab"]'));
-
   document.getElementById('student-id').value = st.id;
   document.getElementById('student-name').value = st.full_name;
   document.getElementById('student-reg-number').value = toEnDigits(st.reg_number || '');
@@ -1001,7 +802,7 @@ function resetStudentForm() {
 async function deleteStudent(id) {
   const st = allStudents.find(function(s) { return s.id == id; });
   if (!st) return;
-  if (!confirm('⚠️ تحذير هام: هل أنت متأكد من حذف قيد الطالب (' + st.full_name + ') نهائياً؟')) return;
+  if (!confirm('⚠️ هل أنت متأكد من حذف قيد الطالب (' + st.full_name + ') نهائياً؟')) return;
 
   if (supabaseClient) {
     await supabaseClient.from(STUDENTS_TABLE).delete().eq('id', id);
@@ -1029,10 +830,7 @@ function renderStudentsTable() {
     const statusBadge = (st.status === 'منقطع' || st.status === 'مفصول')
       ? '<span style="color:#dc2626; font-weight:bold;">' + st.status + '</span>'
       : '<span style="color:#16a34a; font-weight:bold;">' + (st.status || 'مستمر بالدراسة') + '</span>';
-
-    const birthAgeText = st.birth_year
-      ? toEnDigits(st.birth_year) + ' (' + toEnDigits(currentYear - parseInt(toEnDigits(st.birth_year))) + ' سنة)'
-      : '-';
+    const birthAgeText = st.birth_year ? toEnDigits(st.birth_year) + ' (' + toEnDigits(currentYear - parseInt(toEnDigits(st.birth_year))) + ' سنة)' : '-';
 
     tbody.innerHTML +=
       '<tr>' +
@@ -1044,16 +842,13 @@ function renderStudentsTable() {
         '<td>' + statusBadge + '</td>' +
         '<td><strong>' + (st.behavior || 'لم يُقيّم بعد') + '</strong></td>' +
         '<td class="grade-col">' + gradesSummary + '</td>' +
-        '<td class="no-print">' +
-          '<button type="button" class="btn btn-blue" onclick="editStudentById(' + st.id + ')">تعديل</button> ' +
-          '<button type="button" class="btn btn-danger" onclick="deleteStudent(' + st.id + ')">حذف</button>' +
-        '</td>' +
+        '<td class="no-print"><button type="button" class="btn btn-blue" onclick="editStudentById(' + st.id + ')">تعديل</button> <button type="button" class="btn btn-danger" onclick="deleteStudent(' + st.id + ')">حذف</button></td>' +
       '</tr>';
   });
 }
 
 function filterStudentsTable() { renderStudentsTable(); }
-// إدارة المراحل والشعب الديناميكية
+
 function saveStagesAndSectionsToStorage() {
   localStorage.setItem('school_stages', JSON.stringify(schoolStages));
   localStorage.setItem('school_sections', JSON.stringify(schoolSections));
@@ -1066,19 +861,16 @@ function syncDynamicStagesAndSectionsUI() {
     sel.innerHTML = schoolStages.map(function(st) { return '<option value="' + st + '">' + st + '</option>'; }).join('');
     if (prev && schoolStages.includes(prev)) sel.value = prev;
   });
-
   document.querySelectorAll('.dynamic-stage-select-with-all').forEach(function(sel) {
     const prev = sel.value || 'all';
     sel.innerHTML = '<option value="all">جميع المراحل</option>' + schoolStages.map(function(st) { return '<option value="' + st + '">' + st + '</option>'; }).join('');
     sel.value = (prev === 'all' || schoolStages.includes(prev)) ? prev : 'all';
   });
-
   document.querySelectorAll('.dynamic-section-select').forEach(function(sel) {
     const prev = sel.value;
     sel.innerHTML = schoolSections.map(function(sec) { return '<option value="' + sec + '">شعبة ' + sec + '</option>'; }).join('');
     if (prev && schoolSections.includes(prev)) sel.value = prev;
   });
-
   document.querySelectorAll('.dynamic-section-select-with-all').forEach(function(sel) {
     const prev = sel.value || 'all';
     sel.innerHTML = '<option value="all">جميع الشعب</option>' + schoolSections.map(function(sec) { return '<option value="' + sec + '">شعبة ' + sec + '</option>'; }).join('');
@@ -1086,22 +878,14 @@ function syncDynamicStagesAndSectionsUI() {
   });
 
   const stagesCbBox = document.getElementById('stages-checkboxes');
-  if (stagesCbBox) {
-    stagesCbBox.innerHTML = schoolStages.map(function(st) { return '<label><input type="checkbox" class="stage-cb" value="' + st + '" onchange="toggleSections()"> ' + st + '</label>'; }).join('');
-  }
+  if (stagesCbBox) stagesCbBox.innerHTML = schoolStages.map(function(st) { return '<label><input type="checkbox" class="stage-cb" value="' + st + '" onchange="toggleSections()"> ' + st + '</label>'; }).join('');
   const sectionsCbBox = document.getElementById('sections-checkboxes-list');
-  if (sectionsCbBox) {
-    sectionsCbBox.innerHTML = schoolSections.map(function(sec) { return '<label><input type="checkbox" class="section-cb" value="' + sec + '" onchange="syncAllSectionsCheckbox()"> شعبة ' + sec + '</label>'; }).join('');
-  }
+  if (sectionsCbBox) sectionsCbBox.innerHTML = schoolSections.map(function(sec) { return '<label><input type="checkbox" class="section-cb" value="' + sec + '" onchange="syncAllSectionsCheckbox()"> شعبة ' + sec + '</label>'; }).join('');
 
   const tagsBox = document.getElementById('manage-sections-tags');
   if (tagsBox) {
     tagsBox.innerHTML = schoolSections.map(function(sec, idx) {
-      return '<span style="background:#eff6ff; border:1px solid #93c5fd; color:#1e3a8a; padding:4px 8px; border-radius:8px; font-size:12px; display:inline-flex; align-items:center; gap:6px;">' +
-        '<strong>شعبة (' + sec + ')</strong>' +
-        '<span style="cursor:pointer; color:#0284c7;" onclick="editSectionName(' + idx + ')">✏️</span>' +
-        '<span style="cursor:pointer; color:#dc2626; font-weight:bold;" onclick="deleteSectionByIndex(' + idx + ')">×</span>' +
-      '</span>';
+      return '<span style="background:#eff6ff; border:1px solid #93c5fd; color:#1e3a8a; padding:4px 8px; border-radius:8px; font-size:12px; display:inline-flex; align-items:center; gap:6px;"><strong>شعبة (' + sec + ')</strong><span style="cursor:pointer; color:#0284c7;" onclick="editSectionName(' + idx + ')">✏️</span><span style="cursor:pointer; color:#dc2626; font-weight:bold;" onclick="deleteSectionByIndex(' + idx + ')">×</span></span>';
     }).join('');
   }
 }
@@ -1123,11 +907,8 @@ function editStageName(idx, event) {
   const newName = prompt('تعديل اسم المرحلة:', oldName);
   if (!newName || !newName.trim() || newName.trim() === oldName) return;
   const clean = newName.trim();
-  if (schoolStages.includes(clean)) return alert('يوجد مرحلة بهذا الاسم مسبقاً');
-
   schoolStages[idx] = clean;
   allStudents.forEach(function(s) { if (s.stage === oldName) s.stage = clean; });
-  allSubjects.forEach(function(sub) { if (sub.stage_name === oldName) sub.stage_name = clean; });
   saveToLocalFallback();
   saveStagesAndSectionsToStorage();
   renderAllViews();
@@ -1136,9 +917,8 @@ function editStageName(idx, event) {
 function deleteStageByIndex(idx, event) {
   if (event) event.stopPropagation();
   const target = schoolStages[idx];
-  const count = allStudents.filter(function(s) { return s.stage === target; }).length;
-  if (count > 0) return alert('⚠️ لا يمكن حذف مرحلة (' + target + ') لأنها تحتوي على (' + toEnDigits(count) + ') طالب.');
-  if (!confirm('هل أنت متأكد من حذف مرحلة (' + target + ')؟')) return;
+  if (allStudents.some(function(s) { return s.stage === target; })) return alert('⚠️ لا يمكن حذف مرحلة تحتوي على طلاب.');
+  if (!confirm('حذف مرحلة (' + target + ')؟')) return;
   schoolStages.splice(idx, 1);
   saveStagesAndSectionsToStorage();
   showStagesOverview();
@@ -1147,8 +927,7 @@ function deleteStageByIndex(idx, event) {
 function addNewSection() {
   const input = document.getElementById('new-section-name-input');
   const val = input.value.trim();
-  if (!val) return alert('يرجى كتابة رمز أو اسم الشعبة');
-  if (schoolSections.includes(val)) return alert('هذه الشعبة موجودة مسبقاً');
+  if (!val || schoolSections.includes(val)) return;
   schoolSections.push(val);
   input.value = '';
   saveStagesAndSectionsToStorage();
@@ -1159,11 +938,9 @@ function editSectionName(idx, event) {
   if (event) event.stopPropagation();
   const oldSec = schoolSections[idx];
   const newSec = prompt('تعديل رمز الشعبة:', oldSec);
-  if (!newSec || !newSec.trim() || newSec.trim() === oldSec) return;
-  const clean = newSec.trim();
-  if (schoolSections.includes(clean)) return alert('توجد شعبة بهذا الاسم مسبقاً');
-  schoolSections[idx] = clean;
-  allStudents.forEach(function(s) { if (s.section === oldSec) s.section = clean; });
+  if (!newSec || !newSec.trim()) return;
+  schoolSections[idx] = newSec.trim();
+  allStudents.forEach(function(s) { if (s.section === oldSec) s.section = newSec.trim(); });
   saveToLocalFallback();
   saveStagesAndSectionsToStorage();
   renderAllViews();
@@ -1171,11 +948,9 @@ function editSectionName(idx, event) {
 
 function deleteSectionByIndex(idx, event) {
   if (event) event.stopPropagation();
-  if (schoolSections.length <= 1) return alert('يجب بقاء شعبة واحدة على الأقل');
+  if (schoolSections.length <= 1) return;
   const target = schoolSections[idx];
-  const count = allStudents.filter(function(s) { return s.section === target; }).length;
-  if (count > 0) return alert('⚠️ لا يمكن حذف شعبة (' + target + ') لأن هناك (' + toEnDigits(count) + ') طالب فيها.');
-  if (!confirm('هل أنت متأكد من حذف شعبة (' + target + ')؟')) return;
+  if (allStudents.some(function(s) { return s.section === target; })) return alert('⚠️ لا يمكن حذف شعبة تحتوي على طلاب.');
   schoolSections.splice(idx, 1);
   saveStagesAndSectionsToStorage();
   renderAllViews();
@@ -1184,73 +959,33 @@ function deleteSectionByIndex(idx, event) {
 function showStagesOverview() {
   selectedAuditStage = null;
   selectedAuditSection = null;
-  const stagesGrid = document.getElementById('stages-cards-grid');
-  const sectionsGrid = document.getElementById('stage-sections-grid');
-  const studentsView = document.getElementById('section-students-view');
-  const breadcrumb = document.getElementById('sections-breadcrumb');
+  document.getElementById('stages-cards-grid').style.display = 'grid';
+  document.getElementById('stage-sections-grid').style.display = 'none';
+  document.getElementById('section-students-view').style.display = 'none';
+  document.getElementById('sections-breadcrumb').innerHTML = '<span class="stat-badge" style="background:#1e293b;">إجمالي طلاب المدرسة: ' + toEnDigits(allStudents.length) + ' طالب</span>';
 
-  stagesGrid.style.display = 'grid';
-  sectionsGrid.style.display = 'none';
-  studentsView.style.display = 'none';
-  breadcrumb.innerHTML = '<span class="stat-badge" style="background:#1e293b;">إجمالي طلاب المدرسة: ' + toEnDigits(allStudents.length) + ' طالب — عدد المراحل: ' + toEnDigits(schoolStages.length) + '</span>';
-  stagesGrid.innerHTML = '';
-
-  schoolStages.forEach(function(stg, idx) {
+  document.getElementById('stages-cards-grid').innerHTML = schoolStages.map(function(stg, idx) {
     const stageStudents = allStudents.filter(function(s) { return s.stage === stg; });
-    let secLines = '';
-    schoolSections.forEach(function(sec) {
+    const secLines = schoolSections.map(function(sec) {
       const count = stageStudents.filter(function(s) { return s.section === sec; }).length;
-      secLines += '<div style="display:flex; justify-content:space-between; padding:3px 0; border-bottom:1px dashed #e2e8f0; font-size:13px;">' +
-        '<span>شعبة (' + sec + '):</span>' +
-        '<strong style="color:' + (count > 0 ? '#1d4ed8' : '#94a3b8') + ';">' + toEnDigits(count) + ' طالب</strong>' +
-      '</div>';
-    });
-
-    stagesGrid.innerHTML +=
-      '<div class="card-box" onclick="openStageSections(\'' + stg + '\')" style="cursor:pointer; border:2px solid #cbd5e1; margin-bottom:0;">' +
-        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:4px;">' +
-          '<h3 style="color:#1e3a8a; font-size:15px;">🏫 ' + stg + '</h3>' +
-          '<div class="no-print" style="display:flex; gap:4px;">' +
-            '<button type="button" class="btn btn-warning" style="padding:2px 6px; font-size:11px;" onclick="editStageName(' + idx + ', event)">✏️</button>' +
-            '<button type="button" class="btn btn-danger" style="padding:2px 6px; font-size:11px;" onclick="deleteStageByIndex(' + idx + ', event)">🗑️</button>' +
-          '</div>' +
-        '</div>' +
-        '<div style="background:#eff6ff; color:#1d4ed8; padding:4px 8px; border-radius:6px; font-size:12px; font-weight:bold; margin-bottom:8px; text-align:center;">' +
-          'الشعب (' + toEnDigits(schoolSections.length) + ') • الإجمالي: ' + toEnDigits(stageStudents.length) + ' طالب' +
-        '</div>' +
-        secLines +
-        '<div style="text-align:center; margin-top:10px; font-size:12px; color:#2563eb; font-weight:bold;">اضغط لفتح شعب المرحلة ⬅️</div>' +
-      '</div>';
-  });
+      return '<div style="display:flex; justify-content:space-between; padding:3px 0; border-bottom:1px dashed #e2e8f0; font-size:13px;"><span>شعبة (' + sec + '):</span><strong>' + toEnDigits(count) + ' طالب</strong></div>';
+    }).join('');
+    return '<div class="card-box" onclick="openStageSections(\'' + stg + '\')" style="cursor:pointer; border:2px solid #cbd5e1; margin-bottom:0;"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;"><h3 style="color:#1e3a8a; font-size:15px;">🏫 ' + stg + '</h3><div class="no-print"><button type="button" class="btn btn-warning" style="padding:2px 6px; font-size:11px;" onclick="editStageName(' + idx + ', event)">✏️</button> <button type="button" class="btn btn-danger" style="padding:2px 6px; font-size:11px;" onclick="deleteStageByIndex(' + idx + ', event)">🗑️</button></div></div><div style="background:#eff6ff; color:#1d4ed8; padding:4px; border-radius:6px; font-size:12px; font-weight:bold; margin-bottom:8px; text-align:center;">الإجمالي: ' + toEnDigits(stageStudents.length) + ' طالب</div>' + secLines + '</div>';
+  }).join('');
 }
 
 function openStageSections(stageName) {
   selectedAuditStage = stageName;
   selectedAuditSection = null;
   document.getElementById('stages-cards-grid').style.display = 'none';
-  const sectionsGrid = document.getElementById('stage-sections-grid');
-  sectionsGrid.style.display = 'grid';
+  document.getElementById('stage-sections-grid').style.display = 'grid';
   document.getElementById('section-students-view').style.display = 'none';
+  document.getElementById('sections-breadcrumb').innerHTML = '<span class="stat-badge" style="background:#1e293b;">' + stageName + '</span><button type="button" class="btn btn-dark" onclick="showStagesOverview()">🔙 العودة (Esc)</button>';
 
-  const stageStudents = allStudents.filter(function(s) { return s.stage === stageName; });
-  document.getElementById('sections-breadcrumb').innerHTML =
-    '<span class="stat-badge" style="background:#1e293b;">' + stageName + ' (الإجمالي: ' + toEnDigits(stageStudents.length) + ' طالب)</span>' +
-    '<button type="button" class="btn btn-dark" onclick="showStagesOverview()">🔙 العودة لكل المراحل (Esc)</button>';
-  sectionsGrid.innerHTML = '';
-
-  schoolSections.forEach(function(sec, idx) {
-    const count = stageStudents.filter(function(s) { return s.section === sec; }).length;
-    sectionsGrid.innerHTML +=
-      '<div class="card-box" onclick="openSectionStudents(\'' + stageName + '\', \'' + sec + '\')" style="cursor:pointer; text-align:center; border:2px solid #93c5fd; margin-bottom:0;">' +
-        '<div class="no-print" style="display:flex; justify-content:flex-end; gap:4px; margin-bottom:4px;">' +
-          '<button type="button" class="btn btn-warning" style="padding:2px 6px; font-size:11px;" onclick="editSectionName(' + idx + ', event)">✏️</button>' +
-          '<button type="button" class="btn btn-danger" style="padding:2px 6px; font-size:11px;" onclick="deleteSectionByIndex(' + idx + ', event)">🗑️</button>' +
-        '</div>' +
-        '<h2 style="color:#1d4ed8; margin-bottom:8px;">شعبة (' + sec + ')</h2>' +
-        '<div style="font-size:22px; font-weight:bold; color:#0f172a; margin-bottom:6px;">' + toEnDigits(count) + ' طالب</div>' +
-        '<small style="color:#2563eb; font-weight:bold;">اضغط لعرض الطلاب ونقلهم ⬅️</small>' +
-      '</div>';
-  });
+  document.getElementById('stage-sections-grid').innerHTML = schoolSections.map(function(sec) {
+    const count = allStudents.filter(function(s) { return s.stage === stageName && s.section === sec; }).length;
+    return '<div class="card-box" onclick="openSectionStudents(\'' + stageName + '\', \'' + sec + '\')" style="cursor:pointer; text-align:center; border:2px solid #93c5fd;"><h2 style="color:#1d4ed8;">شعبة (' + sec + ')</h2><div style="font-size:22px; font-weight:bold; margin:8px 0;">' + toEnDigits(count) + ' طالب</div></div>';
+  }).join('');
 }
 
 function openSectionStudents(stageName, sectionName) {
@@ -1259,14 +994,8 @@ function openSectionStudents(stageName, sectionName) {
   document.getElementById('stages-cards-grid').style.display = 'none';
   document.getElementById('stage-sections-grid').style.display = 'none';
   document.getElementById('section-students-view').style.display = 'block';
-
   const list = allStudents.filter(function(s) { return s.stage === stageName && s.section === sectionName; });
-  document.getElementById('sections-breadcrumb').innerHTML =
-    '<span class="stat-badge" style="background:#1e293b;">' + stageName + ' — شعبة (' + sectionName + ') | العدد: ' + toEnDigits(list.length) + ' طالب</span>' +
-    '<div style="display:flex; gap:6px;">' +
-      '<button type="button" class="btn btn-blue" onclick="openStageSections(\'' + stageName + '\')">🔙 شعب ' + stageName + ' (Esc)</button>' +
-      '<button type="button" class="btn btn-dark" onclick="showStagesOverview()">🏠 كل المراحل</button>' +
-    '</div>';
+  document.getElementById('sections-breadcrumb').innerHTML = '<span class="stat-badge" style="background:#1e293b;">' + stageName + ' — شعبة (' + sectionName + ')</span><button type="button" class="btn btn-blue" onclick="openStageSections(\'' + stageName + '\')">🔙 شعب ' + stageName + '</button>';
   renderAuditRows(list);
 }
 
@@ -1276,73 +1005,33 @@ function searchInAuditView() {
   document.getElementById('stages-cards-grid').style.display = 'none';
   document.getElementById('stage-sections-grid').style.display = 'none';
   document.getElementById('section-students-view').style.display = 'block';
-  const matches = allStudents.filter(function(s) { return s.full_name.includes(q); });
-  document.getElementById('sections-breadcrumb').innerHTML =
-    '<span class="stat-badge" style="background:#1e293b;">نتائج البحث: (' + toEnDigits(matches.length) + ') طالب</span>' +
-    '<button type="button" class="btn btn-dark" onclick="document.getElementById(\'audit-student-name\').value=\'\'; showStagesOverview()">🔙 إلغاء</button>';
-  renderAuditRows(matches);
+  renderAuditRows(allStudents.filter(function(s) { return s.full_name.includes(q); }));
 }
 
 function renderAuditRows(studentsList) {
   const tbody = document.getElementById('audit-tbody');
-  tbody.innerHTML = '';
-  if (studentsList.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#64748b;">لا يوجد طلاب مسجلون هنا.</td></tr>';
-    return;
-  }
-  studentsList.forEach(function(st) {
-    const gradesText = st.grades && Object.keys(st.grades).length > 0
-      ? Object.entries(st.grades).map(function(item) { return '<strong>' + item[0] + ':</strong> ' + toEnDigits(item[1]); }).join(' | ')
-      : 'لا توجد درجات';
+  tbody.innerHTML = studentsList.map(function(st) {
+    const gradesText = st.grades && Object.keys(st.grades).length > 0 ? Object.entries(st.grades).map(function(i) { return '<strong>' + i[0] + ':</strong> ' + toEnDigits(i[1]); }).join(' | ') : 'لا توجد درجات';
     const resObj = getStudentOverallResult(st);
     const secOptions = schoolSections.map(function(sec) { return '<option value="' + sec + '" ' + (st.section === sec ? 'disabled' : '') + '>شعبة ' + sec + '</option>'; }).join('');
-
-    tbody.innerHTML +=
-      '<tr>' +
-        '<td><span class="clickable-name" onclick="editStudentById(' + st.id + ')">' + st.full_name + '</span></td>' +
-        '<td>' + st.stage + ' - شعبة ' + st.section + '</td>' +
-        '<td class="grade-col">' + gradesText + '</td>' +
-        '<td class="grade-col"><span style="color:' + resObj.badgeColor + '; font-weight:bold;">' + resObj.statusText + ' (' + toEnDigits(resObj.avg) + '%)</span></td>' +
-        '<td>' + (st.status || 'مستمر بالدراسة') + ' <br><small style="color:#475569;">السلوك: ' + (st.behavior || 'لم يُقيّم') + '</small></td>' +
-        '<td class="no-print">' +
-          '<select onchange="transferStudentSection(' + st.id + ', this.value)" style="padding:4px 6px; font-size:12px;">' +
-            '<option value="">نقل إلى شعبة...</option>' + secOptions +
-          '</select>' +
-        '</td>' +
-      '</tr>';
-  });
+    return '<tr><td><span class="clickable-name" onclick="editStudentById(' + st.id + ')">' + st.full_name + '</span></td><td>' + st.stage + ' - شعبة ' + st.section + '</td><td class="grade-col">' + gradesText + '</td><td class="grade-col"><span style="color:' + resObj.badgeColor + '; font-weight:bold;">' + resObj.statusText + '</span></td><td>' + (st.status || 'مستمر بالدراسة') + '</td><td class="no-print"><select onchange="transferStudentSection(' + st.id + ', this.value)"><option value="">نقل إلى...</option>' + secOptions + '</select></td></tr>';
+  }).join('');
 }
 
 async function transferStudentSection(studentId, newSection) {
   if (!newSection) return;
   const st = allStudents.find(function(s) { return s.id == studentId; });
   if (!st) return;
-  if (!confirm('هل تريد نقل الطالب (' + st.full_name + ') إلى شعبة (' + newSection + ')؟')) {
-    renderAllViews();
-    return;
-  }
   st.section = newSection;
-  if (supabaseClient) {
-    await supabaseClient.from(STUDENTS_TABLE).update({ section: newSection }).eq('id', studentId);
-    await refreshAllData();
-  } else {
-    saveToLocalFallback();
-    renderAllViews();
-  }
+  if (supabaseClient) { await supabaseClient.from(STUDENTS_TABLE).update({ section: newSection }).eq('id', studentId); await refreshAllData(); }
+  else { saveToLocalFallback(); renderAllViews(); }
 }
 
 // ========================================================
 // 7. إدارة الملاك والمدرسين
 // ========================================================
-function toggleAllStages(masterCb) {
-  document.querySelectorAll('.stage-cb').forEach(function(cb) { cb.checked = masterCb.checked; });
-  toggleSections();
-}
-
-function toggleAllSections(masterCb) {
-  document.querySelectorAll('.section-cb').forEach(function(cb) { cb.checked = masterCb.checked; });
-}
-
+function toggleAllStages(masterCb) { document.querySelectorAll('.stage-cb').forEach(function(cb) { cb.checked = masterCb.checked; }); toggleSections(); }
+function toggleAllSections(masterCb) { document.querySelectorAll('.section-cb').forEach(function(cb) { cb.checked = masterCb.checked; }); }
 function syncAllSectionsCheckbox() {
   const allSecCbs = Array.from(document.querySelectorAll('.section-cb'));
   const allSecMaster = document.getElementById('select-all-sections');
@@ -1354,14 +1043,7 @@ function toggleSections() {
   const checked = allStageCbs.filter(function(c) { return c.checked; });
   const allStagesMaster = document.getElementById('select-all-stages');
   if (allStagesMaster) allStagesMaster.checked = allStageCbs.length > 0 && checked.length === allStageCbs.length;
-
-  const container = document.getElementById('sections-container');
-  container.style.display = checked.length > 0 ? 'block' : 'none';
-  if (checked.length === 0) {
-    document.querySelectorAll('.section-cb').forEach(function(c) { c.checked = false; });
-    const allSecMaster = document.getElementById('select-all-sections');
-    if (allSecMaster) allSecMaster.checked = false;
-  }
+  document.getElementById('sections-container').style.display = checked.length > 0 ? 'block' : 'none';
 }
 
 function getSelectedStagesAndSections() {
@@ -1369,42 +1051,25 @@ function getSelectedStagesAndSections() {
   const allSecCbs = Array.from(document.querySelectorAll('.section-cb'));
   const stages = allStageCbs.filter(function(c) { return c.checked; }).map(function(c) { return c.value; });
   const sections = allSecCbs.filter(function(c) { return c.checked; }).map(function(c) { return c.value; });
-
   if (stages.length === 0) return 'غير محدد';
   const stageText = (stages.length === allStageCbs.length) ? 'جميع المراحل' : stages.join('، ');
-  let secText = '';
-  if (sections.length > 0) {
-    secText = (sections.length === allSecCbs.length) ? ' / شعبة (جميع الشعب)' : ' / شعبة (' + sections.join('، ') + ')';
-  }
+  const secText = sections.length > 0 ? ((sections.length === allSecCbs.length) ? ' / شعبة (جميع الشعب)' : ' / شعبة (' + sections.join('، ') + ')') : '';
   return stageText + secText;
 }
 
 function setCheckboxesFromSavedText(text) {
   document.querySelectorAll('.stage-cb, .section-cb').forEach(function(c) { c.checked = false; });
-  const allStagesMaster = document.getElementById('select-all-stages');
-  const allSecMaster = document.getElementById('select-all-sections');
-  if (allStagesMaster) allStagesMaster.checked = false;
-  if (allSecMaster) allSecMaster.checked = false;
-
   if (!text || text === 'غير محدد') return toggleSections();
-
   const parts = text.split(' / شعبة ');
-  const stagesPart = parts[0];
-  const secPart = parts[1];
-
-  if (stagesPart && stagesPart.includes('جميع المراحل')) {
-    document.querySelectorAll('.stage-cb').forEach(function(c) { c.checked = true; });
-  } else {
-    const savedStages = (stagesPart || '').split('، ').map(function(s) { return s.trim(); });
+  if (parts[0] && parts[0].includes('جميع المراحل')) document.querySelectorAll('.stage-cb').forEach(function(c) { c.checked = true; });
+  else {
+    const savedStages = (parts[0] || '').split('، ').map(function(s) { return s.trim(); });
     document.querySelectorAll('.stage-cb').forEach(function(c) { if (savedStages.includes(c.value)) c.checked = true; });
   }
-
   toggleSections();
-
-  if (secPart && secPart.includes('جميع الشعب')) {
-    document.querySelectorAll('.section-cb').forEach(function(c) { c.checked = true; });
-  } else {
-    const savedSecs = (secPart || '').replace(/[()]/g, '').split('، ').map(function(s) { return s.trim(); });
+  if (parts[1] && parts[1].includes('جميع الشعب')) document.querySelectorAll('.section-cb').forEach(function(c) { c.checked = true; });
+  else {
+    const savedSecs = (parts[1] || '').replace(/[()]/g, '').split('، ').map(function(s) { return s.trim(); });
     document.querySelectorAll('.section-cb').forEach(function(c) { if (savedSecs.includes(c.value)) c.checked = true; });
   }
   syncAllSectionsCheckbox();
@@ -1453,7 +1118,6 @@ async function saveTeacher() {
     saveToLocalFallback();
     renderAllViews();
   }
-
   resetTeacherForm();
 }
 
@@ -1470,9 +1134,7 @@ function editTeacher(id) {
   document.getElementById('teacher-lessons').value = toEnDigits(t.lessons_count || 0);
   document.getElementById('teacher-degree').value = t.degree || '';
   document.getElementById('teacher-user').value = t.username || '';
-  if (document.getElementById('teacher-password')) {
-    document.getElementById('teacher-password').value = teacherPasswords[t.username] || '1111';
-  }
+  if (document.getElementById('teacher-password')) document.getElementById('teacher-password').value = teacherPasswords[t.username] || '1111';
   setCheckboxesFromSavedText(t.stage_section);
 
   const preview = document.getElementById('teacher-photo-preview');
@@ -1499,211 +1161,499 @@ function resetTeacherForm() {
 
 async function deleteTeacher(id) {
   const t = allTeachers.find(function(x) { return x.id == id; });
-  if (!t) return;
-  if (!confirm('⚠️ تحذير هام: هل أنت متأكد من حذف قيد المدرس (' + t.name + ')؟')) return;
-
-  if (supabaseClient) {
-    await supabaseClient.from(TEACHERS_TABLE).delete().eq('id', id);
-    await refreshAllData();
-  } else {
-    allTeachers = allTeachers.filter(function(x) { return x.id != id; });
-    saveToLocalFallback();
-    renderAllViews();
-  }
+  if (!t || !confirm('⚠️ هل أنت متأكد من حذف قيد المدرس (' + t.name + ')؟')) return;
+  if (supabaseClient) { await supabaseClient.from(TEACHERS_TABLE).delete().eq('id', id); await refreshAllData(); }
+  else { allTeachers = allTeachers.filter(function(x) { return x.id != id; }); saveToLocalFallback(); renderAllViews(); }
 }
 
 function renderTeachersList() {
   const q = document.getElementById('search-teacher-input').value.trim();
   const container = document.getElementById('teachers-cards-container');
   container.innerHTML = '';
-
   const isSupervisorOnly = currentSession.role === 'supervisor';
-  const filtered = allTeachers.filter(function(t) {
-    const matchQ = t.name.includes(q) || (t.subject || '').includes(q);
-    if (!matchQ) return false;
-    if (isSupervisorOnly && currentSession.subjectFilter) {
-      return (t.subject || '').includes(currentSession.subjectFilter);
-    }
-    return true;
-  });
 
-  filtered.forEach(function(t) {
+  allTeachers.filter(function(t) {
+    if (!(t.name.includes(q) || (t.subject || '').includes(q))) return false;
+    if (isSupervisorOnly && currentSession.subjectFilter) return (t.subject || '').includes(currentSession.subjectFilter);
+    return true;
+  }).forEach(function(t) {
     const hasCustom = t.photo_url && !t.photo_url.startsWith('data:image/svg+xml');
     const avatar = hasCustom ? t.photo_url : (t.gender === 'أنثى' ? AVATAR_GIRL : AVATAR_BOY);
-    const actionsHtml = isSupervisorOnly ? '' :
-      '<div style="display:flex; gap:6px; margin-top:auto;">' +
-        '<button type="button" class="btn btn-blue" style="flex:1; justify-content:center;" onclick="editTeacher(' + t.id + ')">تعديل</button>' +
-        '<button type="button" class="btn btn-danger" style="flex:1; justify-content:center;" onclick="deleteTeacher(' + t.id + ')">حذف</button>' +
-      '</div>';
-
-    container.innerHTML +=
-      '<div class="teacher-card">' +
-        '<div style="display:flex; align-items:center; gap:10px;">' +
-          '<img src="' + avatar + '" style="width:55px; height:55px; border-radius:8px; object-fit:cover;">' +
-          '<div><h4>' + t.name + '</h4><small style="color:#64748b;">' + (t.degree || '') + '</small></div>' +
-        '</div>' +
-        '<p style="font-size:13px;"><strong>الاختصاص:</strong> ' + (t.specialty || '-') + '</p>' +
-        '<p style="font-size:13px;"><strong>المادة:</strong> ' + (t.subject || '-') + '</p>' +
-        '<p style="font-size:13px;"><strong>الحصص:</strong> ' + toEnDigits(t.lessons_count) + ' حصة</p>' +
-        '<p style="font-size:13px; color:#1d4ed8;"><strong>المراحل والشعب:</strong> ' + t.stage_section + '</p>' +
-        actionsHtml +
-      '</div>';
+    const actionsHtml = isSupervisorOnly ? '' : '<div style="display:flex; gap:6px; margin-top:auto;"><button type="button" class="btn btn-blue" style="flex:1; justify-content:center;" onclick="editTeacher(' + t.id + ')">تعديل</button><button type="button" class="btn btn-danger" style="flex:1; justify-content:center;" onclick="deleteTeacher(' + t.id + ')">حذف</button></div>';
+    container.innerHTML += '<div class="teacher-card"><div style="display:flex; align-items:center; gap:10px;"><img src="' + avatar + '" style="width:55px; height:55px; border-radius:8px; object-fit:cover;"><div><h4>' + t.name + '</h4><small style="color:#64748b;">' + (t.degree || '') + '</small></div></div><p style="font-size:13px;"><strong>الاختصاص:</strong> ' + (t.specialty || '-') + '</p><p style="font-size:13px;"><strong>المادة:</strong> ' + (t.subject || '-') + '</p><p style="font-size:13px;"><strong>الحصص:</strong> ' + toEnDigits(t.lessons_count) + ' حصة</p><p style="font-size:13px; color:#1d4ed8;"><strong>المراحل والشعب:</strong> ' + t.stage_section + '</p>' + actionsHtml + '</div>';
   });
 }
 
 function filterTeachersList() { renderTeachersList(); }
 // ========================================================
-// 12 & 13. النتائج المعتمدة + الضبط والصلاحيات + التصدير والطباعة
+// 8 - 13. المواد + الجداول + حقل المدرس + المدير + الإشراف + النتائج + الضبط
 // ========================================================
-function renderResultsTab() {
-  const nameFilter = document.getElementById('res-search-name') ? toEnDigits(document.getElementById('res-search-name').value.trim()) : '';
-  const stageFilter = document.getElementById('res-stage-filter') ? document.getElementById('res-stage-filter').value : 'all';
-  const sectionFilter = document.getElementById('res-section-filter') ? document.getElementById('res-section-filter').value : 'all';
-  const statusFilter = document.getElementById('res-status-filter') ? document.getElementById('res-status-filter').value : 'all';
-
-  const noticeEl = document.getElementById('results-certification-notice');
-  if (noticeEl) {
-    const certifiedSubs = Object.keys(gradeGovernance).filter(function(k) { return gradeGovernance[k] && gradeGovernance[k].certifiedByPrincipal; });
-    noticeEl.innerText = certifiedSubs.length > 0
-      ? '✅ المواد المرحّلة والمصادق عليها رسمياً من المدير: (' + certifiedSubs.join('، ') + ')'
-      : 'ℹ️ ملاحظة: لعرض النتائج النهائية المعتمدة رسمياً، يرجى مصادقة المدير وترحيل المواد من (نافذة المدير).';
+function populateDropdowns() {
+  const teacherSelect = document.getElementById('new-subject-teacher');
+  if (teacherSelect) {
+    teacherSelect.innerHTML = allTeachers.map(function(t) {
+      return '<option value="' + t.username + '">' + t.name + ' (' + (t.subject || '') + ')</option>';
+    }).join('');
   }
 
+  const tfRoleSelect = document.getElementById('tf-viewer-role');
+  if (tfRoleSelect) {
+    const prev = tfRoleSelect.value || 'admin';
+    tfRoleSelect.innerHTML = '<option value="admin">مدير المدرسة / الآدمن (صلاحية كاملة)</option>' +
+      allTeachers.map(function(t) {
+        return '<option value="' + t.username + '">المدرس: ' + t.name + ' (' + (t.subject || '') + ')</option>';
+      }).join('');
+    tfRoleSelect.value = currentSession.role === 'teacher' ? currentSession.userId : prev;
+  }
+
+  const uniqueSubNames = Array.from(new Set(allSubjects.map(function(s) { return s.subject_name; })));
+  const subList = uniqueSubNames.length > 0 ? uniqueSubNames : ['التربية الإسلامية', 'اللغة العربية', 'اللغة الإنكليزية', 'الاجتماعيات', 'الرياضيات', 'الأحياء', 'الكيمياء', 'الفيزياء'];
+  ['tf-selected-subject', 'principal-auth-subject', 'sup-auth-subject'].forEach(function(selId) {
+    const sel = document.getElementById(selId);
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = subList.map(function(n) { return '<option value="' + n + '">' + n + '</option>'; }).join('');
+    if (prev && subList.includes(prev)) sel.value = prev;
+  });
+}
+
+async function addSubject() {
+  const name = document.getElementById('new-subject-name').value.trim();
+  if (!name) return alert('أدخل اسم المادة الدراسية');
+  const newSub = {
+    subject_name: name,
+    stage_name: document.getElementById('new-subject-stage').value,
+    weekly_lessons: parseInt(toEnDigits(document.getElementById('new-subject-weekly-lessons').value)) || 3,
+    teacher_username: document.getElementById('new-subject-teacher').value
+  };
+  if (supabaseClient) {
+    await supabaseClient.from(SUBJECTS_TABLE).insert([newSub]);
+    await refreshAllData();
+  } else {
+    allSubjects.push(Object.assign({ id: Date.now() }, newSub));
+    saveToLocalFallback();
+    renderAllViews();
+  }
+  document.getElementById('new-subject-name').value = '';
+  switchSubjectSubView('subjects-list');
+}
+
+async function deleteSubject(id) {
+  if (!confirm('حذف المادة؟')) return;
+  if (supabaseClient) {
+    await supabaseClient.from(SUBJECTS_TABLE).delete().eq('id', id);
+    await refreshAllData();
+  } else {
+    allSubjects = allSubjects.filter(function(s) { return s.id != id; });
+    saveToLocalFallback();
+    renderAllViews();
+  }
+}
+
+function renderSubjectsSummary() {
+  const tbody = document.getElementById('subjects-summary-tbody');
+  const statsBar = document.getElementById('subjects-stats-bar');
+  if (!tbody || !statsBar) return;
+  statsBar.innerHTML = '<span class="stat-badge" style="background:#1e293b;">إجمالي المواد: ' + toEnDigits(allSubjects.length) + '</span>';
+  tbody.innerHTML = allSubjects.map(function(sub) {
+    const t = allTeachers.find(function(x) { return x.username === sub.teacher_username; });
+    return '<tr><td><strong>' + sub.subject_name + '</strong></td><td>' + sub.stage_name + '</td><td>' + (t ? t.name : '-') + '</td><td>' + toEnDigits(sub.weekly_lessons || 3) + ' حصص</td><td>' + schoolSections.join('، ') + '</td><td class="no-print"><button type="button" class="btn btn-danger" onclick="deleteSubject(' + sub.id + ')">حذف</button></td></tr>';
+  }).join('');
+}
+
+function addHoliday() {
+  const d = document.getElementById('holiday-date').value;
+  const n = document.getElementById('holiday-name').value.trim();
+  if (!d || !n) return;
+  allHolidays.push({ date: d, name: n });
+  localStorage.setItem('school_holidays', JSON.stringify(allHolidays));
+  renderHolidays();
+}
+
+function removeHoliday(idx) {
+  allHolidays.splice(idx, 1);
+  localStorage.setItem('school_holidays', JSON.stringify(allHolidays));
+  renderHolidays();
+}
+
+function renderHolidays() {
+  const c = document.getElementById('holidays-list-tags');
+  if (c) {
+    c.innerHTML = allHolidays.map(function(h, i) {
+      return '<span style="background:#fef3c7; padding:3px 8px; border-radius:12px; font-size:12px;">' + toEnDigits(h.date) + ' (' + h.name + ') <b style="cursor:pointer;color:red;" onclick="removeHoliday(' + i + ')">×</b></span>';
+    }).join('');
+  }
+}
+
+function generateWeeklySchedule() {
+  const targetStage = document.getElementById('sched-stage').value;
+  const days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'];
+  const busy = {};
+  schoolStages.forEach(function(stg) {
+    const subs = allSubjects.filter(function(s) { return s.stage_name === stg; });
+    if (!subs.length) return;
+    schoolSections.forEach(function(sec) {
+      const grid = Array.from({ length: 5 }, function() { return Array(6).fill(null); });
+      let pool = [];
+      subs.forEach(function(sub) {
+        for (let i = 0; i < (parseInt(sub.weekly_lessons) || 3); i++) pool.push(sub);
+      });
+      pool.forEach(function(sub) {
+        let placed = false;
+        for (let d = 0; d < 5 && !placed; d++) {
+          for (let p = 0; p < 6; p++) {
+            const k = d + '-' + p + '-' + sub.teacher_username;
+            if (!grid[d][p] && !busy[k]) {
+              const tObj = allTeachers.find(function(t) { return t.username === sub.teacher_username; });
+              grid[d][p] = { subject_name: sub.subject_name, teacher_name: tObj ? tObj.name : 'المدرس' };
+              busy[k] = true;
+              placed = true;
+              break;
+            }
+          }
+        }
+      });
+      masterWeeklySchedule[stg + '-' + sec] = grid;
+    });
+  });
+  localStorage.setItem('school_weekly_schedule', JSON.stringify(masterWeeklySchedule));
+  const container = document.getElementById('weekly-schedules-multi-container');
+  container.innerHTML = schoolSections.map(function(sec) {
+    const grid = masterWeeklySchedule[targetStage + '-' + sec];
+    if (!grid) return '';
+    const rows = days.map(function(day, dIdx) {
+      return '<tr><td><strong>' + day + '</strong></td>' + grid[dIdx].map(function(c) {
+        return c ? '<td><strong>' + c.subject_name + '</strong><br><small>' + c.teacher_name + '</small></td>' : '<td>-</td>';
+      }).join('') + '</tr>';
+    }).join('');
+    return '<div class="card-box"><h3>📋 جدول ' + targetStage + ' — شعبة (' + sec + ')</h3><table><thead><tr><th>اليوم</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }).join('');
+  switchSubjectSubView('weekly-schedule');
+}
+
+function generateExamSchedule() {
+  const stage = document.getElementById('exam-stage').value;
+  const startStr = document.getElementById('exam-start-date').value;
+  if (!startStr) return alert('حدد تاريخ البدء');
+  const subs = allSubjects.filter(function(s) { return s.stage_name === stage; });
+  const days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  let cur = new Date(startStr);
+  document.getElementById('exam-schedule-tbody').innerHTML = subs.map(function(sub, idx) {
+    while (cur.getDay() === 5 || cur.getDay() === 6 || allHolidays.some(function(h) { return h.date === cur.toISOString().split('T')[0]; })) {
+      cur.setDate(cur.getDate() + 1);
+    }
+    const row = '<tr><td>' + toEnDigits(idx + 1) + '</td><td>' + days[cur.getDay()] + '</td><td dir="ltr">' + toEnDigits(cur.toISOString().split('T')[0]) + '</td><td><strong>' + sub.subject_name + '</strong></td><td>' + stage + '</td><td>8:30 صباحاً</td></tr>';
+    cur.setDate(cur.getDate() + 1);
+    return row;
+  }).join('');
+  switchSubjectSubView('exam-schedule');
+}
+
+function getSubjectGovernanceState(subjectName) {
+  const now = Date.now();
+  const gov = gradeGovernance[subjectName] || { firstEntryAt: now, teacherPermitUntil: null, certifiedByPrincipal: false, supervisorPermitUntil: null };
+  if (currentSession.role === 'admin') return { canEdit: true, reason: 'وضع الآدمن: صلاحية مفتوحة', statusLabel: 'مفتوح للآدمن', gov: gov };
+  if (gov.certifiedByPrincipal) {
+    if (gov.supervisorPermitUntil && now < gov.supervisorPermitUntil && gov.teacherPermitUntil && now < gov.teacherPermitUntil) {
+      return { canEdit: true, reason: '🔓 مفتوح بتفويض مشترك من المشرف والمدير', statusLabel: 'مفوض للمدرس', gov: gov };
+    }
+    return { canEdit: false, reason: '🔒 الدرجات مرحّلة ومعتمدة رسمياً.', statusLabel: 'مرحّل ومقفل', gov: gov };
+  }
+  if (gov.teacherPermitUntil && now < gov.teacherPermitUntil) return { canEdit: true, reason: '🔓 مفتوح بتفويض المدير (3 أيام)', statusLabel: 'مفوض من المدير', gov: gov };
+  if (now - (gov.firstEntryAt || now) <= 30 * 86400000) return { canEdit: true, reason: '✅ ضمن المهلة الرسمية للمدرس (30 يوماً)', statusLabel: 'نشط للمدرس', gov: gov };
+  return { canEdit: false, reason: '🔒 انتهت مهلة الشهر وانتقلت للمدير.', statusLabel: 'مقفل لدى المدير', gov: gov };
+}
+
+function saveGovernanceState() {
+  localStorage.setItem('grade_governance', JSON.stringify(gradeGovernance));
+  renderPrincipalDashboard();
+  renderTeacherField();
+  renderResultsTab();
+}
+
+function handleTfRoleChange() { renderTeacherField(); }
+
+function getActiveSubjectForTeacherField() {
+  if (currentSession.role === 'teacher' && currentSession.subjectFilter) return currentSession.subjectFilter;
+  const sel = document.getElementById('tf-selected-subject');
+  return sel && sel.value ? sel.value : 'الاجتماعيات';
+}
+
+function handleGradeKeyNav(e, el) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    const list = Array.from(document.querySelectorAll('#tf-gradebook-container .grade-mini-input:not([disabled])'));
+    const idx = list.indexOf(el);
+    if (idx !== -1 && list[idx + 1]) {
+      list[idx + 1].focus();
+      list[idx + 1].select();
+    }
+  }
+}
+
+async function updateStudentBehavior(studentId, newBehavior) {
+  const st = allStudents.find(function(s) { return s.id == studentId; });
+  if (!st) return;
+  st.behavior = newBehavior;
+  if (supabaseClient) await supabaseClient.from(STUDENTS_TABLE).update({ behavior: newBehavior }).eq('id', studentId);
+  else saveToLocalFallback();
+  renderStudentsTable();
+}
+
+async function updateIraqiGradeField(studentId, subjectName, fieldKey, val, inputEl) {
+  const govState = getSubjectGovernanceState(subjectName);
+  if (!govState.canEdit) return alert(govState.reason);
+  if (!gradeGovernance[subjectName]) {
+    gradeGovernance[subjectName] = { firstEntryAt: Date.now() };
+    localStorage.setItem('grade_governance', JSON.stringify(gradeGovernance));
+  }
+
+  const st = allStudents.find(function(s) { return s.id == studentId; });
+  if (!st) return;
+  if (!st.detailed_grades) st.detailed_grades = {};
+  if (!st.detailed_grades[subjectName]) st.detailed_grades[subjectName] = {};
+
+  const cleanVal = toEnDigits(val);
+  st.detailed_grades[subjectName][fieldKey] = cleanVal === '' ? '' : Number(cleanVal);
+  const calc = computeIraqiSubjectRecord(st.detailed_grades[subjectName]);
+  st.grades = Object.assign({}, st.grades || {}, { [subjectName]: Number(toEnDigits(calc.effective_grade)) });
+
+  if (supabaseClient) {
+    supabaseClient.from(STUDENTS_TABLE).update({ detailed_grades: st.detailed_grades, grades: st.grades }).eq('id', studentId).then(function() {});
+  } else {
+    saveToLocalFallback();
+  }
+
+  renderStudentsTable();
+  renderPrincipalDashboard();
+  renderResultsTab();
+}
+
+async function updateDailyAttendanceRecord(studentId, dateStr, statusVal, noteVal) {
+  const st = allStudents.find(function(s) { return s.id == studentId; });
+  if (!st) return;
+  if (!st.attendance_log) st.attendance_log = {};
+  const ex = st.attendance_log[dateStr] || { status: 'حاضر', note: '' };
+  st.attendance_log[dateStr] = { status: statusVal !== null ? statusVal : ex.status, note: noteVal !== null ? noteVal : ex.note };
+  if (supabaseClient) await supabaseClient.from(STUDENTS_TABLE).update({ attendance_log: st.attendance_log }).eq('id', studentId);
+  else saveToLocalFallback();
+}
+
+function renderTeacherField() {
+  const stageFilter = document.getElementById('tf-stage-filter') ? document.getElementById('tf-stage-filter').value : 'all';
+  const sectionFilter = document.getElementById('tf-section-filter') ? document.getElementById('tf-section-filter').value : 'all';
+  const searchQuery = document.getElementById('tf-student-search') ? document.getElementById('tf-student-search').value.trim() : '';
+  const activeSubject = getActiveSubjectForTeacherField();
+  const selectedDate = document.getElementById('tf-attendance-date') ? document.getElementById('tf-attendance-date').value : new Date().toISOString().split('T')[0];
+
+  const govState = getSubjectGovernanceState(activeSubject);
+  const lockBanner = document.getElementById('tf-lock-status-banner');
+  if (lockBanner) {
+    lockBanner.className = govState.canEdit ? 'unlock-banner' : 'lock-banner';
+    lockBanner.innerText = govState.reason;
+  }
+
+  const resultStudents = allStudents.filter(function(st) {
+    return (stageFilter === 'all' || st.stage === stageFilter) && (sectionFilter === 'all' || st.section === sectionFilter) && (!searchQuery || st.full_name.includes(searchQuery));
+  });
+
+  const miniTbody = document.getElementById('tf-mini-students-tbody');
+  if (miniTbody) miniTbody.innerHTML = resultStudents.map(function(st) { return '<tr><td>' + st.full_name + '</td><td>' + st.stage + ' - ' + st.section + '</td></tr>'; }).join('');
+
+  const headerInfo = document.getElementById('tf-header-info');
+  if (headerInfo) headerInfo.innerHTML = '<span class="stat-badge" style="background:#1e293b;">سجل مادة (' + activeSubject + ') — (' + toEnDigits(resultStudents.length) + ' طالب)</span>';
+
+  const gbContainer = document.getElementById('tf-gradebook-container');
+  const rubric = getRubricForSubject(activeSubject);
+  const rubricHeaders = rubric.map(function(i) { return '<th>' + i.label + '<br>' + toEnDigits(i.max) + '</th>'; }).join('');
+  const lockAttr = govState.canEdit ? '' : 'disabled';
+
+  if (gbContainer) {
+    const rows = resultStudents.map(function(st, idx) {
+      const rec = (st.detailed_grades && st.detailed_grades[activeSubject]) ? st.detailed_grades[activeSubject] : {};
+      const calc = computeIraqiSubjectRecord(rec);
+      const inp = function(k, m, w) {
+        return '<td><input type="number" dir="ltr" min="0" max="' + m + '" value="' + (rec[k] !== undefined ? toEnDigits(rec[k]) : '') + '" ' + lockAttr + ' class="grade-mini-input" style="width:' + (w || 42) + 'px !important;" onkeydown="handleGradeKeyNav(event, this)" oninput="updateIraqiGradeField(' + st.id + ', \'' + activeSubject + '\', \'' + k + '\', this.value, this)"></td>';
+      };
+      const ikmalEnabled = govState.canEdit && calc.needs_ikmal;
+      const ikmalCell = '<td><input type="number" dir="ltr" min="0" max="100" value="' + (calc.needs_ikmal && rec.ikmal_exam !== undefined ? toEnDigits(rec.ikmal_exam) : '') + '" class="grade-mini-input" style="width:50px !important; background:' + (ikmalEnabled ? '#fff' : '#e2e8f0') + ';" ' + (ikmalEnabled ? '' : 'disabled') + ' oninput="updateIraqiGradeField(' + st.id + ', \'' + activeSubject + '\', \'ikmal_exam\', this.value, this)"></td>';
+      return '<tr><td>' + toEnDigits(idx + 1) + '</td><td style="text-align:right; font-weight:bold;">' + st.full_name + '</td>' + inp('m1_c1', rubric[0].max) + inp('m1_ext', rubric[1].max) + inp('m1_beh', rubric[2].max) + '<td class="calc-cell">' + toEnDigits(calc.m1_act_sum) + '</td>' + inp('m1_writ', 100) + '<td class="final-month-cell">' + toEnDigits(calc.m1_final) + '</td>' + inp('m2_c1', rubric[0].max) + inp('m2_ext', rubric[1].max) + inp('m2_beh', rubric[2].max) + '<td class="calc-cell">' + toEnDigits(calc.m2_act_sum) + '</td>' + inp('m2_writ', 100) + '<td class="final-month-cell">' + toEnDigits(calc.m2_final) + '</td><td class="calc-cell">' + toEnDigits(calc.term1_avg) + '</td>' + inp('midyear', 100, 50) + inp('t2_m1_c1', rubric[0].max) + inp('t2_m1_ext', rubric[1].max) + inp('t2_m1_beh', rubric[2].max) + '<td class="calc-cell">' + toEnDigits(calc.t2_m1_act_sum) + '</td>' + inp('t2_m1_writ', 100) + '<td class="final-month-cell">' + toEnDigits(calc.t2_m1_final) + '</td>' + inp('t2_m2_c1', rubric[0].max) + inp('t2_m2_ext', rubric[1].max) + inp('t2_m2_beh', rubric[2].max) + '<td class="calc-cell">' + toEnDigits(calc.t2_m2_act_sum) + '</td>' + inp('t2_m2_writ', 100) + '<td class="final-month-cell">' + toEnDigits(calc.t2_m2_final) + '</td><td class="calc-cell">' + toEnDigits(calc.term2_avg) + '</td><td class="final-month-cell">' + toEnDigits(calc.saee) + '</td>' + inp('final_exam', 100, 50) + '<td class="calc-cell">' + toEnDigits(calc.total_sum) + '</td><td class="calc-cell">' + toEnDigits(calc.final_grade) + '</td>' + ikmalCell + '<td class="final-month-cell">' + (calc.needs_ikmal ? (toEnDigits(calc.after_ikmal) || '-') : '-') + '</td></tr>';
+    }).join('');
+    gbContainer.innerHTML = '<table class="iraqi-table" style="min-width:1850px;"><thead><tr><th rowspan="3">ت</th><th rowspan="3">اسم الطالب</th><th colspan="13">الفصل الأول</th><th rowspan="3">نصف السنة</th><th colspan="13">الفصل الثاني</th><th colspan="6">النتائج الختامية</th></tr><tr><th colspan="6">الشهر 1</th><th colspan="6">الشهر 2</th><th rowspan="2">معدل ف1</th><th colspan="6">الشهر 1</th><th colspan="6">الشهر 2</th><th rowspan="2">معدل ف2</th><th rowspan="2">السعي</th><th rowspan="2">أخير السنة</th><th rowspan="2">المجموع</th><th rowspan="2">النهائية</th><th rowspan="2">الإكمال</th><th rowspan="2">بعد الإكمال</th></tr><tr>' + rubricHeaders + '<th>المجموع</th><th>التحريري</th><th>النهائية</th>' + rubricHeaders + '<th>المجموع</th><th>التحريري</th><th>النهائية</th>' + rubricHeaders + '<th>المجموع</th><th>التحريري</th><th>النهائية</th>' + rubricHeaders + '<th>المجموع</th><th>التحريري</th><th>النهائية</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  }
+
+  const resultsTbody = document.getElementById('tf-results-tbody');
+  if (resultsTbody) {
+    const behaviors = ['لم يُقيّم بعد', 'ممتاز', 'جيد جداً', 'جيد', 'وسط', 'مقبول', 'سيء', 'أخرى'];
+    resultsTbody.innerHTML = resultStudents.map(function(st) {
+      const avatar = (st.photo_url && !st.photo_url.startsWith('data:image/svg+xml')) ? st.photo_url : (st.gender === 'أنثى' ? AVATAR_GIRL : AVATAR_BOY);
+      const val = (st.grades && st.grades[activeSubject] !== undefined) ? toEnDigits(st.grades[activeSubject]) : '-';
+      const opts = behaviors.map(function(b) { return '<option value="' + b + '" ' + ((st.behavior || 'لم يُقيّم بعد') === b ? 'selected' : '') + '>' + b + '</option>'; }).join('');
+      return '<tr><td><img src="' + avatar + '" style="width:36px;height:36px;border-radius:50%;"></td><td>' + st.full_name + '</td><td>' + st.stage + '</td><td>' + st.section + '</td><td><strong>' + val + '</strong></td><td><select onchange="updateStudentBehavior(' + st.id + ', this.value)">' + opts + '</select></td></tr>';
+    }).join('');
+  }
+
+  const attTbody = document.getElementById('tf-attendance-tbody');
+  if (attTbody) {
+    attTbody.innerHTML = resultStudents.map(function(st) {
+      const log = (st.attendance_log && st.attendance_log[selectedDate]) ? st.attendance_log[selectedDate] : { status: 'حاضر', note: '' };
+      return '<tr><td>' + st.full_name + '</td><td>' + st.stage + ' - ' + st.section + '</td><td dir="ltr">' + toEnDigits(selectedDate) + '</td><td><select onchange="updateDailyAttendanceRecord(' + st.id + ', \'' + selectedDate + '\', this.value, null)"><option value="حاضر" ' + (log.status === 'حاضر' ? 'selected' : '') + '>✅ حاضر</option><option value="غائب" ' + (log.status === 'غائب' ? 'selected' : '') + '>❌ غائب</option><option value="مجاز" ' + (log.status === 'مجاز' ? 'selected' : '') + '>📝 مجاز</option></select></td><td><input type="text" value="' + (log.note || '') + '" onchange="updateDailyAttendanceRecord(' + st.id + ', \'' + selectedDate + '\', null, this.value)"></td></tr>';
+    }).join('');
+  }
+}
+
+function updateStaffAttendance(tId, dt, stVal, ntVal) {
+  if (!staffAttendanceLog[dt]) staffAttendanceLog[dt] = {};
+  const ex = staffAttendanceLog[dt][tId] || { status: 'حاضر', note: '' };
+  staffAttendanceLog[dt][tId] = { status: stVal !== null ? stVal : ex.status, note: ntVal !== null ? ntVal : ex.note };
+  localStorage.setItem('staff_attendance_log', JSON.stringify(staffAttendanceLog));
+}
+
+function grantTeacherModificationPermit() {
+  const sub = document.getElementById('principal-auth-subject').value;
+  if (!sub) return;
+  const now = Date.now(), gov = gradeGovernance[sub] || { firstEntryAt: now };
+  if (gov.certifiedByPrincipal && (!gov.supervisorPermitUntil || now >= gov.supervisorPermitUntil)) return alert('⛔ المادة مرحّلة، يلزم موافقة المشرف أولاً.');
+  gov.teacherPermitUntil = now + (gov.certifiedByPrincipal ? 86400000 : 3 * 86400000);
+  gradeGovernance[sub] = gov;
+  saveGovernanceState();
+  alert('✅ تم منح التصريح بنجاح.');
+}
+
+function principalCertifyAndPublishResults() {
+  const sub = document.getElementById('principal-auth-subject').value;
+  if (!sub || !confirm('مصادقة وترحيل درجات مادة (' + sub + ')؟')) return;
+  gradeGovernance[sub] = Object.assign({}, gradeGovernance[sub] || { firstEntryAt: Date.now() }, { certifiedByPrincipal: true, teacherPermitUntil: null, supervisorPermitUntil: null });
+  saveGovernanceState();
+  alert('✅ تم الترحيل بنجاح.');
+}
+
+function renderPrincipalDashboard() {
+  const stg = document.getElementById('prin-stage-filter') ? document.getElementById('prin-stage-filter').value : 'all';
+  const sec = document.getElementById('prin-section-filter') ? document.getElementById('prin-section-filter').value : 'all';
+  const q = document.getElementById('prin-student-search') ? toEnDigits(document.getElementById('prin-student-search').value.trim()) : '';
+  const dt = document.getElementById('staff-attendance-date') ? document.getElementById('staff-attendance-date').value : new Date().toISOString().split('T')[0];
+
+  const scoped = allStudents.filter(function(s) {
+    return (stg === 'all' || s.stage === stg) && (sec === 'all' || s.section === sec) && (!q || s.full_name.includes(q) || toEnDigits(s.reg_number || '').includes(q));
+  });
+  const auditTbody = document.getElementById('principal-grades-audit-tbody');
+  if (auditTbody) {
+    auditTbody.innerHTML = scoped.map(function(st) {
+      const entries = Object.entries(st.grades || {});
+      const html = entries.map(function(i) { return '<strong>' + i[0] + ':</strong> ' + toEnDigits(i[1]); }).join(' | ') || '-';
+      const res = getStudentOverallResult(st);
+      return '<tr><td dir="ltr">' + (toEnDigits(st.reg_number) || '-') + '</td><td>' + st.full_name + '</td><td>' + st.stage + ' - ' + st.section + '</td><td>' + html + '</td><td dir="ltr">' + toEnDigits(res.avg) + '%</td><td>' + res.statusText + '</td></tr>';
+    }).join('');
+  }
+  const staffTbody = document.getElementById('staff-attendance-tbody');
+  if (staffTbody) {
+    staffTbody.innerHTML = allTeachers.map(function(t) {
+      const e = (staffAttendanceLog[dt] && staffAttendanceLog[dt][t.id]) ? staffAttendanceLog[dt][t.id] : { status: 'حاضر', note: '' };
+      return '<tr><td>' + t.name + '</td><td>' + (t.subject || '-') + '</td><td dir="ltr">' + toEnDigits(dt) + '</td><td><select onchange="updateStaffAttendance(' + t.id + ', \'' + dt + '\', this.value, null)"><option value="حاضر" ' + (e.status === 'حاضر' ? 'selected' : '') + '>حاضر</option><option value="غائب" ' + (e.status === 'غائب' ? 'selected' : '') + '>غائب</option><option value="مجاز" ' + (e.status === 'مجاز' ? 'selected' : '') + '>مجاز</option></select></td><td><input type="text" value="' + (e.note || '') + '" onchange="updateStaffAttendance(' + t.id + ', \'' + dt + '\', null, this.value)"></td></tr>';
+    }).join('');
+  }
+}
+
+function toggleSupervisorSubjectInput() {
+  document.getElementById('sup-subject-box').style.display = document.getElementById('sup-type').value === 'اختصاص مادة' ? 'block' : 'none';
+}
+
+function saveSupervisorVisit() {
+  const name = document.getElementById('sup-name').value.trim();
+  const date = document.getElementById('sup-visit-date').value;
+  if (!name || !date) return alert('أدخل اسم المشرف والتاريخ');
+  supervisorVisits.unshift({ id: Date.now(), name: name, type: document.getElementById('sup-type').value, subject: document.getElementById('sup-subject').value.trim() || 'كافة المواد', date: date, notes: document.getElementById('sup-notes').value.trim() });
+  localStorage.setItem('supervisor_visits', JSON.stringify(supervisorVisits));
+  renderSupervisorDashboard();
+}
+
+function deleteSupervisorVisit(id) {
+  supervisorVisits = supervisorVisits.filter(function(v) { return v.id != id; });
+  localStorage.setItem('supervisor_visits', JSON.stringify(supervisorVisits));
+  renderSupervisorDashboard();
+}
+
+function supervisorGrantPrincipalPermit() {
+  const sub = document.getElementById('sup-auth-subject').value;
+  if (!sub) return;
+  gradeGovernance[sub] = Object.assign({}, gradeGovernance[sub] || { firstEntryAt: Date.now() }, { certifiedByPrincipal: true, supervisorPermitUntil: Date.now() + 3 * 86400000 });
+  saveGovernanceState();
+  alert('🔑 تم تفويض المدير (3 أيام).');
+}
+
+function renderSupervisorDashboard() {
+  const tbody = document.getElementById('supervisor-visits-tbody');
+  if (tbody) {
+    tbody.innerHTML = supervisorVisits.map(function(v) {
+      return '<tr><td>' + v.name + '</td><td>' + v.type + ' (' + v.subject + ')</td><td dir="ltr">' + toEnDigits(v.date) + '</td><td>1</td><td>' + (v.notes || '-') + '</td><td class="no-print"><button type="button" class="btn btn-danger" onclick="deleteSupervisorVisit(' + v.id + ')">حذف</button></td></tr>';
+    }).join('');
+  }
+  const tBody = document.getElementById('supervisor-teachers-tbody');
+  if (tBody) {
+    tBody.innerHTML = allTeachers.map(function(t) {
+      return '<tr><td>' + t.name + '</td><td>' + (t.degree || '-') + '</td><td>' + (t.specialty || '-') + '</td><td>' + (t.subject || '-') + '</td><td>' + toEnDigits(t.lessons_count) + '</td><td>' + t.stage_section + '</td></tr>';
+    }).join('');
+  }
+}
+
+function renderResultsTab() {
+  const q = document.getElementById('res-search-name') ? toEnDigits(document.getElementById('res-search-name').value.trim()) : '';
+  const stg = document.getElementById('res-stage-filter') ? document.getElementById('res-stage-filter').value : 'all';
+  const sec = document.getElementById('res-section-filter') ? document.getElementById('res-section-filter').value : 'all';
+  const statusF = document.getElementById('res-status-filter') ? document.getElementById('res-status-filter').value : 'all';
   const tbody = document.getElementById('final-results-tbody');
-  const summaryBox = document.getElementById('results-summary-content');
-  if (!tbody || !summaryBox) return;
+  if (!tbody) return;
 
-  let passedCount = 0;
-  let ikmalCount = 0;
-  let failedCount = 0;
-
+  let p = 0, ik = 0, f = 0;
   const filtered = allStudents.filter(function(st) {
-    const matchName = !nameFilter || st.full_name.includes(nameFilter) || toEnDigits(st.reg_number || '').includes(nameFilter);
-    const matchStage = stageFilter === 'all' || st.stage === stageFilter;
-    const matchSec = sectionFilter === 'all' || st.section === sectionFilter;
-    if (!matchName || !matchStage || !matchSec) return false;
-
+    if (!(!q || st.full_name.includes(q) || toEnDigits(st.reg_number || '').includes(q))) return false;
+    if (!(stg === 'all' || st.stage === stg) || !(sec === 'all' || st.section === sec)) return false;
     const res = getStudentOverallResult(st);
-    if (res.statusText.startsWith('ناجح')) passedCount++;
-    else if (res.statusText.startsWith('مكمل')) ikmalCount++;
-    else if (res.statusText.startsWith('راسب')) failedCount++;
-
-    if (statusFilter === 'ناجح') return res.statusText.startsWith('ناجح');
-    if (statusFilter === 'مكمل') return res.statusText.startsWith('مكمل');
-    if (statusFilter === 'راسب') return res.statusText.startsWith('راسب');
+    if (res.statusText.startsWith('ناجح')) p++;
+    else if (res.statusText.startsWith('مكمل')) ik++;
+    else if (res.statusText.startsWith('راسب')) f++;
+    if (statusF !== 'all' && !res.statusText.startsWith(statusF)) return false;
     return true;
   });
 
-  const totalEvaluated = passedCount + ikmalCount + failedCount;
-  const passRate = totalEvaluated > 0 ? toEnDigits(((passedCount / totalEvaluated) * 100).toFixed(1)) : '0.0';
-
-  summaryBox.innerHTML =
-    '<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1;"><span>إجمالي الطلاب:</span><strong dir="ltr">' + toEnDigits(filtered.length) + '</strong></div>' +
-    '<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1; color:#16a34a;"><span>✅ الناجحون (الدور الأول):</span><strong dir="ltr">' + toEnDigits(passedCount) + '</strong></div>' +
-    '<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1; color:#d97706;"><span>⚠️ المكملون:</span><strong dir="ltr">' + toEnDigits(ikmalCount) + '</strong></div>' +
-    '<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1; color:#dc2626;"><span>❌ الراسبون:</span><strong dir="ltr">' + toEnDigits(failedCount) + '</strong></div>' +
-    '<div style="display:flex; justify-content:space-between; padding:6px 0; font-size:15px; color:#1e3a8a;"><span>📈 نسبة النجاح العامة:</span><strong dir="ltr">' + passRate + '%</strong></div>';
+  const sumBox = document.getElementById('results-summary-content');
+  if (sumBox) {
+    sumBox.innerHTML = '<div>الإجمالي: <strong>' + toEnDigits(filtered.length) + '</strong> | ناجح: <strong style="color:green;">' + toEnDigits(p) + '</strong> | مكمل: <strong style="color:orange;">' + toEnDigits(ik) + '</strong> | راسب: <strong style="color:red;">' + toEnDigits(f) + '</strong></div>';
+  }
 
   tbody.innerHTML = filtered.map(function(st) {
     const res = getStudentOverallResult(st);
-    return '<tr>' +
-      '<td dir="ltr" style="text-align:right;"><strong>' + (toEnDigits(st.reg_number) || '-') + '</strong></td>' +
-      '<td><strong>' + st.full_name + '</strong></td>' +
-      '<td>' + st.stage + ' - شعبة (' + st.section + ')</td>' +
-      '<td class="grade-col" dir="ltr" style="text-align:right;"><strong>' + toEnDigits(res.total) + '</strong></td>' +
-      '<td class="grade-col" dir="ltr" style="text-align:right;"><strong>' + toEnDigits(res.avg) + '%</strong></td>' +
-      '<td><span style="color:' + res.badgeColor + '; font-weight:bold;">' + res.statusText + '</span></td>' +
-      '<td class="no-print"><button type="button" class="btn btn-primary" onclick="openOfficialReportCard(' + st.id + ')">🪪 عرض وطباعة البطاقة الرسمية</button></td>' +
-    '</tr>';
+    return '<tr><td dir="ltr">' + (toEnDigits(st.reg_number) || '-') + '</td><td><strong>' + st.full_name + '</strong></td><td>' + st.stage + ' - ' + st.section + '</td><td dir="ltr">' + toEnDigits(res.total) + '</td><td dir="ltr">' + toEnDigits(res.avg) + '%</td><td style="color:' + res.badgeColor + '; font-weight:bold;">' + res.statusText + '</td><td class="no-print"><button type="button" class="btn btn-primary" onclick="openOfficialReportCard(' + st.id + ')">🪪 البطاقة الرسمية</button></td></tr>';
   }).join('');
 }
 
 function openOfficialReportCard(studentId) {
   const st = allStudents.find(function(s) { return s.id == studentId; });
   if (!st) return;
-
   const schoolName = (document.getElementById('school-name-display').innerText || '').replace('🏫 ', '').trim();
   const principalName = localStorage.getItem('principal_name') || 'مدير المدرسة';
-  const currentYear = new Date().getFullYear();
+  const subs = Array.from(new Set([...allSubjects.filter(function(s) { return s.stage_name === st.stage; }).map(function(s) { return s.subject_name; }), ...Object.keys(st.grades || {})]));
+  if (!subs.length) subs.push('التربية الإسلامية', 'اللغة العربية', 'الرياضيات', 'الفيزياء');
 
-  const stageSubjectNames = allSubjects.filter(function(s) { return s.stage_name === st.stage; }).map(function(s) { return s.subject_name; });
-  const allDisplaySubjects = Array.from(new Set([...stageSubjectNames, ...Object.keys(st.detailed_grades || {}), ...Object.keys(st.grades || {})]));
-  if (allDisplaySubjects.length === 0) {
-    allDisplaySubjects.push('التربية الإسلامية', 'اللغة العربية', 'اللغة الإنكليزية', 'الاجتماعيات', 'الرياضيات', 'الأحياء', 'الكيمياء', 'الفيزياء', 'الحاسوب');
-  }
-
-  let rowsHtml = '';
-  let grandTotal = 0;
-  let failedD1 = [];
-  let failedD2 = [];
-
-  allDisplaySubjects.forEach(function(subName) {
-    const rec = (st.detailed_grades && st.detailed_grades[subName]) ? st.detailed_grades[subName] : {};
+  let total = 0, failed = [];
+  const rows = subs.map(function(sub) {
+    const rec = (st.detailed_grades && st.detailed_grades[sub]) ? st.detailed_grades[sub] : {};
     const calc = computeIraqiSubjectRecord(rec);
-    const fallbackGrade = (st.grades && st.grades[subName] !== undefined) ? Number(toEnDigits(st.grades[subName])) : 0;
-    const finalD1 = calc.final_grade || fallbackGrade;
-    const afterIkmal = calc.needs_ikmal && calc.after_ikmal ? calc.after_ikmal : '';
-    const effective = afterIkmal ? Number(afterIkmal) : finalD1;
+    const d1 = calc.final_grade || (st.grades && st.grades[sub] ? Number(toEnDigits(st.grades[sub])) : 0);
+    if (d1 > 0) total += d1;
+    if (d1 > 0 && d1 < 50) failed.push(sub);
+    return '<tr><td>' + sub + '</td><td dir="ltr">' + (calc.term1_avg || '-') + '</td><td dir="ltr">' + (calc.midyear || '-') + '</td><td dir="ltr">' + (calc.term2_avg || '-') + '</td><td dir="ltr">' + (calc.saee || '-') + '</td><td dir="ltr">' + (calc.final_exam || '-') + '</td><td dir="ltr"><strong>' + (d1 || '-') + '</strong></td><td dir="ltr">' + (calc.needs_ikmal ? (calc.ikmal_exam || '-') : '-') + '</td><td dir="ltr">' + (calc.needs_ikmal && calc.after_ikmal ? calc.after_ikmal : '-') + '</td></tr>';
+  }).join('');
 
-    if (effective > 0) grandTotal += effective;
-    if (finalD1 > 0 && finalD1 < 50) failedD1.push(subName);
-    if (effective > 0 && effective < 50) failedD2.push(subName);
-
-    rowsHtml += '<tr>' +
-      '<td style="font-weight:bold; background:#fef9c3;">' + subName + '</td>' +
-      '<td dir="ltr">' + (calc.term1_avg ? toEnDigits(calc.term1_avg) : '-') + '</td>' +
-      '<td dir="ltr">' + (calc.midyear ? toEnDigits(calc.midyear) : '-') + '</td>' +
-      '<td dir="ltr">' + (calc.term2_avg ? toEnDigits(calc.term2_avg) : '-') + '</td>' +
-      '<td dir="ltr" style="font-weight:bold;">' + (calc.saee ? toEnDigits(calc.saee) : '-') + '</td>' +
-      '<td dir="ltr">' + (calc.final_exam ? toEnDigits(calc.final_exam) : '-') + '</td>' +
-      '<td dir="ltr" style="font-weight:bold; color:#1d4ed8;">' + (finalD1 ? toEnDigits(finalD1) : '-') + '</td>' +
-      '<td dir="ltr">' + (calc.needs_ikmal ? (calc.ikmal_exam ? toEnDigits(calc.ikmal_exam) : '-') : '-') + '</td>' +
-      '<td dir="ltr" style="font-weight:bold; color:#15803d;">' + (afterIkmal ? toEnDigits(afterIkmal) : '-') + '</td>' +
-    '</tr>';
-  });
-
-  const isPassedD1 = failedD1.length === 0;
-  const d1ResultText = isPassedD1 ? 'ناجح (الدور الأول)' : (failedD1.length <= 2 ? 'مكمل بـ (' + failedD1.join('، ') + ')' : 'راسب');
-  const d2ResultText = failedD2.length === 0 ? 'ناجح (الدور الثاني)' : 'راسب';
-  const resultSummaryHtml = isPassedD1
-    ? '<div style="margin-top:14px; border:1px solid #1e3a8a; padding:10px; border-radius:6px; background:#ffffff; text-align:center;"><strong>النتيجة النهائية:</strong> <span style="color:#16a34a; font-weight:bold; font-size:15px;">' + d1ResultText + '</span></div>'
-    : '<div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-top:14px; border:1px solid #1e3a8a; padding:10px; border-radius:6px; background:#ffffff;">' +
-        '<div><strong>نتيجة الدور الأول:</strong> <span style="color:#d97706; font-weight:bold;">' + d1ResultText + '</span></div>' +
-        '<div><strong>نتيجة الدور الثاني:</strong> <span style="color:#15803d; font-weight:bold;">' + d2ResultText + '</span></div>' +
-      '</div>';
+  const resHtml = failed.length === 0
+    ? '<div style="margin-top:10px; text-align:center; font-weight:bold; color:green;">النتيجة النهائية: ناجح (الدور الأول)</div>'
+    : '<div style="margin-top:10px; text-align:center; font-weight:bold; color:orange;">نتيجة الدور الأول: مكمل بـ (' + failed.join('، ') + ')</div>';
 
   const container = document.getElementById('official-report-card-container');
   document.getElementById('results-list-wrapper').style.display = 'none';
   container.style.display = 'block';
-  container.innerHTML =
-    '<div class="no-print" style="margin-bottom:10px; display:flex; gap:8px;">' +
-      '<button type="button" class="btn btn-dark" onclick="closeOfficialReportCard()">🔙 العودة (Esc)</button>' +
-      '<button type="button" class="btn btn-primary" onclick="window.print()">🖨️ طباعة</button>' +
-    '</div>' +
-    '<div class="iraqi-card">' +
-      '<div style="text-align:center; background:#1e3a8a; color:white; padding:8px; border-radius:6px; margin-bottom:12px;">' +
-        '<h2 style="margin:0;">بطاقة الدرجات النهائية للعام الدراسي (' + toEnDigits(currentYear - 1) + ' - ' + toEnDigits(currentYear) + ')</h2>' +
-      '</div>' +
-      '<div class="iraqi-card-header">' +
-        '<div>' +
-          '<p style="margin:4px 0;"><strong>اسم الطالب:</strong> ' + st.full_name + '</p>' +
-          '<p style="margin:4px 0;"><strong>صفه وشعبته:</strong> ' + st.stage + ' — شعبة (' + st.section + ')</p>' +
-          '<p style="margin:4px 0;"><strong>رقم القيد:</strong> <span dir="ltr">' + (toEnDigits(st.reg_number) || '-') + '</span></p>' +
-        '</div>' +
-        '<div style="text-align:center;"><div style="font-size:28px;">🇮🇶</div><strong style="color:#1e3a8a;">وزارة التربية العراقية</strong></div>' +
-        '<div style="text-align:left;"><p style="margin:4px 0;"><strong>إدارة المدرسة:</strong></p><p style="margin:4px 0; color:#1e3a8a; font-weight:bold;">' + schoolName + '</p></div>' +
-      '</div>' +
-      '<table class="iraqi-table" style="width:100%;">' +
-        '<thead><tr><th>الدروس</th><th>معدل ف1</th><th>نصف السنة</th><th>معدل ف2</th><th>السعي السنوي</th><th>أخير السنة</th><th>الدرجة النهائية</th><th>الإكمال</th><th>بعد الإكمال</th></tr></thead>' +
-        '<tbody>' + rowsHtml + '<tr style="background:#fef08a; font-weight:bold;"><td>المجموع الكلي</td><td colspan="8" dir="ltr" style="font-size:16px; color:#1e3a8a;">' + toEnDigits(grandTotal) + '</td></tr></tbody>' +
-      '</table>' +
-      resultSummaryHtml +
-      '<div style="display:flex; justify-content:space-between; margin-top:24px; padding-top:10px; font-weight:bold;">' +
-        '<span>توقيع ولي الأمر (ف1): ...................</span>' +
-        '<span>توقيع ولي الأمر (نصف السنة): ...................</span>' +
-        '<span>مدير المدرسة: ' + principalName + '</span>' +
-      '</div>' +
-    '</div>';
+  container.innerHTML = '<div class="no-print" style="margin-bottom:10px;"><button type="button" class="btn btn-dark" onclick="closeOfficialReportCard()">🔙 عودة</button> <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ طباعة</button></div><div class="iraqi-card"><h2 style="text-align:center;">بطاقة الدرجات النهائية — ' + schoolName + '</h2><p><strong>الطالب:</strong> ' + st.full_name + ' | <strong>الصف:</strong> ' + st.stage + ' (' + st.section + ') | <strong>رقم القيد:</strong> ' + (toEnDigits(st.reg_number) || '-') + '</p><table class="iraqi-table" style="width:100%; margin-top:10px;"><thead><tr><th>الدروس</th><th>معدل ف1</th><th>نصف السنة</th><th>معدل ف2</th><th>السعي</th><th>أخير السنة</th><th>النهائية</th><th>الإكمال</th><th>بعد الإكمال</th></tr></thead><tbody>' + rows + '<tr><td><strong>المجموع</strong></td><td colspan="8" dir="ltr"><strong>' + toEnDigits(total) + '</strong></td></tr></tbody></table>' + resHtml + '<p style="margin-top:20px;"><strong>مدير المدرسة:</strong> ' + principalName + '</p></div>';
 }
 
 function closeOfficialReportCard() {
@@ -1716,19 +1666,15 @@ function handleDirectGalleryPick(input, slotNum) {
     const reader = new FileReader();
     reader.onload = function(e) {
       portalBranding['img' + slotNum] = e.target.result;
-      const previewEl = document.getElementById('preview-set-img-' + slotNum);
-      if (previewEl) previewEl.src = e.target.result;
+      const prev = document.getElementById('preview-set-img-' + slotNum);
+      if (prev) prev.src = e.target.result;
     };
     reader.readAsDataURL(input.files[0]);
   }
 }
 
 function renderSettingsTab() {
-  const setVal = function(id, val) {
-    const el = document.getElementById(id);
-    if (el) el.value = val || '';
-  };
-
+  const setVal = function(id, v) { const el = document.getElementById(id); if (el) el.value = v || ''; };
   setVal('set-admin-user', authCredentials.adminUser);
   setVal('set-admin-pass', authCredentials.adminPass);
   setVal('set-principal-user', authCredentials.principalUser);
@@ -1737,69 +1683,43 @@ function renderSettingsTab() {
   setVal('set-supervisor-pass', authCredentials.supervisorPass);
   setVal('set-ad-title', portalBranding.adTitle);
   setVal('set-ad-text', portalBranding.adText);
-
-  ['1', '2', '3'].forEach(function(num) {
-    const prev = document.getElementById('preview-set-img-' + num);
-    if (prev) prev.src = portalBranding['img' + num] || '';
-  });
+  ['1', '2', '3'].forEach(function(n) { const p = document.getElementById('preview-set-img-' + n); if (p) p.src = portalBranding['img' + n] || ''; });
 
   const linksTbody = document.getElementById('portal-links-tbody');
   if (linksTbody) {
-    const baseUrl = window.location.origin + window.location.pathname;
-    const portals = [
-      { name: '🏫 بوابة المدرسة (المدير والمدرسين)', desc: 'الواجهة العامة للكادر التدريسي ومدير المدرسة فقط', url: baseUrl },
-      { name: '👨‍👩‍👦 بوابة أولياء الأمور والطلاب', desc: 'واجهة معزولة لعرض الدرجات والحضور فقط بدون ملاحظات داخلية', url: baseUrl + '?portal=parent' },
-      { name: '📋 بوابة الإشراف التربوي', desc: 'واجهة خاصة بالمشرف الإداري ومشرفي المواد', url: baseUrl + '?portal=supervisor' },
-      { name: '🛡️ بوابة الآدمن السرية (مخفية)', desc: 'لا تظهر لأي مستخدم عام — مخصصة للآدمن فقط', url: baseUrl + '?portal=admin' }
+    const base = window.location.origin + window.location.pathname;
+    const list = [
+      { name: '🏫 بوابة المدرسة', desc: 'المدير والمدرسون', url: base },
+      { name: '👨‍👩‍👦 بوابة أولياء الأمور', desc: 'نتائج وحضور الطالب', url: base + '?portal=parent' },
+      { name: '📋 بوابة الإشراف', desc: 'المشرفون التربويون', url: base + '?portal=supervisor' },
+      { name: '🛡️ بوابة الآدمن السرية', desc: 'مخفية عن العامة', url: base + '?portal=admin' }
     ];
-    linksTbody.innerHTML = portals.map(function(p) {
-      return '<tr>' +
-        '<td><strong>' + p.name + '</strong></td>' +
-        '<td style="font-size:12px; color:#475569;">' + p.desc + '</td>' +
-        '<td dir="ltr" style="font-size:12px; color:#1d4ed8;">' + p.url + '</td>' +
-        '<td><button type="button" class="btn btn-blue" onclick="copyPortalUrl(\'' + p.url + '\')">📋 نسخ الرابط</button></td>' +
-      '</tr>';
+    linksTbody.innerHTML = list.map(function(p) {
+      return '<tr><td><strong>' + p.name + '</strong></td><td>' + p.desc + '</td><td dir="ltr">' + p.url + '</td><td><button type="button" class="btn btn-blue" onclick="copyPortalUrl(\'' + p.url + '\')">📋 نسخ</button></td></tr>';
     }).join('');
   }
 
   const permTbody = document.getElementById('role-permissions-tbody');
   if (permTbody) {
-    const tabsList = ['students-tab', 'teachers-tab', 'sections-tab', 'subjects-tab', 'teacher-field-tab', 'principal-tab', 'supervisor-tab', 'results-tab'];
-    const roles = [
-      { key: 'principal', label: '👔 مدير المدرسة' },
-      { key: 'supervisor', label: '📋 المشرف التربوي' },
-      { key: 'teacher', label: '👨‍🏫 المدرس' }
-    ];
+    const tabs = ['students-tab', 'teachers-tab', 'sections-tab', 'subjects-tab', 'teacher-field-tab', 'principal-tab', 'supervisor-tab', 'results-tab'];
+    const roles = [{ key: 'principal', label: '👔 المدير' }, { key: 'supervisor', label: '📋 المشرف' }, { key: 'teacher', label: '👨‍🏫 المدرس' }];
     permTbody.innerHTML = roles.map(function(r) {
       const allowed = rolePermissions[r.key] || [];
-      const cells = tabsList.map(function(t) {
-        return '<td><input type="checkbox" class="perm-cb" data-role="' + r.key + '" data-tab="' + t + '" ' + (allowed.includes(t) ? 'checked' : '') + '></td>';
-      }).join('');
-      return '<tr><td><strong>' + r.label + '</strong></td>' + cells + '</tr>';
+      return '<tr><td><strong>' + r.label + '</strong></td>' + tabs.map(function(t) { return '<td><input type="checkbox" class="perm-cb" data-role="' + r.key + '" data-tab="' + t + '" ' + (allowed.includes(t) ? 'checked' : '') + '></td>'; }).join('') + '</tr>';
     }).join('');
   }
 
   const tpTbody = document.getElementById('teachers-passwords-tbody');
   if (tpTbody) {
-    const teacherPasswords = JSON.parse(localStorage.getItem('teacher_passwords') || '{}');
+    const passes = JSON.parse(localStorage.getItem('teacher_passwords') || '{}');
     tpTbody.innerHTML = allTeachers.map(function(t) {
-      const curPass = teacherPasswords[t.username] || '1111';
-      return '<tr>' +
-        '<td><strong>' + t.name + '</strong></td>' +
-        '<td>' + (t.subject || '-') + '</td>' +
-        '<td dir="ltr">' + t.username + '</td>' +
-        '<td><input type="text" dir="ltr" value="' + curPass + '" style="width:120px;" onchange="updateSingleTeacherPassword(\'' + t.username + '\', this.value)"></td>' +
-      '</tr>';
+      return '<tr><td>' + t.name + '</td><td>' + (t.subject || '-') + '</td><td dir="ltr">' + t.username + '</td><td><input type="text" dir="ltr" value="' + (passes[t.username] || '1111') + '" onchange="updateSingleTeacherPassword(\'' + t.username + '\', this.value)"></td></tr>';
     }).join('');
   }
 }
 
 function copyPortalUrl(url) {
-  navigator.clipboard.writeText(url).then(function() {
-    alert('✅ تم نسخ الرابط بنجاح!');
-  }).catch(function() {
-    prompt('انسخ الرابط:', url);
-  });
+  navigator.clipboard.writeText(url).then(function() { alert('✅ تم نسخ الرابط'); }).catch(function() { prompt('انسخ الرابط:', url); });
 }
 
 function saveCredentialsSettings() {
@@ -1812,23 +1732,21 @@ function saveCredentialsSettings() {
     supervisorPass: document.getElementById('set-supervisor-pass').value.trim() || '5555'
   };
   localStorage.setItem('auth_credentials', JSON.stringify(authCredentials));
-  alert('✅ تم حفظ بيانات الدخول الجديدة بنجاح.');
+  alert('✅ تم حفظ بيانات الدخول');
 }
 
 function savePermissionsMatrix() {
   const updated = { principal: [], supervisor: [], teacher: [] };
-  document.querySelectorAll('.perm-cb:checked').forEach(function(cb) {
-    updated[cb.dataset.role].push(cb.dataset.tab);
-  });
+  document.querySelectorAll('.perm-cb:checked').forEach(function(cb) { updated[cb.dataset.role].push(cb.dataset.tab); });
   rolePermissions = updated;
   localStorage.setItem('role_permissions', JSON.stringify(rolePermissions));
-  alert('✅ تم حفظ مصفوفة الصلاحيات بنجاح.');
+  alert('✅ تم حفظ الصلاحيات');
 }
 
-function updateSingleTeacherPassword(username, newPass) {
-  const teacherPasswords = JSON.parse(localStorage.getItem('teacher_passwords') || '{}');
-  teacherPasswords[username] = newPass.trim() || '1111';
-  localStorage.setItem('teacher_passwords', JSON.stringify(teacherPasswords));
+function updateSingleTeacherPassword(u, p) {
+  const passes = JSON.parse(localStorage.getItem('teacher_passwords') || '{}');
+  passes[u] = p.trim() || '1111';
+  localStorage.setItem('teacher_passwords', JSON.stringify(passes));
 }
 
 function savePortalBrandingSettings() {
@@ -1836,59 +1754,34 @@ function savePortalBrandingSettings() {
   portalBranding.adText = document.getElementById('set-ad-text').value.trim() || portalBranding.adText;
   localStorage.setItem('portal_branding', JSON.stringify(portalBranding));
   applyPortalBrandingUI();
-  alert('🎨 تم تحديث صور المدرسة ولوحة الإعلانات بنجاح.');
+  alert('🎨 تم التحديث بنجاح');
 }
 
 function getActiveTableElement() {
   if (currentActiveTab === 'students-tab') return document.getElementById('students-table');
-  if (currentActiveTab === 'sections-tab') {
-    const secView = document.getElementById('section-students-view');
-    if (secView && secView.style.display !== 'none') return document.getElementById('audit-table');
-    return document.getElementById('left-sections-tab');
-  }
-  if (currentActiveTab === 'subjects-tab') {
-    const visibleSub = Array.from(document.querySelectorAll('.subject-subview')).find(function(el) { return el.style.display !== 'none'; });
-    return visibleSub ? (visibleSub.querySelector('table') || visibleSub) : document.getElementById('subjects-summary-table');
-  }
-  if (currentActiveTab === 'teacher-field-tab') {
-    const visibleTf = Array.from(document.querySelectorAll('.tf-subview')).find(function(el) { return el.style.display !== 'none'; });
-    return visibleTf ? (visibleTf.querySelector('table') || visibleTf) : document.getElementById('tf-gradebook-container');
-  }
+  if (currentActiveTab === 'teachers-tab') return document.getElementById('teachers-cards-container');
+  if (currentActiveTab === 'sections-tab') return document.getElementById('audit-table');
+  if (currentActiveTab === 'subjects-tab') return document.getElementById('subjects-summary-table');
+  if (currentActiveTab === 'teacher-field-tab') return document.getElementById('tf-gradebook-container');
   if (currentActiveTab === 'principal-tab') return document.getElementById('principal-grades-audit-table');
   if (currentActiveTab === 'supervisor-tab') return document.getElementById('supervisor-visits-table');
-  if (currentActiveTab === 'results-tab') {
-    const cardContainer = document.getElementById('official-report-card-container');
-    if (cardContainer && cardContainer.style.display !== 'none') return cardContainer;
-    return document.getElementById('final-results-table');
-  }
-  return document.getElementById('teachers-cards-container');
+  return document.getElementById('final-results-table');
 }
 
 function exportCurrentTable(format) {
-  const element = getActiveTableElement();
-  if (!element) return;
-  const baseName = 'كشف_المدرسة_' + new Date().toISOString().split('T')[0];
-
-  if (format === 'excel') {
-    if (!window.XLSX) return alert('مكتبة Excel قيد التحميل');
-    const wb = XLSX.utils.table_to_book(element, { sheet: 'النتائج' });
-    XLSX.writeFile(wb, baseName + '.xlsx');
+  const el = getActiveTableElement();
+  if (!el) return;
+  const name = 'كشف_المدرسة_' + new Date().toISOString().split('T')[0];
+  if (format === 'excel' && window.XLSX) {
+    XLSX.writeFile(XLSX.utils.table_to_book(el, { sheet: 'النتائج' }), name + '.xlsx');
   } else if (format === 'word') {
-    const htmlContent = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" dir="rtl"><head><meta charset="utf-8"></head><body>' + element.outerHTML + '</body></html>';
-    const blob = new Blob(['\ufeff', htmlContent], { type: 'application/msword' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = baseName + '.doc';
-    link.click();
-  } else if (format === 'pdf') {
-    if (!window.html2pdf) return alert('مكتبة PDF قيد التحميل');
-    html2pdf().set({
-      margin: 8,
-      filename: baseName + '.pdf',
-      image: { type: 'jpeg', quality: 0.98 },
-      html2canvas: { scale: 2 },
-      jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
-    }).from(element).save();
+    const blob = new Blob(['\ufeff<html dir="rtl"><body>' + el.outerHTML + '</body></html>'], { type: 'application/msword' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name + '.doc';
+    a.click();
+  } else if (format === 'pdf' && window.html2pdf) {
+    html2pdf().from(el).save(name + '.pdf');
   }
 }
 
