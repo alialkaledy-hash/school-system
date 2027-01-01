@@ -1,5 +1,5 @@
 // ========================================================
-// 1. إعدادات الاتصال وأسماء الجداول (عدلها لتطابق مشروعك القديم)
+// 1. إعدادات الاتصال وأسماء الجداول
 // ========================================================
 const SUPABASE_URL = 'ضع_رابط_مشروعك_هنا';
 const SUPABASE_KEY = 'ضع_مفتاح_ANON_KEY_هنا';
@@ -11,6 +11,8 @@ let supabaseClient = null;
 let allStudents = [];
 let allTeachers = [];
 let allSubjects = [];
+let allHolidays = JSON.parse(localStorage.getItem('school_holidays') || '[]');
+let masterWeeklySchedule = JSON.parse(localStorage.getItem('school_weekly_schedule') || '{}');
 let currentActiveTab = 'students-tab';
 let undoStack = [];
 let redoStack = [];
@@ -41,9 +43,21 @@ function switchTab(tabId, btnElement) {
   if (rightEl) rightEl.classList.add('active');
   if (leftEl) leftEl.classList.add('active');
 
-  if (tabId === 'teacher-field-tab') {
-    renderTeacherField();
-  }
+  if (tabId === 'teacher-field-tab') renderTeacherField();
+  if (tabId === 'subjects-tab') renderSubjectsSummary();
+}
+
+function switchSubjectSubView(viewName) {
+  document.querySelectorAll('.subject-subview').forEach(el => el.style.display = 'none');
+  const target = document.getElementById('subview-' + viewName);
+  if (target) target.style.display = 'block';
+}
+
+function switchTfSubView(viewName) {
+  document.querySelectorAll('.tf-subview').forEach(el => el.style.display = 'none');
+  const target = document.getElementById('tf-subview-' + viewName);
+  if (target) target.style.display = 'block';
+  renderTeacherField();
 }
 
 function editSchoolName() {
@@ -82,6 +96,17 @@ function previewImage(input, previewId) {
   }
 }
 
+function getGradeBadgeFromScore(score) {
+  const val = Number(score);
+  if (isNaN(val)) return '-';
+  if (val < 50) return '<span style="color:#dc2626; font-weight:bold;">راسب / مكمل</span>';
+  if (val >= 90) return '<span style="color:#16a34a; font-weight:bold;">امتياز</span>';
+  if (val >= 80) return '<span style="color:#0284c7; font-weight:bold;">جيد جداً</span>';
+  if (val >= 70) return '<span style="color:#2563eb; font-weight:bold;">جيد</span>';
+  if (val >= 60) return '<span style="color:#d97706; font-weight:bold;">متوسط</span>';
+  return '<span style="color:#475569; font-weight:bold;">مقبول</span>';
+}
+
 function calculateStudentGradeEvaluation(gradesObj) {
   if (!gradesObj || Object.keys(gradesObj).length === 0) return 'لا توجد درجات';
   const values = Object.values(gradesObj).map(Number).filter(n => !isNaN(n));
@@ -108,8 +133,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('school-name-display').innerText = '🏫 ' + savedSchool;
   }
 
+  const attDateInput = document.getElementById('tf-attendance-date');
+  if (attDateInput) {
+    attDateInput.value = new Date().toISOString().split('T')[0];
+  }
+
   updateDefaultAvatar('student');
   updateDefaultAvatar('teacher');
+  renderHolidays();
 
   try {
     if (window.supabase && SUPABASE_URL.startsWith('http')) {
@@ -164,7 +195,9 @@ async function refreshAllData() {
       gender: s.gender || 'ذكر',
       status: s.status || 'مستمر بالدراسة',
       behavior: s.behavior || 'لم يُقيّم بعد',
-      notes: s.notes || ''
+      notes: s.notes || '',
+      detailed_grades: s.detailed_grades || {},
+      attendance_log: s.attendance_log || {}
     }));
 
     allTeachers = (tcRes.data || []).map(t => ({
@@ -186,7 +219,7 @@ function renderAllViews() {
   renderStudentsTable();
   renderAuditTable();
   renderTeachersList();
-  renderGradesTable();
+  renderSubjectsSummary();
   renderTeacherField();
 }
 
@@ -274,7 +307,7 @@ async function saveStudent() {
       const idx = allStudents.findIndex(s => s.id == id);
       if (idx !== -1) allStudents[idx] = { ...allStudents[idx], ...payload };
     } else {
-      allStudents.unshift({ id: Date.now(), ...payload, grades: {} });
+      allStudents.unshift({ id: Date.now(), ...payload, grades: {}, detailed_grades: {}, attendance_log: {} });
     }
     saveToLocalFallback();
     renderAllViews();
@@ -382,7 +415,7 @@ function renderStudentsTable() {
 function filterStudentsTable() { renderStudentsTable(); }
 
 // ========================================================
-// 6. إدارة الشعب والمراحل (الدرجات لكل المواد + التقديرات + الملاحظات)
+// 6. إدارة الشعب والمراحل
 // ========================================================
 function renderAuditTable() {
   const nameFilter = document.getElementById('audit-student-name').value.trim();
@@ -434,36 +467,28 @@ function renderAuditTable() {
 }
 
 // ========================================================
-// 7. إدارة الملاك والمدرسين + تحديد جميع المراحل وجميع الشعب
+// 7. إدارة الملاك والمدرسين
 // ========================================================
 function toggleAllStages(masterCb) {
-  document.querySelectorAll('.stage-cb').forEach(cb => {
-    cb.checked = masterCb.checked;
-  });
+  document.querySelectorAll('.stage-cb').forEach(cb => cb.checked = masterCb.checked);
   toggleSections();
 }
 
 function toggleAllSections(masterCb) {
-  document.querySelectorAll('.section-cb').forEach(cb => {
-    cb.checked = masterCb.checked;
-  });
+  document.querySelectorAll('.section-cb').forEach(cb => cb.checked = masterCb.checked);
 }
 
 function syncAllSectionsCheckbox() {
   const allSecCbs = Array.from(document.querySelectorAll('.section-cb'));
   const allSecMaster = document.getElementById('select-all-sections');
-  if (allSecMaster) {
-    allSecMaster.checked = allSecCbs.length > 0 && allSecCbs.every(c => c.checked);
-  }
+  if (allSecMaster) allSecMaster.checked = allSecCbs.length > 0 && allSecCbs.every(c => c.checked);
 }
 
 function toggleSections() {
   const allStageCbs = Array.from(document.querySelectorAll('.stage-cb'));
   const checked = allStageCbs.filter(c => c.checked);
   const allStagesMaster = document.getElementById('select-all-stages');
-  if (allStagesMaster) {
-    allStagesMaster.checked = allStageCbs.length > 0 && checked.length === allStageCbs.length;
-  }
+  if (allStagesMaster) allStagesMaster.checked = allStageCbs.length > 0 && checked.length === allStageCbs.length;
 
   const container = document.getElementById('sections-container');
   container.style.display = checked.length > 0 ? 'block' : 'none';
@@ -648,106 +673,307 @@ function renderTeachersList() {
 }
 
 function filterTeachersList() { renderTeachersList(); }
-
 // ========================================================
-// 8. المواد الدراسية والدرجات
+// 8. المواد الدراسية والجدول الأسبوعي والامتحانات
 // ========================================================
 function populateDropdowns() {
   const teacherSelect = document.getElementById('new-subject-teacher');
-  teacherSelect.innerHTML = '';
-  allTeachers.forEach(t => {
-    teacherSelect.innerHTML += `<option value="${t.username}">${t.name} (${t.subject || ''})</option>`;
-  });
+  if (teacherSelect) {
+    teacherSelect.innerHTML = '';
+    allTeachers.forEach(t => {
+      teacherSelect.innerHTML += `<option value="${t.username}">${t.name} (${t.subject || ''})</option>`;
+    });
+  }
 
   const tfRoleSelect = document.getElementById('tf-viewer-role');
   const currentTfRole = tfRoleSelect ? tfRoleSelect.value : 'admin';
   if (tfRoleSelect) {
-    tfRoleSelect.innerHTML = `<option value="admin">مدير المدرسة (عرض جميع درجات الطلاب)</option>`;
+    tfRoleSelect.innerHTML = `<option value="admin">مدير المدرسة (صلاحية كاملة لجميع المواد)</option>`;
     allTeachers.forEach(t => {
       tfRoleSelect.innerHTML += `<option value="${t.username}">الأستاذ: ${t.name} (مادة: ${t.subject || 'غير محددة'})</option>`;
     });
     tfRoleSelect.value = currentTfRole;
   }
 
-  const subSelect = document.getElementById('filter-grade-subject');
-  subSelect.innerHTML = '';
-  if (allSubjects.length === 0) {
-    subSelect.innerHTML = `<option value="">لا توجد مواد مضافة بعد</option>`;
-  } else {
-    allSubjects.forEach(sub => {
-      subSelect.innerHTML += `<option value="${sub.subject_name}">${sub.subject_name} (${sub.stage_name})</option>`;
-    });
+  const tfSubSelect = document.getElementById('tf-selected-subject');
+  if (tfSubSelect) {
+    const prevSub = tfSubSelect.value;
+    tfSubSelect.innerHTML = '';
+    const uniqueSubNames = Array.from(new Set(allSubjects.map(s => s.subject_name)));
+    if (uniqueSubNames.length === 0) {
+      tfSubSelect.innerHTML = `<option value="المادة العامة">المادة العامة (أضف مواد من تبويب 4)</option>`;
+    } else {
+      uniqueSubNames.forEach(name => {
+        tfSubSelect.innerHTML += `<option value="${name}">${name}</option>`;
+      });
+      if (prevSub && uniqueSubNames.includes(prevSub)) tfSubSelect.value = prevSub;
+    }
   }
 }
 
 async function addSubject() {
   const name = document.getElementById('new-subject-name').value.trim();
   const stage = document.getElementById('new-subject-stage').value;
+  const weeklyLessons = parseInt(document.getElementById('new-subject-weekly-lessons').value) || 3;
   const teacherUser = document.getElementById('new-subject-teacher').value;
 
   if (!name) return alert('أدخل اسم المادة الدراسية');
+  const newSub = {
+    subject_name: name,
+    stage_name: stage,
+    weekly_lessons: weeklyLessons,
+    teacher_username: teacherUser
+  };
+
   if (supabaseClient) {
-    await supabaseClient.from(SUBJECTS_TABLE).insert([{ subject_name: name, stage_name: stage, teacher_username: teacherUser }]);
+    await supabaseClient.from(SUBJECTS_TABLE).insert([newSub]);
     await refreshAllData();
   } else {
-    allSubjects.push({ id: Date.now(), subject_name: name, stage_name: stage, teacher_username: teacherUser });
+    allSubjects.push({ id: Date.now(), ...newSub });
     saveToLocalFallback();
     renderAllViews();
   }
   document.getElementById('new-subject-name').value = '';
+  switchSubjectSubView('subjects-list');
 }
 
-function renderGradesTable() {
-  const selectedSubject = document.getElementById('filter-grade-subject').value;
-  const stageFilter = document.getElementById('filter-grade-stage').value;
-  const sectionFilter = document.getElementById('filter-grade-section').value;
-  const tbody = document.getElementById('grades-tbody');
+async function deleteSubject(id) {
+  if (!confirm('هل تريد حذف هذه المادة الدراسية؟')) return;
+  if (supabaseClient) {
+    await supabaseClient.from(SUBJECTS_TABLE).delete().eq('id', id);
+    await refreshAllData();
+  } else {
+    allSubjects = allSubjects.filter(s => s.id != id);
+    saveToLocalFallback();
+    renderAllViews();
+  }
+}
+
+function renderSubjectsSummary() {
+  const tbody = document.getElementById('subjects-summary-tbody');
+  const statsBar = document.getElementById('subjects-stats-bar');
+  if (!tbody || !statsBar) return;
+
+  const activeSectionsSet = new Set(allStudents.map(s => `${s.stage}-${s.section}`));
+  statsBar.innerHTML = `
+    <span class="stat-badge" style="background:#1e293b;">إجمالي المواد المدخلة: ${allSubjects.length} مادة</span>
+    <span class="stat-badge">عدد الشعب المدخلة بالمدرسة: ${activeSectionsSet.size} شعبة</span>
+  `;
+
   tbody.innerHTML = '';
+  allSubjects.forEach(sub => {
+    const teacher = allTeachers.find(t => t.username === sub.teacher_username);
+    const teacherName = teacher ? teacher.name : (sub.teacher_username || 'غير محدد');
+    const stageSections = Array.from(new Set(allStudents.filter(s => s.stage === sub.stage_name).map(s => s.section)));
+    const secText = stageSections.length > 0 ? `(${stageSections.length}) شعب: ${stageSections.join('، ')}` : 'لا يوجد طلاب مسجلين';
 
-  if (!selectedSubject) return;
-
-  const filteredStudents = allStudents.filter(st => {
-    const matchStage = stageFilter === 'all' || st.stage === stageFilter;
-    const matchSec = sectionFilter === 'all' || st.section === sectionFilter;
-    return matchStage && matchSec;
-  });
-
-  filteredStudents.forEach(st => {
-    const currentGrade = (st.grades && st.grades[selectedSubject] !== undefined) ? st.grades[selectedSubject] : '';
     tbody.innerHTML += `
       <tr>
-        <td><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
-        <td>${st.stage}</td>
-        <td>${st.section}</td>
-        <td><strong>${selectedSubject}</strong></td>
-        <td class="grade-col">
-          <input type="number" min="0" max="100" value="${currentGrade}" 
-                 style="width:80px; text-align:center; font-weight:bold;"
-                 onchange="updateStudentGrade(${st.id}, '${selectedSubject}', this.value)">
+        <td><strong>${sub.subject_name}</strong></td>
+        <td>${sub.stage_name}</td>
+        <td>${teacherName}</td>
+        <td>${sub.weekly_lessons || 3} حصص</td>
+        <td>${secText}</td>
+        <td class="no-print">
+          <button type="button" class="btn btn-danger" onclick="deleteSubject(${sub.id})">حذف</button>
         </td>
       </tr>
     `;
   });
 }
 
-async function updateStudentGrade(studentId, subjectName, newGrade) {
-  const st = allStudents.find(s => s.id == studentId);
-  if (!st) return;
-  const updatedGrades = { ...(st.grades || {}), [subjectName]: Number(newGrade) };
-  st.grades = updatedGrades;
-  if (supabaseClient) {
-    await supabaseClient.from(STUDENTS_TABLE).update({ grades: updatedGrades }).eq('id', studentId);
-  } else {
-    saveToLocalFallback();
+function addHoliday() {
+  const dateVal = document.getElementById('holiday-date').value;
+  const nameVal = document.getElementById('holiday-name').value.trim();
+  if (!dateVal || !nameVal) return alert('يرجى تحديد تاريخ العطلة واسم المناسبة');
+
+  allHolidays.push({ date: dateVal, name: nameVal });
+  localStorage.setItem('school_holidays', JSON.stringify(allHolidays));
+  document.getElementById('holiday-date').value = '';
+  document.getElementById('holiday-name').value = '';
+  renderHolidays();
+}
+
+function removeHoliday(idx) {
+  allHolidays.splice(idx, 1);
+  localStorage.setItem('school_holidays', JSON.stringify(allHolidays));
+  renderHolidays();
+}
+
+function renderHolidays() {
+  const container = document.getElementById('holidays-list-tags');
+  if (!container) return;
+  container.innerHTML = '';
+  allHolidays.forEach((h, idx) => {
+    container.innerHTML += `
+      <span style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:3px 8px; border-radius:12px; font-size:12px; display:inline-flex; align-items:center; gap:5px;">
+        ${h.date} (${h.name})
+        <b style="cursor:pointer; color:#dc2626;" onclick="removeHoliday(${idx})">×</b>
+      </span>
+    `;
+  });
+}
+
+function generateWeeklySchedule() {
+  const targetStage = document.getElementById('sched-stage').value;
+  const targetSection = document.getElementById('sched-section').value;
+  const days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'];
+  const periodsPerDay = 6;
+
+  const teacherBusyMap = {};
+  const stages = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'];
+  const sections = ['أ', 'ب', 'ج', 'د'];
+
+  stages.forEach(stg => {
+    const stageSubjects = allSubjects.filter(s => s.stage_name === stg);
+    if (stageSubjects.length === 0) return;
+
+    sections.forEach(sec => {
+      const classKey = `${stg}-${sec}`;
+      const grid = Array.from({ length: days.length }, () => Array(periodsPerDay).fill(null));
+
+      let lessonPool = [];
+      stageSubjects.forEach(sub => {
+        const count = parseInt(sub.weekly_lessons) || 3;
+        for (let i = 0; i < count; i++) lessonPool.push(sub);
+      });
+
+      lessonPool.forEach(sub => {
+        let placed = false;
+        const dayOrder = [0, 1, 2, 3, 4].sort((a, b) => {
+          const countA = grid[a].filter(cell => cell && cell.subject_name === sub.subject_name).length;
+          const countB = grid[b].filter(cell => cell && cell.subject_name === sub.subject_name).length;
+          return countA - countB;
+        });
+
+        for (let d of dayOrder) {
+          if (placed) break;
+          for (let p = 0; p < periodsPerDay; p++) {
+            const busyKey = `${d}-${p}-${sub.teacher_username}`;
+            if (!grid[d][p] && !teacherBusyMap[busyKey]) {
+              const tObj = allTeachers.find(t => t.username === sub.teacher_username);
+              grid[d][p] = {
+                subject_name: sub.subject_name,
+                teacher_name: tObj ? tObj.name : 'أستاذ المادة'
+              };
+              teacherBusyMap[busyKey] = classKey;
+              placed = true;
+              break;
+            }
+          }
+        }
+      });
+
+      masterWeeklySchedule[classKey] = grid;
+    });
+  });
+
+  localStorage.setItem('school_weekly_schedule', JSON.stringify(masterWeeklySchedule));
+  renderWeeklyScheduleView(targetStage, targetSection);
+  switchSubjectSubView('weekly-schedule');
+}
+
+function renderWeeklyScheduleView(stage, section) {
+  const days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'];
+  const classKey = `${stage}-${section}`;
+  const grid = masterWeeklySchedule[classKey];
+
+  const header = document.getElementById('weekly-schedule-header');
+  header.innerHTML = `<span class="stat-badge" style="background:#1e293b;">الجدول الأسبوعي المنتظم: المرحلة (${stage}) - شعبة (${section}) — خالٍ من تضارب المدرسين</span>`;
+
+  const tbody = document.getElementById('weekly-schedule-tbody');
+  tbody.innerHTML = '';
+
+  if (!grid) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;">لا توجد مواد مدخلة لهذه المرحلة بعد.</td></tr>`;
+    return;
   }
-  renderStudentsTable();
-  renderAuditTable();
-  renderTeacherField();
+
+  days.forEach((dayName, dIdx) => {
+    let rowHtml = `<tr><td><strong>${dayName}</strong></td>`;
+    for (let p = 0; p < 6; p++) {
+      const cell = grid[dIdx][p];
+      if (cell) {
+        rowHtml += `<td><strong>${cell.subject_name}</strong><br><small style="color:#2563eb;">${cell.teacher_name}</small></td>`;
+      } else {
+        rowHtml += `<td style="color:#94a3b8;">فراغ / نشاط</td>`;
+      }
+    }
+    rowHtml += `</tr>`;
+    tbody.innerHTML += rowHtml;
+  });
+}
+
+function generateExamSchedule() {
+  const examType = document.getElementById('exam-type').value;
+  const stage = document.getElementById('exam-stage').value;
+  const startDateStr = document.getElementById('exam-start-date').value;
+
+  if (!startDateStr) return alert('يرجى تحديد تاريخ بدء الامتحانات');
+
+  const stageSubjects = allSubjects.filter(s => s.stage_name === stage);
+  if (stageSubjects.length === 0) return alert('لا توجد مواد مدخلة لهذه المرحلة لتكوين جدول امتحانات لها');
+
+  const arabicDays = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  let currentDate = new Date(startDateStr);
+
+  const header = document.getElementById('exam-schedule-header');
+  header.innerHTML = `<span class="stat-badge" style="background:#1e293b;">جدول امتحانات (${examType}) — المرحلة: ${stage}</span>`;
+
+  const tbody = document.getElementById('exam-schedule-tbody');
+  tbody.innerHTML = '';
+
+  stageSubjects.forEach((sub, idx) => {
+    while (true) {
+      const dayOfWeek = currentDate.getDay();
+      const isoDate = currentDate.toISOString().split('T')[0];
+      const isHoliday = allHolidays.some(h => h.date === isoDate);
+      if (dayOfWeek !== 5 && dayOfWeek !== 6 && !isHoliday) break;
+      currentDate.setDate(currentDate.getDate() + 1);
+    }
+
+    const dayName = arabicDays[currentDate.getDay()];
+    const formattedDate = currentDate.toISOString().split('T')[0];
+
+    tbody.innerHTML += `
+      <tr>
+        <td>${idx + 1}</td>
+        <td><strong>${dayName}</strong></td>
+        <td>${formattedDate}</td>
+        <td><strong>${sub.subject_name}</strong></td>
+        <td>${stage}</td>
+        <td>يبدأ الامتحان الساعة 8:30 صباحاً</td>
+      </tr>
+    `;
+
+    currentDate.setDate(currentDate.getDate() + 1);
+  });
+
+  switchSubjectSubView('exam-schedule');
 }
 
 // ========================================================
-// 9. تبويب حقل المدرس (البحث بالنطاق + صلاحية عرض الدرجات + تقييم السلوك)
+// 9. تبويب حقل المدرس (سجل الدرجات التفصيلي + الحضور اليومي الفعلي + السلوك)
 // ========================================================
+function handleTfRoleChange() {
+  const role = document.getElementById('tf-viewer-role').value;
+  const adminSubBox = document.getElementById('tf-admin-subject-box');
+  if (adminSubBox) {
+    adminSubBox.style.display = (role === 'admin') ? 'block' : 'none';
+  }
+  renderTeacherField();
+}
+
+function getActiveSubjectForTeacherField() {
+  const role = document.getElementById('tf-viewer-role').value;
+  if (role !== 'admin') {
+    const t = allTeachers.find(x => x.username === role);
+    return t && t.subject ? t.subject : 'المادة العامة';
+  }
+  const sel = document.getElementById('tf-selected-subject');
+  return sel && sel.value ? sel.value : 'المادة العامة';
+}
+
 async function updateStudentBehavior(studentId, newBehavior) {
   const st = allStudents.find(s => s.id == studentId);
   if (!st) return;
@@ -761,11 +987,73 @@ async function updateStudentBehavior(studentId, newBehavior) {
   renderAuditTable();
 }
 
+async function updateDetailedGrade(studentId, subjectName, fieldKey, val) {
+  const st = allStudents.find(s => s.id == studentId);
+  if (!st) return;
+
+  if (!st.detailed_grades) st.detailed_grades = {};
+  if (!st.detailed_grades[subjectName]) {
+    st.detailed_grades[subjectName] = { daily: 0, weekly: 0, monthly: 0, midyear: 0, saee: 0, final: 0 };
+  }
+
+  st.detailed_grades[subjectName][fieldKey] = Number(val) || 0;
+  const d = st.detailed_grades[subjectName];
+
+  if (['daily', 'weekly', 'monthly', 'midyear'].includes(fieldKey)) {
+    const preSum = (Number(d.daily) || 0) + (Number(d.weekly) || 0) + (Number(d.monthly) || 0) + (Number(d.midyear) || 0);
+    d.saee = Math.round(preSum / 4);
+  }
+
+  const totalScore = (Number(d.saee) || 0) + (Number(d.final) || 0);
+  const finalPercentage = d.final > 0 ? Math.round(totalScore / 2) : (Number(d.saee) || 0);
+
+  st.grades = { ...(st.grades || {}), [subjectName]: finalPercentage };
+
+  if (supabaseClient) {
+    await supabaseClient.from(STUDENTS_TABLE).update({
+      detailed_grades: st.detailed_grades,
+      grades: st.grades
+    }).eq('id', studentId);
+  } else {
+    saveToLocalFallback();
+  }
+
+  renderTeacherField();
+  renderStudentsTable();
+  renderAuditTable();
+}
+
+async function updateDailyAttendanceRecord(studentId, dateStr, statusVal, noteVal) {
+  const st = allStudents.find(s => s.id == studentId);
+  if (!st) return;
+
+  if (!st.attendance_log) st.attendance_log = {};
+  const existing = st.attendance_log[dateStr] || { status: 'حاضر', note: '' };
+  st.attendance_log[dateStr] = {
+    status: statusVal !== null ? statusVal : existing.status,
+    note: noteVal !== null ? noteVal : existing.note
+  };
+
+  st.attendance = st.attendance_log[dateStr].status;
+
+  if (supabaseClient) {
+    await supabaseClient.from(STUDENTS_TABLE).update({
+      attendance_log: st.attendance_log,
+      attendance: st.attendance
+    }).eq('id', studentId);
+  } else {
+    saveToLocalFallback();
+  }
+
+  renderStudentsTable();
+}
+
 function renderTeacherField() {
   const viewerRoleEl = document.getElementById('tf-viewer-role');
   const stageFilterEl = document.getElementById('tf-stage-filter');
   const sectionFilterEl = document.getElementById('tf-section-filter');
   const searchInputEl = document.getElementById('tf-student-search');
+  const dateInputEl = document.getElementById('tf-attendance-date');
 
   if (!viewerRoleEl || !stageFilterEl || !sectionFilterEl) return;
 
@@ -773,12 +1061,24 @@ function renderTeacherField() {
   const stageFilter = stageFilterEl.value;
   const sectionFilter = sectionFilterEl.value;
   const searchQuery = searchInputEl ? searchInputEl.value.trim() : '';
+  const activeSubject = getActiveSubjectForTeacherField();
+  const selectedDate = dateInputEl && dateInputEl.value ? dateInputEl.value : new Date().toISOString().split('T')[0];
 
-  let teacherObj = null;
-  let teacherSubject = '';
-  if (viewerRole !== 'admin') {
-    teacherObj = allTeachers.find(t => t.username === viewerRole);
-    teacherSubject = teacherObj ? (teacherObj.subject || '') : '';
+  const dayNoteEl = document.getElementById('tf-day-status-note');
+  if (dayNoteEl) {
+    const dObj = new Date(selectedDate);
+    const dayIdx = dObj.getDay();
+    const holidayMatch = allHolidays.find(h => h.date === selectedDate);
+    if (dayIdx === 5 || dayIdx === 6) {
+      dayNoteEl.style.color = '#dc2626';
+      dayNoteEl.innerText = '⚠️ تنبيه: هذا اليوم عطلة نهاية الأسبوع (الجمعة/السبت)';
+    } else if (holidayMatch) {
+      dayNoteEl.style.color = '#d97706';
+      dayNoteEl.innerText = `⚠️ تنبيه: هذا اليوم عطلة رسمية (${holidayMatch.name})`;
+    } else {
+      dayNoteEl.style.color = '#16a34a';
+      dayNoteEl.innerText = '✅ يوم دوام فعلي منتظم';
+    }
   }
 
   const scopeStudents = allStudents.filter(st => {
@@ -792,9 +1092,7 @@ function renderTeacherField() {
   scopeStudents.forEach(st => {
     miniTbody.innerHTML += `
       <tr>
-        <td style="padding: 6px 10px; font-size: 13px;">
-          <span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span>
-        </td>
+        <td style="padding: 6px 10px; font-size: 13px;"><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
         <td style="padding: 6px 10px; font-size: 12px;">${st.stage} - ${st.section}</td>
       </tr>
     `;
@@ -804,18 +1102,16 @@ function renderTeacherField() {
 
   const headerInfo = document.getElementById('tf-header-info');
   const scopeLabel = `${stageFilter === 'all' ? 'جميع المراحل' : 'المرحلة: ' + stageFilter} | ${sectionFilter === 'all' ? 'جميع الشعب' : 'شعبة: ' + sectionFilter}`;
-  const permLabel = viewerRole === 'admin' ? 'صلاحية مدير المدرسة (جميع الدرجات)' : `صلاحية مدرس المادة (${teacherSubject || 'غير محددة'})`;
   headerInfo.innerHTML = `
     <span class="stat-badge" style="background:#1e293b;">النطاق: ${scopeLabel} (${resultStudents.length} طالب)</span>
-    <span class="stat-badge">${permLabel}</span>
+    <span class="stat-badge">المادة النشطة: ${activeSubject}</span>
   `;
 
   const colHeader = document.getElementById('tf-grades-col-header');
-  colHeader.innerText = viewerRole === 'admin' ? 'جميع درجات الطالب' : `درجة مادة (${teacherSubject || 'المادة'})`;
+  if (colHeader) colHeader.innerText = viewerRole === 'admin' ? 'جميع درجات الطالب' : `درجة مادة (${activeSubject})`;
 
   const resultsTbody = document.getElementById('tf-results-tbody');
   resultsTbody.innerHTML = '';
-
   const behaviors = ['لم يُقيّم بعد', 'ممتاز', 'جيد جداً', 'جيد', 'وسط', 'مقبول', 'سيء', 'أخرى'];
 
   resultStudents.forEach(st => {
@@ -828,10 +1124,10 @@ function renderTeacherField() {
         ? Object.entries(st.grades).map(([k, v]) => `<strong>${k}:</strong> ${v}`).join(' | ')
         : 'لا توجد درجات مسجلة';
     } else {
-      if (teacherSubject && st.grades && st.grades[teacherSubject] !== undefined) {
-        gradesDisplay = `<strong style="color:#16a34a; font-size:15px;">${st.grades[teacherSubject]}</strong>`;
+      if (st.grades && st.grades[activeSubject] !== undefined) {
+        gradesDisplay = `<strong style="color:#16a34a; font-size:15px;">${st.grades[activeSubject]}</strong>`;
       } else {
-        gradesDisplay = '<span style="color:#64748b;">لا توجد درجة لهذه المادة</span>';
+        gradesDisplay = '<span style="color:#64748b;">لا توجد درجة</span>';
       }
     }
 
@@ -853,6 +1149,65 @@ function renderTeacherField() {
       </tr>
     `;
   });
+
+  const detTbody = document.getElementById('tf-detailed-grades-tbody');
+  if (detTbody) {
+    detTbody.innerHTML = '';
+    resultStudents.forEach(st => {
+      const d = (st.detailed_grades && st.detailed_grades[activeSubject])
+        ? st.detailed_grades[activeSubject]
+        : { daily: '', weekly: '', monthly: '', midyear: '', saee: '', final: '' };
+
+      const saeeVal = Number(d.saee) || 0;
+      const finalVal = Number(d.final) || 0;
+      const totalSum = saeeVal + finalVal;
+      const finalAvg = finalVal > 0 ? Math.round(totalSum / 2) : saeeVal;
+      const evalBadge = (saeeVal > 0 || finalVal > 0) ? getGradeBadgeFromScore(finalAvg) : '-';
+
+      detTbody.innerHTML += `
+        <tr>
+          <td><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
+          <td>${st.stage} - ${st.section}</td>
+          <td class="grade-col"><input type="number" min="0" max="100" value="${d.daily}" style="width:55px; text-align:center;" onchange="updateDetailedGrade(${st.id}, '${activeSubject}', 'daily', this.value)"></td>
+          <td class="grade-col"><input type="number" min="0" max="100" value="${d.weekly}" style="width:55px; text-align:center;" onchange="updateDetailedGrade(${st.id}, '${activeSubject}', 'weekly', this.value)"></td>
+          <td class="grade-col"><input type="number" min="0" max="100" value="${d.monthly}" style="width:55px; text-align:center;" onchange="updateDetailedGrade(${st.id}, '${activeSubject}', 'monthly', this.value)"></td>
+          <td class="grade-col"><input type="number" min="0" max="100" value="${d.midyear}" style="width:55px; text-align:center;" onchange="updateDetailedGrade(${st.id}, '${activeSubject}', 'midyear', this.value)"></td>
+          <td class="grade-col"><input type="number" min="0" max="100" value="${d.saee}" style="width:60px; text-align:center; background:#eff6ff; font-weight:bold;" onchange="updateDetailedGrade(${st.id}, '${activeSubject}', 'saee', this.value)"></td>
+          <td class="grade-col"><input type="number" min="0" max="100" value="${d.final}" style="width:60px; text-align:center;" onchange="updateDetailedGrade(${st.id}, '${activeSubject}', 'final', this.value)"></td>
+          <td class="grade-col"><strong>${totalSum}</strong> <small style="color:#64748b;">(معدل: ${finalAvg})</small></td>
+          <td class="grade-col">${evalBadge}</td>
+        </tr>
+      `;
+    });
+  }
+
+  const attTbody = document.getElementById('tf-attendance-tbody');
+  if (attTbody) {
+    attTbody.innerHTML = '';
+    resultStudents.forEach(st => {
+      const logEntry = (st.attendance_log && st.attendance_log[selectedDate])
+        ? st.attendance_log[selectedDate]
+        : { status: 'حاضر', note: '' };
+
+      attTbody.innerHTML += `
+        <tr>
+          <td><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
+          <td>${st.stage} - ${st.section}</td>
+          <td><strong>${selectedDate}</strong></td>
+          <td>
+            <select style="padding: 4px 8px; font-weight: bold;" onchange="updateDailyAttendanceRecord(${st.id}, '${selectedDate}', this.value, null)">
+              <option value="حاضر" ${logEntry.status === 'حاضر' ? 'selected' : ''}>✅ حاضر</option>
+              <option value="غائب" ${logEntry.status === 'غائب' ? 'selected' : ''}>❌ غائب</option>
+              <option value="مجاز" ${logEntry.status === 'مجاز' ? 'selected' : ''}>📝 مجاز</option>
+            </select>
+          </td>
+          <td>
+            <input type="text" value="${logEntry.note || ''}" placeholder="ملاحظة للطالب في هذا اليوم..." style="width: 100%;" onchange="updateDailyAttendanceRecord(${st.id}, '${selectedDate}', null, this.value)">
+          </td>
+        </tr>
+      `;
+    });
+  }
 }
 
 // ========================================================
@@ -861,8 +1216,14 @@ function renderTeacherField() {
 function getActiveTableElement() {
   if (currentActiveTab === 'students-tab') return document.getElementById('students-table');
   if (currentActiveTab === 'sections-tab') return document.getElementById('audit-table');
-  if (currentActiveTab === 'subjects-tab') return document.getElementById('grades-table');
-  if (currentActiveTab === 'teacher-field-tab') return document.getElementById('tf-results-table');
+  if (currentActiveTab === 'subjects-tab') {
+    const visibleSub = Array.from(document.querySelectorAll('.subject-subview')).find(el => el.style.display !== 'none');
+    return visibleSub ? visibleSub.querySelector('table') : document.getElementById('subjects-summary-table');
+  }
+  if (currentActiveTab === 'teacher-field-tab') {
+    const visibleTf = Array.from(document.querySelectorAll('.tf-subview')).find(el => el.style.display !== 'none');
+    return visibleTf ? visibleTf.querySelector('table') : document.getElementById('tf-results-table');
+  }
   return document.getElementById('teachers-cards-container');
 }
 
