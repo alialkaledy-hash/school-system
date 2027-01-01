@@ -13,15 +13,24 @@ let allTeachers = [];
 let allSubjects = [];
 let allHolidays = JSON.parse(localStorage.getItem('school_holidays') || '[]');
 let masterWeeklySchedule = JSON.parse(localStorage.getItem('school_weekly_schedule') || '{}');
+let subjectRubrics = JSON.parse(localStorage.getItem('subject_rubrics') || '{}');
 let currentActiveTab = 'students-tab';
 let selectedAuditStage = null;
 let selectedAuditSection = null;
+
+const DEFAULT_RUBRIC = [
+  { key: 'c1', label: 'نشاط صفي', max: 20 },
+  { key: 'c2', label: 'نشاط صفي', max: 20 },
+  { key: 'c3', label: 'نشاط صفي', max: 20 },
+  { key: 'ext', label: 'نشاط لاصفي', max: 20 },
+  { key: 'beh', label: 'سلوك ومواظبة', max: 20 }
+];
 
 const AVATAR_BOY = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' fill='#dbeafe'/><circle cx='50' cy='38' r='18' fill='#2563eb'/><path d='M20 88 C20 65, 80 65, 80 88' fill='#2563eb'/></svg>");
 const AVATAR_GIRL = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' fill='#fce7f3'/><circle cx='50' cy='38' r='18' fill='#db2777'/><path d='M20 88 C20 65, 80 65, 80 88' fill='#db2777'/></svg>");
 
 // ========================================================
-// 2. دوال الواجهة والتنقل والحسابات العراقية الرسمية
+// 2. دوال الواجهة، تقسيم الشاشة المرن، وشريط التصدير الذكي
 // ========================================================
 function showStatusBanner(msg, isError = false) {
   const bar = document.getElementById('db-status-bar');
@@ -30,6 +39,90 @@ function showStatusBanner(msg, isError = false) {
   bar.style.background = isError ? '#fee2e2' : '#fef3c7';
   bar.style.color = isError ? '#991b1b' : '#92400e';
   bar.innerText = msg;
+}
+
+function setLayoutMode(mode) {
+  const rightBox = document.getElementById('right-panel-box');
+  const leftBox = document.getElementById('left-panel-box');
+  const resizer = document.getElementById('panel-resizer');
+  if (!rightBox || !leftBox) return;
+
+  if (mode === 'split') {
+    rightBox.style.display = 'block';
+    leftBox.style.display = 'block';
+    rightBox.style.width = '38%';
+    rightBox.style.flex = 'none';
+    leftBox.style.flex = '1';
+    if (resizer) resizer.style.display = 'flex';
+  } else if (mode === 'full-left') {
+    rightBox.style.display = 'none';
+    if (resizer) resizer.style.display = 'none';
+    leftBox.style.display = 'block';
+    leftBox.style.width = '100%';
+    leftBox.style.flex = '1';
+  } else if (mode === 'full-right') {
+    leftBox.style.display = 'none';
+    if (resizer) resizer.style.display = 'none';
+    rightBox.style.display = 'block';
+    rightBox.style.width = '100%';
+    rightBox.style.flex = '1';
+  }
+}
+
+function initPanelResizer() {
+  const resizer = document.getElementById('panel-resizer');
+  const rightBox = document.getElementById('right-panel-box');
+  const workspace = document.getElementById('main-workspace');
+  if (!resizer || !rightBox || !workspace) return;
+
+  let isDragging = false;
+
+  resizer.addEventListener('mousedown', (e) => {
+    isDragging = true;
+    resizer.classList.add('active');
+    document.body.style.cursor = 'col-resize';
+    e.preventDefault();
+  });
+
+  document.addEventListener('mousemove', (e) => {
+    if (!isDragging) return;
+    const rect = workspace.getBoundingClientRect();
+    // لأن الاتجاه RTL، اللوحة اليمنى تبدأ من rect.right
+    const newRightWidth = rect.right - e.clientX;
+    const minW = 240;
+    const maxW = rect.width - 280;
+    if (newRightWidth >= minW && newRightWidth <= maxW) {
+      rightBox.style.width = newRightWidth + 'px';
+      rightBox.style.flex = 'none';
+    }
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (isDragging) {
+      isDragging = false;
+      resizer.classList.remove('active');
+      document.body.style.cursor = '';
+    }
+  });
+}
+
+function updateContextualExportBar() {
+  const titleEl = document.getElementById('export-context-title');
+  const noGradesBtn = document.getElementById('btn-print-no-grades');
+  if (!titleEl || !noGradesBtn) return;
+
+  const tabMeta = {
+    'students-tab': { title: '📄 تصدير وطباعة: سجل البطاقة المدرسية للطلاب', hasGrades: true },
+    'teachers-tab': { title: '📄 تصدير وطباعة: كشف الملاك والمدرسين', hasGrades: false },
+    'sections-tab': { title: '📄 تصدير وطباعة: جرد الشعب والمراحل', hasGrades: true },
+    'subjects-tab': { title: '📄 تصدير وطباعة: المواد الدراسية / الجدول الأسبوعي / الامتحانات', hasGrades: false },
+    'teacher-field-tab': { title: '📄 تصدير وطباعة: سجل المدرس المعروض', hasGrades: true },
+    'results-tab': { title: '📄 تصدير وطباعة: النتائج النهائية / بطاقة الدرجات', hasGrades: true }
+  };
+
+  const info = tabMeta[currentActiveTab] || { title: '📄 تصدير وطباعة نتائج البحث', hasGrades: true };
+  titleEl.innerText = info.title;
+  noGradesBtn.style.display = info.hasGrades ? 'inline-flex' : 'none';
 }
 
 function switchTab(tabId, btnElement) {
@@ -42,6 +135,8 @@ function switchTab(tabId, btnElement) {
   const leftEl = document.getElementById('left-' + tabId);
   if (rightEl) rightEl.classList.add('active');
   if (leftEl) leftEl.classList.add('active');
+
+  updateContextualExportBar();
 
   if (tabId === 'sections-tab') showStagesOverview();
   if (tabId === 'subjects-tab') renderSubjectsSummary();
@@ -120,43 +215,80 @@ function previewImage(input, previewId) {
   }
 }
 
-// حساب سجل المادة الواحد وفق النموذج العراقي الرسمي
+// الحصول على مفردات النشاط المخصصة للمادة (أو الافتراضية 20×5 = 100)
+function getRubricForSubject(subjectName) {
+  return subjectRubrics[subjectName] || JSON.parse(JSON.stringify(DEFAULT_RUBRIC));
+}
+
+function customizeSubjectRubric() {
+  const subjectName = getActiveSubjectForTeacherField();
+  const current = getRubricForSubject(subjectName);
+  const updated = [];
+  let sumMax = 0;
+
+  alert(`تخصيص مفردات النشاط لمادة (${subjectName}):\nسيتم سؤالك عن اسم كل خانة ودرجتها العظمى (يفضل أن يكون مجموع الخانات الخمس = 100).`);
+
+  for (let i = 0; i < 5; i++) {
+    const newLabel = prompt(`اسم المفردة رقم (${i + 1}):`, current[i].label);
+    if (newLabel === null) return;
+    const newMaxStr = prompt(`الدرجة العظمى لمفردة (${newLabel || current[i].label}):`, current[i].max);
+    if (newMaxStr === null) return;
+    const maxVal = parseInt(newMaxStr) || 0;
+    sumMax += maxVal;
+    updated.push({
+      key: current[i].key,
+      label: newLabel.trim() || current[i].label,
+      max: maxVal
+    });
+  }
+
+  if (sumMax !== 100) {
+    if (!confirm(`⚠️ تنبيه: مجموع الدرجات العظمى المدخلة هو (${sumMax}) وليس (100). هل تريد حفظها على أي حال؟`)) {
+      return;
+    }
+  }
+
+  subjectRubrics[subjectName] = updated;
+  localStorage.setItem('subject_rubrics', JSON.stringify(subjectRubrics));
+  renderTeacherField();
+}
+
+// حساب سجل المادة الواحد بالكامل (الفصل الأول + نصف السنة + الفصل الثاني المفصل + السعي + النهائي)
 function computeIraqiSubjectRecord(rec) {
   const r = rec || {};
-  // الشهر الأول
-  const m1_c1 = Number(r.m1_c1) || 0;
-  const m1_c2 = Number(r.m1_c2) || 0;
-  const m1_c3 = Number(r.m1_c3) || 0;
-  const m1_ext = Number(r.m1_ext) || 0;
-  const m1_beh = Number(r.m1_beh) || 0;
-  const m1_act_sum = m1_c1 + m1_c2 + m1_c3 + m1_ext + m1_beh; // من 100
-  const m1_writ = Number(r.m1_writ) || 0;
-  const m1_final = (m1_act_sum > 0 || m1_writ > 0) ? Math.round((m1_act_sum + m1_writ) / 2) : 0;
 
-  // الشهر الثاني
-  const m2_c1 = Number(r.m2_c1) || 0;
-  const m2_c2 = Number(r.m2_c2) || 0;
-  const m2_c3 = Number(r.m2_c3) || 0;
-  const m2_ext = Number(r.m2_ext) || 0;
-  const m2_beh = Number(r.m2_beh) || 0;
-  const m2_act_sum = m2_c1 + m2_c2 + m2_c3 + m2_ext + m2_beh; // من 100
-  const m2_writ = Number(r.m2_writ) || 0;
-  const m2_final = (m2_act_sum > 0 || m2_writ > 0) ? Math.round((m2_act_sum + m2_writ) / 2) : 0;
+  // --- الفصل الأول: الشهر الأول ---
+  const t1_m1_act_sum = (Number(r.m1_c1) || 0) + (Number(r.m1_c2) || 0) + (Number(r.m1_c3) || 0) + (Number(r.m1_ext) || 0) + (Number(r.m1_beh) || 0);
+  const t1_m1_writ = Number(r.m1_writ) || 0;
+  const t1_m1_final = (t1_m1_act_sum > 0 || t1_m1_writ > 0) ? Math.round((t1_m1_act_sum + t1_m1_writ) / 2) : 0;
 
-  // معدل الفصل الأول
-  const term1_avg = (m1_final > 0 || m2_final > 0) ? Math.round((m1_final + m2_final) / 2) : 0;
+  // --- الفصل الأول: الشهر الثاني ---
+  const t1_m2_act_sum = (Number(r.m2_c1) || 0) + (Number(r.m2_c2) || 0) + (Number(r.m2_c3) || 0) + (Number(r.m2_ext) || 0) + (Number(r.m2_beh) || 0);
+  const t1_m2_writ = Number(r.m2_writ) || 0;
+  const t1_m2_final = (t1_m2_act_sum > 0 || t1_m2_writ > 0) ? Math.round((t1_m2_act_sum + t1_m2_writ) / 2) : 0;
+
+  // معدل الفصل الأول + نصف السنة
+  const term1_avg = (t1_m1_final > 0 || t1_m2_final > 0) ? Math.round((t1_m1_final + t1_m2_final) / 2) : 0;
   const midyear = Number(r.midyear) || 0;
 
-  // الفصل الثاني (الشهر الأول + الشهر الثاني)
-  const t2_m1 = Number(r.t2_m1) || 0;
-  const t2_m2 = Number(r.t2_m2) || 0;
-  const term2_avg = (t2_m1 > 0 || t2_m2 > 0) ? Math.round((t2_m1 + t2_m2) / 2) : 0;
+  // --- الفصل الثاني (ما بعد نصف السنة): الشهر الأول ---
+  const t2_m1_act_sum = (Number(r.t2_m1_c1) || 0) + (Number(r.t2_m1_c2) || 0) + (Number(r.t2_m1_c3) || 0) + (Number(r.t2_m1_ext) || 0) + (Number(r.t2_m1_beh) || 0);
+  const t2_m1_writ = Number(r.t2_m1_writ) || 0;
+  const t2_m1_final = (t2_m1_act_sum > 0 || t2_m1_writ > 0) ? Math.round((t2_m1_act_sum + t2_m1_writ) / 2) : 0;
 
-  // السعي السنوي = (الفصل الأول + نصف السنة + الفصل الثاني) ÷ 3
+  // --- الفصل الثاني (ما بعد نصف السنة): الشهر الثاني ---
+  const t2_m2_act_sum = (Number(r.t2_m2_c1) || 0) + (Number(r.t2_m2_c2) || 0) + (Number(r.t2_m2_c3) || 0) + (Number(r.t2_m2_ext) || 0) + (Number(r.t2_m2_beh) || 0);
+  const t2_m2_writ = Number(r.t2_m2_writ) || 0;
+  const t2_m2_final = (t2_m2_act_sum > 0 || t2_m2_writ > 0) ? Math.round((t2_m2_act_sum + t2_m2_writ) / 2) : 0;
+
+  // معدل الفصل الثاني
+  const term2_avg = (t2_m1_final > 0 || t2_m2_final > 0) ? Math.round((t2_m1_final + t2_m2_final) / 2) : 0;
+
+  // السعي السنوي = متوسط (معدل الفصل الأول + نصف السنة + معدل الفصل الثاني)
   const saee_parts = [term1_avg, midyear, term2_avg].filter(v => v > 0);
   const saee = saee_parts.length > 0 ? Math.round(saee_parts.reduce((a, b) => a + b, 0) / saee_parts.length) : 0;
 
-  // الامتحان النهائي والدرجة النهائية
+  // الامتحان النهائي (آخر السنة) والدرجة النهائية
   const final_exam = Number(r.final_exam) || 0;
   const final_grade = final_exam > 0 ? Math.round((saee + final_exam) / 2) : saee;
 
@@ -167,9 +299,11 @@ function computeIraqiSubjectRecord(rec) {
   const effective_grade = after_ikmal > 0 ? after_ikmal : final_grade;
 
   return {
-    m1_act_sum, m1_final,
-    m2_act_sum, m2_final,
+    m1_act_sum: t1_m1_act_sum, m1_final: t1_m1_final,
+    m2_act_sum: t1_m2_act_sum, m2_final: t1_m2_final,
     term1_avg, midyear,
+    t2_m1_act_sum, t2_m1_final,
+    t2_m2_act_sum, t2_m2_final,
     term2_avg, saee,
     final_exam, final_grade,
     ikmal_exam, after_ikmal,
@@ -216,6 +350,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     attDateInput.value = new Date().toISOString().split('T')[0];
   }
 
+  initPanelResizer();
+  updateContextualExportBar();
   updateDefaultAvatar('student');
   updateDefaultAvatar('teacher');
   renderHolidays();
@@ -638,7 +774,6 @@ async function transferStudentSection(studentId, newSection) {
     renderAllViews();
   }
 }
-
 // ========================================================
 // 6. إدارة الملاك والمدرسين
 // ========================================================
@@ -843,6 +978,7 @@ function renderTeachersList() {
 }
 
 function filterTeachersList() { renderTeachersList(); }
+
 // ========================================================
 // 7. المواد الدراسية والجدول الأسبوعي والامتحانات
 // ========================================================
@@ -1149,9 +1285,8 @@ function generateExamSchedule() {
 
   switchSubjectSubView('exam-schedule');
 }
-
 // ========================================================
-// 8. تبويب حقل المدرس (سجل الدرجات الرسمي المطابق للنموذج العراقي)
+// 8. تبويب حقل المدرس (التنقل السريع بـ Tab/Enter + الفصل الثاني الكامل)
 // ========================================================
 function handleTfRoleChange() {
   const role = document.getElementById('tf-viewer-role').value;
@@ -1172,6 +1307,21 @@ function getActiveSubjectForTeacherField() {
   return sel && sel.value ? sel.value : 'الاجتماعيات';
 }
 
+function handleGradeKeyNav(event, inputEl) {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    const allInputs = Array.from(document.querySelectorAll('#tf-gradebook-container .grade-mini-input'));
+    const idx = allInputs.indexOf(inputEl);
+    if (idx !== -1) {
+      const nextIdx = event.shiftKey ? idx - 1 : idx + 1;
+      if (nextIdx >= 0 && nextIdx < allInputs.length) {
+        allInputs[nextIdx].focus();
+        allInputs[nextIdx].select();
+      }
+    }
+  }
+}
+
 async function updateStudentBehavior(studentId, newBehavior) {
   const st = allStudents.find(s => s.id == studentId);
   if (!st) return;
@@ -1184,7 +1334,8 @@ async function updateStudentBehavior(studentId, newBehavior) {
   renderStudentsTable();
 }
 
-async function updateIraqiGradeField(studentId, subjectName, fieldKey, val) {
+// تحديث فوري للخلايا المحسوبة في نفس الصف دون فقدان تركيز لوحة المفاتيح (Tab/Enter)
+async function updateIraqiGradeField(studentId, subjectName, fieldKey, val, inputEl) {
   const st = allStudents.find(s => s.id == studentId);
   if (!st) return;
 
@@ -1194,19 +1345,43 @@ async function updateIraqiGradeField(studentId, subjectName, fieldKey, val) {
   st.detailed_grades[subjectName][fieldKey] = val === '' ? '' : Number(val);
   const calc = computeIraqiSubjectRecord(st.detailed_grades[subjectName]);
 
-  // ترحيل الدرجة النهائية المعتمدة تلقائياً إلى سجل الإدارة وبطاقة النتائج
+  // ترحيل الدرجة النهائية المعتمدة تلقائياً
   st.grades = { ...(st.grades || {}), [subjectName]: calc.effective_grade };
 
+  // تحديث الخلايا المحسوبة في نفس الصف فوراً بدون إعادة بناء الجدول
+  const row = inputEl ? inputEl.closest('tr') : null;
+  if (row) {
+    const setCell = (cls, value) => {
+      const cell = row.querySelector('.' + cls);
+      if (cell) cell.innerText = value;
+    };
+    setCell('cell-m1-act', calc.m1_act_sum);
+    setCell('cell-m1-final', calc.m1_final);
+    setCell('cell-m2-act', calc.m2_act_sum);
+    setCell('cell-m2-final', calc.m2_final);
+    setCell('cell-term1-avg', calc.term1_avg);
+
+    setCell('cell-t2-m1-act', calc.t2_m1_act_sum);
+    setCell('cell-t2-m1-final', calc.t2_m1_final);
+    setCell('cell-t2-m2-act', calc.t2_m2_act_sum);
+    setCell('cell-t2-m2-final', calc.t2_m2_final);
+    setCell('cell-term2-avg', calc.term2_avg);
+
+    setCell('cell-saee', calc.saee);
+    setCell('cell-final-grade', calc.final_grade);
+    setCell('cell-after-ikmal', calc.after_ikmal || '-');
+    setCell('cell-total-sum', (calc.saee + (Number(st.detailed_grades[subjectName].final_exam) || 0)));
+  }
+
   if (supabaseClient) {
-    await supabaseClient.from(STUDENTS_TABLE).update({
+    supabaseClient.from(STUDENTS_TABLE).update({
       detailed_grades: st.detailed_grades,
       grades: st.grades
-    }).eq('id', studentId);
+    }).eq('id', studentId).then(() => {});
   } else {
     saveToLocalFallback();
   }
 
-  renderTeacherField();
   renderStudentsTable();
   renderResultsTab();
 }
@@ -1289,74 +1464,133 @@ function renderTeacherField() {
   const scopeLabel = `${stageFilter === 'all' ? 'جميع المراحل' : stageFilter} | ${sectionFilter === 'all' ? 'جميع الشعب' : 'شعبة: ' + sectionFilter}`;
   headerInfo.innerHTML = `
     <span class="stat-badge" style="background:#1e293b;">سجل مادة (${activeSubject}) — النطاق: ${scopeLabel} (${resultStudents.length} طالب)</span>
-    <span class="stat-badge">ترحيل تلقائي لبطاقة الدرجات النهائية</span>
+    <span class="stat-badge">اضغط Tab أو Enter للتنقل السريع بين الخانات</span>
   `;
 
-  // 1. بناء سجل الدرجات الرسمي للمدرس (مطابق للصورة المرفقة)
+  // بناء سجل الدرجات الرسمي بمفرداته القابلة للتعديل
   const gbContainer = document.getElementById('tf-gradebook-container');
+  const rubric = getRubricForSubject(activeSubject);
+  const rubricTotalMax = rubric.reduce((sum, item) => sum + item.max, 0);
+  const rubricHeadersHtml = rubric.map(item => `
+    <th style="cursor:pointer;" onclick="customizeSubjectRubric()" title="اضغط لتعديل الاسم والدرجة">${item.label}<br><span style="color:#b91c1c;">${item.max}</span></th>
+  `).join('');
+
   if (gbContainer) {
     if (termMode === 'term1') {
       let rows = '';
       resultStudents.forEach((st, idx) => {
         const rec = (st.detailed_grades && st.detailed_grades[activeSubject]) ? st.detailed_grades[activeSubject] : {};
         const calc = computeIraqiSubjectRecord(rec);
-        const inp = (key, max) => `<input type="number" min="0" max="${max}" value="${rec[key] !== undefined ? rec[key] : ''}" class="grade-mini-input" onchange="updateIraqiGradeField(${st.id}, '${activeSubject}', '${key}', this.value)">`;
+        const inp = (key, max) => `<td><input type="number" min="0" max="${max}" value="${rec[key] !== undefined ? rec[key] : ''}" class="grade-mini-input" onkeydown="handleGradeKeyNav(event, this)" oninput="updateIraqiGradeField(${st.id}, '${activeSubject}', '${key}', this.value, this)"></td>`;
 
         rows += `
           <tr>
             <td>${idx + 1}</td>
             <td style="text-align:right; font-weight:bold; min-width:160px;"><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
-            <td>${inp('m1_c1', 20)}</td>
-            <td>${inp('m1_c2', 20)}</td>
-            <td>${inp('m1_c3', 20)}</td>
-            <td>${inp('m1_ext', 20)}</td>
-            <td>${inp('m1_beh', 20)}</td>
-            <td class="calc-cell">${calc.m1_act_sum}</td>
-            <td>${inp('m1_writ', 100)}</td>
-            <td class="final-month-cell">${calc.m1_final}</td>
+            ${inp('m1_c1', rubric[0].max)}
+            ${inp('m1_c2', rubric[1].max)}
+            ${inp('m1_c3', rubric[2].max)}
+            ${inp('m1_ext', rubric[3].max)}
+            ${inp('m1_beh', rubric[4].max)}
+            <td class="calc-cell cell-m1-act">${calc.m1_act_sum}</td>
+            ${inp('m1_writ', 100)}
+            <td class="final-month-cell cell-m1-final">${calc.m1_final}</td>
 
-            <td>${inp('m2_c1', 20)}</td>
-            <td>${inp('m2_c2', 20)}</td>
-            <td>${inp('m2_c3', 20)}</td>
-            <td>${inp('m2_ext', 20)}</td>
-            <td>${inp('m2_beh', 20)}</td>
-            <td class="calc-cell">${calc.m2_act_sum}</td>
-            <td>${inp('m2_writ', 100)}</td>
-            <td class="final-month-cell">${calc.m2_final}</td>
+            ${inp('m2_c1', rubric[0].max)}
+            ${inp('m2_c2', rubric[1].max)}
+            ${inp('m2_c3', rubric[2].max)}
+            ${inp('m2_ext', rubric[3].max)}
+            ${inp('m2_beh', rubric[4].max)}
+            <td class="calc-cell cell-m2-act">${calc.m2_act_sum}</td>
+            ${inp('m2_writ', 100)}
+            <td class="final-month-cell cell-m2-final">${calc.m2_final}</td>
 
-            <td class="calc-cell" style="font-size:14px;">${calc.term1_avg}</td>
-            <td>${inp('midyear', 100)}</td>
+            <td class="calc-cell cell-term1-avg">${calc.term1_avg}</td>
+            ${inp('midyear', 100)}
           </tr>
         `;
       });
 
       gbContainer.innerHTML = `
-        <table class="iraqi-table" style="min-width: 1150px;">
+        <table class="iraqi-table" style="min-width: 1180px;">
           <thead>
             <tr>
               <th rowspan="2">ت</th>
               <th rowspan="2">اسم الطالب الثلاثي</th>
-              <th colspan="8">درجة الشهر الأول (الفصل الأول)</th>
-              <th colspan="8">درجة الشهر الثاني (الفصل الأول)</th>
-              <th rowspan="2">درجة الفصل الأول<br>(100)</th>
+              <th colspan="8">درجة الشهر الأول — الفصل الأول (ما قبل نصف السنة)</th>
+              <th colspan="8">درجة الشهر الثاني — الفصل الأول (ما قبل نصف السنة)</th>
+              <th rowspan="2">معدل الفصل الأول<br>(100)</th>
               <th rowspan="2">درجة نصف السنة<br>(100)</th>
             </tr>
             <tr>
-              <th>نشاط صفي<br>20</th>
-              <th>نشاط صفي<br>20</th>
-              <th>نشاط صفي<br>20</th>
-              <th>نشاط لاصفي<br>20</th>
-              <th>سلوك ومواظبة<br>20</th>
-              <th>مجموع النشاط<br>100</th>
+              ${rubricHeadersHtml}
+              <th>مجموع النشاط<br>${rubricTotalMax}</th>
               <th>التحريري<br>100</th>
               <th>النهائية<br>100</th>
 
-              <th>نشاط صفي<br>20</th>
-              <th>نشاط صفي<br>20</th>
-              <th>نشاط صفي<br>20</th>
-              <th>نشاط لاصفي<br>20</th>
-              <th>سلوك ومواظبة<br>20</th>
-              <th>مجموع النشاط<br>100</th>
+              ${rubricHeadersHtml}
+              <th>مجموع النشاط<br>${rubricTotalMax}</th>
+              <th>التحريري<br>100</th>
+              <th>النهائية<br>100</th>
+            </tr>
+          </thead>
+          <tbody>${rows || '<tr><td colspan="20">لا يوجد طلاب في النطاق المحدد</td></tr>'}</tbody>
+        </table>
+      `;
+    } else if (termMode === 'term2') {
+      let rows = '';
+      resultStudents.forEach((st, idx) => {
+        const rec = (st.detailed_grades && st.detailed_grades[activeSubject]) ? st.detailed_grades[activeSubject] : {};
+        const calc = computeIraqiSubjectRecord(rec);
+        const inp = (key, max) => `<td><input type="number" min="0" max="${max}" value="${rec[key] !== undefined ? rec[key] : ''}" class="grade-mini-input" onkeydown="handleGradeKeyNav(event, this)" oninput="updateIraqiGradeField(${st.id}, '${activeSubject}', '${key}', this.value, this)"></td>`;
+
+        rows += `
+          <tr>
+            <td>${idx + 1}</td>
+            <td style="text-align:right; font-weight:bold; min-width:160px;"><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
+            ${inp('t2_m1_c1', rubric[0].max)}
+            ${inp('t2_m1_c2', rubric[1].max)}
+            ${inp('t2_m1_c3', rubric[2].max)}
+            ${inp('t2_m1_ext', rubric[3].max)}
+            ${inp('t2_m1_beh', rubric[4].max)}
+            <td class="calc-cell cell-t2-m1-act">${calc.t2_m1_act_sum}</td>
+            ${inp('t2_m1_writ', 100)}
+            <td class="final-month-cell cell-t2-m1-final">${calc.t2_m1_final}</td>
+
+            ${inp('t2_m2_c1', rubric[0].max)}
+            ${inp('t2_m2_c2', rubric[1].max)}
+            ${inp('t2_m2_c3', rubric[2].max)}
+            ${inp('t2_m2_ext', rubric[3].max)}
+            ${inp('t2_m2_beh', rubric[4].max)}
+            <td class="calc-cell cell-t2-m2-act">${calc.t2_m2_act_sum}</td>
+            ${inp('t2_m2_writ', 100)}
+            <td class="final-month-cell cell-t2-m2-final">${calc.t2_m2_final}</td>
+
+            <td class="calc-cell cell-term2-avg">${calc.term2_avg}</td>
+            <td class="final-month-cell cell-saee">${calc.saee}</td>
+          </tr>
+        `;
+      });
+
+      gbContainer.innerHTML = `
+        <table class="iraqi-table" style="min-width: 1180px;">
+          <thead>
+            <tr>
+              <th rowspan="2">ت</th>
+              <th rowspan="2">اسم الطالب الثلاثي</th>
+              <th colspan="8">درجة الشهر الأول — الفصل الثاني (ما بعد نصف السنة)</th>
+              <th colspan="8">درجة الشهر الثاني — الفصل الثاني (ما بعد نصف السنة)</th>
+              <th rowspan="2">معدل الفصل الثاني<br>(100)</th>
+              <th rowspan="2">السعي السنوي<br>(100)</th>
+            </tr>
+            <tr>
+              ${rubricHeadersHtml}
+              <th>مجموع النشاط<br>${rubricTotalMax}</th>
+              <th>التحريري<br>100</th>
+              <th>النهائية<br>100</th>
+
+              ${rubricHeadersHtml}
+              <th>مجموع النشاط<br>${rubricTotalMax}</th>
               <th>التحريري<br>100</th>
               <th>النهائية<br>100</th>
             </tr>
@@ -1365,50 +1599,48 @@ function renderTeacherField() {
         </table>
       `;
     } else {
-      // الفصل الثاني + السعي السنوي + الامتحان النهائي والإكمال
       let rows = '';
       resultStudents.forEach((st, idx) => {
         const rec = (st.detailed_grades && st.detailed_grades[activeSubject]) ? st.detailed_grades[activeSubject] : {};
         const calc = computeIraqiSubjectRecord(rec);
-        const inp = (key, max) => `<input type="number" min="0" max="${max}" value="${rec[key] !== undefined ? rec[key] : ''}" class="grade-mini-input" style="width:58px !important;" onchange="updateIraqiGradeField(${st.id}, '${activeSubject}', '${key}', this.value)">`;
+        const inp = (key, max) => `<td><input type="number" min="0" max="${max}" value="${rec[key] !== undefined ? rec[key] : ''}" class="grade-mini-input" style="width:58px !important;" onkeydown="handleGradeKeyNav(event, this)" oninput="updateIraqiGradeField(${st.id}, '${activeSubject}', '${key}', this.value, this)"></td>`;
+        const totalSum = calc.saee + (Number(rec.final_exam) || 0);
 
         rows += `
           <tr>
             <td>${idx + 1}</td>
             <td style="text-align:right; font-weight:bold;"><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
-            <td class="calc-cell">${calc.term1_avg}</td>
+            <td class="calc-cell cell-term1-avg">${calc.term1_avg}</td>
             <td class="calc-cell">${calc.midyear}</td>
-            <td>${inp('t2_m1', 100)}</td>
-            <td>${inp('t2_m2', 100)}</td>
-            <td class="calc-cell">${calc.term2_avg}</td>
-            <td class="final-month-cell" style="font-size:14px;">${calc.saee}</td>
-            <td>${inp('final_exam', 100)}</td>
-            <td class="calc-cell" style="font-size:14px;">${calc.final_grade}</td>
-            <td>${inp('ikmal_exam', 100)}</td>
-            <td class="final-month-cell" style="font-size:14px;">${calc.after_ikmal || '-'}</td>
+            <td class="calc-cell cell-term2-avg">${calc.term2_avg}</td>
+            <td class="final-month-cell cell-saee">${calc.saee}</td>
+            ${inp('final_exam', 100)}
+            <td class="calc-cell cell-total-sum">${totalSum}</td>
+            <td class="calc-cell cell-final-grade" style="font-size:14px;">${calc.final_grade}</td>
+            ${inp('ikmal_exam', 100)}
+            <td class="final-month-cell cell-after-ikmal" style="font-size:14px;">${calc.after_ikmal || '-'}</td>
           </tr>
         `;
       });
 
       gbContainer.innerHTML = `
-        <table class="iraqi-table" style="min-width: 950px;">
+        <table class="iraqi-table" style="min-width: 980px;">
           <thead>
             <tr>
               <th>ت</th>
               <th>اسم الطالب الثلاثي</th>
               <th>معدل الفصل الأول</th>
               <th>درجة نصف السنة</th>
-              <th>ف2 - الشهر الأول</th>
-              <th>ف2 - الشهر الثاني</th>
               <th>معدل الفصل الثاني</th>
-              <th>درجة السعي السنوي</th>
-              <th>الامتحان النهائي (د1)</th>
-              <th>الدرجة النهائية</th>
+              <th>السعي السنوي (100)</th>
+              <th>امتحان آخر السنة (د1)</th>
+              <th>المجموع (السعي+النهائي)</th>
+              <th>الدرجة النهائية (100)</th>
               <th>درجة الإكمال (د2)</th>
               <th>الدرجة بعد الإكمال</th>
             </tr>
           </thead>
-          <tbody>${rows || '<tr><td colspan="12">لا يوجد طلاب في النطاق المحدد</td></tr>'}</tbody>
+          <tbody>${rows || '<tr><td colspan="11">لا يوجد طلاب في النطاق المحدد</td></tr>'}</tbody>
         </table>
       `;
     }
@@ -1504,7 +1736,6 @@ function renderResultsTab() {
   let passedCount = 0;
   let ikmalCount = 0;
   let failedCount = 0;
-  let ungradedCount = 0;
 
   const filtered = allStudents.filter(st => {
     const matchName = !nameFilter || st.full_name.includes(nameFilter) || (st.reg_number || '').includes(nameFilter);
@@ -1516,7 +1747,6 @@ function renderResultsTab() {
     if (res.statusText === 'ناجح') passedCount++;
     else if (res.statusText.startsWith('مكمل')) ikmalCount++;
     else if (res.statusText.startsWith('راسب')) failedCount++;
-    else ungradedCount++;
 
     if (statusFilter === 'ناجح') return res.statusText === 'ناجح';
     if (statusFilter === 'مكمل') return res.statusText.startsWith('مكمل');
@@ -1572,7 +1802,6 @@ function openOfficialReportCard(studentId) {
   const principalName = localStorage.getItem('principal_name') || 'مدير المدرسة';
   const currentYear = new Date().getFullYear();
 
-  // تجميع كافة المواد الدراسية الخاصة بصف الطالب + المواد المرصودة له
   const stageSubjectNames = allSubjects.filter(s => s.stage_name === st.stage).map(s => s.subject_name);
   const recordedSubjectNames = Object.keys(st.detailed_grades || {});
   const gradeSubjectNames = Object.keys(st.grades || {});
@@ -1692,18 +1921,22 @@ function closeOfficialReportCard() {
 }
 
 // ========================================================
-// 10. التصدير (PDF / Word / Excel) والطباعة بالخصوصية
+// 10. التصدير الذكي والطباعة لنتائج البحث الظاهرة في التبويب الحالي
 // ========================================================
 function getActiveTableElement() {
   if (currentActiveTab === 'students-tab') return document.getElementById('students-table');
-  if (currentActiveTab === 'sections-tab') return document.getElementById('audit-table');
+  if (currentActiveTab === 'sections-tab') {
+    const secView = document.getElementById('section-students-view');
+    if (secView && secView.style.display !== 'none') return document.getElementById('audit-table');
+    return document.getElementById('left-sections-tab');
+  }
   if (currentActiveTab === 'subjects-tab') {
     const visibleSub = Array.from(document.querySelectorAll('.subject-subview')).find(el => el.style.display !== 'none');
-    return visibleSub ? visibleSub.querySelector('table') : document.getElementById('subjects-summary-table');
+    return visibleSub ? (visibleSub.querySelector('table') || visibleSub) : document.getElementById('subjects-summary-table');
   }
   if (currentActiveTab === 'teacher-field-tab') {
     const visibleTf = Array.from(document.querySelectorAll('.tf-subview')).find(el => el.style.display !== 'none');
-    return visibleTf ? visibleTf.querySelector('table') : document.getElementById('tf-gradebook-container');
+    return visibleTf ? (visibleTf.querySelector('table') || visibleTf) : document.getElementById('tf-gradebook-container');
   }
   if (currentActiveTab === 'results-tab') {
     const cardContainer = document.getElementById('official-report-card-container');
@@ -1717,10 +1950,20 @@ function exportCurrentTable(format) {
   const element = getActiveTableElement();
   if (!element) return;
 
+  const fileNamesMap = {
+    'students-tab': 'قائمة_الطلاب',
+    'teachers-tab': 'كشف_الملاك_والمدرسين',
+    'sections-tab': 'جرد_الشعب_والمراحل',
+    'subjects-tab': 'المواد_والجداول_المدرسية',
+    'teacher-field-tab': 'سجل_المدرس',
+    'results-tab': 'النتائج_النهائية'
+  };
+  const baseName = `${fileNamesMap[currentActiveTab] || 'كشف_المدرسة'}_${new Date().toISOString().split('T')[0]}`;
+
   if (format === 'excel') {
     if (!window.XLSX) return alert('مكتبة Excel قيد التحميل، حاول بعد ثانية');
-    const wb = XLSX.utils.table_to_book(element, { sheet: "القائمة" });
-    XLSX.writeFile(wb, `كشف_المدرسة_${Date.now()}.xlsx`);
+    const wb = XLSX.utils.table_to_book(element, { sheet: "النتائج" });
+    XLSX.writeFile(wb, `${baseName}.xlsx`);
   } 
   else if (format === 'word') {
     const htmlContent = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' dir='rtl'><head><meta charset='utf-8'></head><body>${element.outerHTML}</body></html>`;
@@ -1728,14 +1971,14 @@ function exportCurrentTable(format) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `كشف_المدرسة_${Date.now()}.doc`;
+    link.download = `${baseName}.doc`;
     link.click();
   } 
   else if (format === 'pdf') {
     if (!window.html2pdf) return alert('مكتبة PDF قيد التحميل، حاول بعد ثانية');
     const opt = {
-      margin: 10,
-      filename: `كشف_المدرسة_${Date.now()}.pdf`,
+      margin: 8,
+      filename: `${baseName}.pdf`,
       image: { type: 'jpeg', quality: 0.98 },
       html2canvas: { scale: 2 },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
