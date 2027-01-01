@@ -15,7 +15,7 @@
           <h1 id="school-name-display">🏫 منظومة إدارة المدرسة الذكية</h1>
           <button type="button" class="btn btn-warning" style="padding: 3px 10px; font-size: 12px;" onclick="editSchoolName()">✏️ تعديل اسم المدرسة</button>
         </div>
-        <span id="school-details-display">البطاقة المدرسية للطالب • الملاك والمدرسين • إدارة الشعب والمراحل • المواد الدراسية • حقل المدرس</span>
+        <span id="school-details-display">البطاقة المدرسية للطالب • الملاك والمدرسين • إدارة الشعب والمراحل • المواد الدراسية والجدول الأسبوعي • حقل المدرس</span>
       </div>
     </div>
 
@@ -23,7 +23,7 @@
       <button type="button" class="nav-btn active" onclick="switchTab('students-tab', this)">1. البطاقة المدرسية للطالب</button>
       <button type="button" class="nav-btn" onclick="switchTab('teachers-tab', this)">2. الملاك والمدرسين</button>
       <button type="button" class="nav-btn" onclick="switchTab('sections-tab', this)">3. إدارة الشعب والمراحل</button>
-      <button type="button" class="nav-btn" onclick="switchTab('subjects-tab', this)">4. المواد الدراسية</button>
+      <button type="button" class="nav-btn" onclick="switchTab('subjects-tab', this)">4. المواد الدراسية والجدول الأسبوعي</button>
       <button type="button" class="nav-btn" onclick="switchTab('teacher-field-tab', this)">5. حقل المدرس</button>
     </nav>
   </header>
@@ -279,14 +279,14 @@
         </div>
       </div>
 
-      <!-- [4] أوامر نافذة المواد الدراسية -->
+      <!-- [4] أوامر نافذة المواد الدراسية والجدول الأسبوعي -->
       <div id="right-subjects-tab" class="tab-section">
         <div id="admin-subject-manager" class="card-box">
-          <h3>📚 إضافة مادة دراسية جديدة وربطها بأستاذ</h3>
+          <h3>📚 إضافة مادة دراسية وعدد الحصص</h3>
           <div class="form-grid" style="margin-top: 8px;">
             <div class="form-group">
               <label>اسم المادة:</label>
-              <input type="text" id="new-subject-name" placeholder="مثلاً: الأحياء">
+              <input type="text" id="new-subject-name" placeholder="مثلاً: الرياضيات">
             </div>
             <div class="form-group">
               <label>المرحلة:</label>
@@ -299,8 +299,12 @@
                 <option value="السادس">السادس</option>
               </select>
             </div>
-            <div class="form-group full">
-              <label>الأستاذ المسؤول عن المادة:</label>
+            <div class="form-group">
+              <label>الحصص الأسبوعية المطلوبة:</label>
+              <input type="number" id="new-subject-weekly-lessons" min="1" max="15" value="3">
+            </div>
+            <div class="form-group">
+              <label>الأستاذ المسؤول:</label>
               <select id="new-subject-teacher"></select>
             </div>
           </div>
@@ -308,16 +312,27 @@
         </div>
 
         <div class="card-box">
-          <h3>🎯 فلترة درجات المواد الدراسية</h3>
+          <h3>📅 تحديد أيام العطل والمناسبات</h3>
           <div class="form-grid" style="margin-top: 8px;">
-            <div class="form-group full">
-              <label>اختر المادة الدراسية:</label>
-              <select id="filter-grade-subject" onchange="renderGradesTable()"></select>
+            <div class="form-group">
+              <label>تاريخ العطلة:</label>
+              <input type="date" id="holiday-date">
             </div>
             <div class="form-group">
+              <label>اسم المناسبة / العطلة:</label>
+              <input type="text" id="holiday-name" placeholder="مثلاً: عطلة رسمية">
+            </div>
+          </div>
+          <button type="button" class="btn btn-warning" style="width: 100%; margin-top: 8px; justify-content: center;" onclick="addHoliday()">📌 تثبيت العطلة</button>
+          <div id="holidays-list-tags" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;"></div>
+        </div>
+
+        <div class="card-box">
+          <h3>🗓️ تكوين الجدول الأسبوعي (بدون تضارب)</h3>
+          <div class="form-grid" style="margin-top: 8px;">
+            <div class="form-group">
               <label>المرحلة:</label>
-              <select id="filter-grade-stage" onchange="renderGradesTable()">
-                <option value="all">كل المراحل</option>
+              <select id="sched-stage">
                 <option value="الأول">الأول</option>
                 <option value="الثاني">الثاني</option>
                 <option value="الثالث">الثالث</option>
@@ -328,8 +343,7 @@
             </div>
             <div class="form-group">
               <label>الشعبة:</label>
-              <select id="filter-grade-section" onchange="renderGradesTable()">
-                <option value="all">كل الشعب</option>
+              <select id="sched-section">
                 <option value="أ">شعبة أ</option>
                 <option value="ب">شعبة ب</option>
                 <option value="ج">شعبة ج</option>
@@ -337,19 +351,54 @@
               </select>
             </div>
           </div>
+          <button type="button" class="btn btn-blue" style="width: 100%; margin-top: 8px; justify-content: center;" onclick="generateWeeklySchedule()">⚡ توليد / عرض الجدول الأسبوعي</button>
+        </div>
+
+        <div class="card-box">
+          <h3>📝 تكوين جدول الامتحانات</h3>
+          <div class="form-grid" style="margin-top: 8px;">
+            <div class="form-group">
+              <label>نوع الامتحان:</label>
+              <select id="exam-type">
+                <option value="شهري">امتحانات شهرية</option>
+                <option value="نصف السنة">امتحانات نصف السنة</option>
+                <option value="آخر السنة">امتحانات آخر السنة</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>المرحلة:</label>
+              <select id="exam-stage">
+                <option value="الأول">الأول</option>
+                <option value="الثاني">الثاني</option>
+                <option value="الثالث">الثالث</option>
+                <option value="الرابع">الرابع</option>
+                <option value="الخامس">الخامس</option>
+                <option value="السادس">السادس</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label>تاريخ بدء الامتحانات:</label>
+              <input type="date" id="exam-start-date">
+            </div>
+          </div>
+          <button type="button" class="btn btn-dark" style="width: 100%; margin-top: 8px; justify-content: center;" onclick="generateExamSchedule()">📋 توليد جدول الامتحانات (يتجاوز العطل)</button>
         </div>
       </div>
 
       <!-- [5] أوامر نافذة حقل المدرس -->
       <div id="right-teacher-field-tab" class="tab-section">
         <div class="card-box">
-          <h3>👨‍🏫 حقل المدرس — تحديد النطاق والصلاحية</h3>
+          <h3>👨‍🏫 حقل المدرس — تحديد النطاق والمادة</h3>
           <div class="form-grid" style="margin-top: 8px;">
             <div class="form-group full">
-              <label>صلاحية العرض (المدير يرى كل الدرجات / المدرس يرى مادته فقط):</label>
-              <select id="tf-viewer-role" onchange="renderTeacherField()">
+              <label>صلاحية العرض (المدير يرى الكل / المدرس يرى مادته فقط):</label>
+              <select id="tf-viewer-role" onchange="handleTfRoleChange()">
                 <option value="admin">مدير المدرسة (عرض جميع درجات الطلاب)</option>
               </select>
+            </div>
+            <div class="form-group full" id="tf-admin-subject-box">
+              <label>المادة الدراسية لسجل الدرجات (عند الدخول كمدير):</label>
+              <select id="tf-selected-subject" onchange="renderTeacherField()"></select>
             </div>
             <div class="form-group">
               <label>تحديد المرحلة:</label>
@@ -377,8 +426,17 @@
         </div>
 
         <div class="card-box">
+          <h3>📅 تاريخ سجل الحضور اليومي الفعلي</h3>
+          <div class="form-group" style="margin-top: 6px;">
+            <label>اختر يوم الدوام الفعلي:</label>
+            <input type="date" id="tf-attendance-date" onchange="renderTeacherField()">
+          </div>
+          <small id="tf-day-status-note" style="display:block; margin-top:6px; font-weight:bold;"></small>
+        </div>
+
+        <div class="card-box">
           <h3>📋 قائمة أسماء طلاب النطاق المحدد</h3>
-          <div style="max-height: 220px; overflow-y: auto; border: 1px solid #cbd5e1; border-radius: 6px; margin: 8px 0;">
+          <div style="max-height: 200px; overflow-y: auto; border: 1px solid #cbd5e1; border-radius: 6px; margin: 8px 0;">
             <table style="min-width: 100%;">
               <thead>
                 <tr>
@@ -426,7 +484,7 @@
                 <th>حالة الطالب</th>
                 <th>سلوك الطالب</th>
                 <th>الحضور</th>
-                <th class="grade-col">الدرجات</th>
+                <th class="grade-col">الدرجات النهائية</th>
                 <th>ملاحظات</th>
                 <th class="no-print">إجراءات</th>
               </tr>
@@ -462,41 +520,144 @@
         </div>
       </div>
 
-      <!-- [4] شاشة المواد الدراسية -->
+      <!-- [4] شاشة المواد الدراسية والجدول الأسبوعي -->
       <div id="left-subjects-tab" class="tab-section">
-        <div class="table-wrapper" id="printable-subjects">
-          <table id="grades-table">
-            <thead>
-              <tr>
-                <th>اسم الطالب</th>
-                <th>المرحلة</th>
-                <th>الشعبة</th>
-                <th>المادة الدراسية</th>
-                <th class="grade-col">الدرجة (قابلة للتعديل المباشر)</th>
-              </tr>
-            </thead>
-            <tbody id="grades-tbody"></tbody>
-          </table>
+        <div class="card-box no-print" style="display: flex; gap: 8px; flex-wrap: wrap; background: #e0f2fe;">
+          <button type="button" class="btn btn-primary" onclick="switchSubjectSubView('subjects-list')">📚 المواد والشعب المدخلة</button>
+          <button type="button" class="btn btn-blue" onclick="switchSubjectSubView('weekly-schedule')">🗓️ الجدول الأسبوعي للحصص</button>
+          <button type="button" class="btn btn-dark" onclick="switchSubjectSubView('exam-schedule')">📝 جدول الامتحانات</button>
+        </div>
+
+        <!-- 1. المواد المدخلة وعدد الشعب -->
+        <div id="subview-subjects-list" class="subject-subview">
+          <div id="subjects-stats-bar" class="stats-bar"></div>
+          <div class="table-wrapper">
+            <table id="subjects-summary-table">
+              <thead>
+                <tr>
+                  <th>المادة الدراسية</th>
+                  <th>المرحلة</th>
+                  <th>الأستاذ المسؤول</th>
+                  <th>الحصص الأسبوعية</th>
+                  <th>الشعب المدخلة في المرحلة</th>
+                  <th class="no-print">إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="subjects-summary-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 2. الجدول الأسبوعي المنتظم -->
+        <div id="subview-weekly-schedule" class="subject-subview" style="display: none;">
+          <div id="weekly-schedule-header" class="stats-bar"></div>
+          <div class="table-wrapper">
+            <table id="weekly-schedule-table">
+              <thead>
+                <tr>
+                  <th>اليوم / الحصة</th>
+                  <th>الدرس الأول</th>
+                  <th>الدرس الثاني</th>
+                  <th>الدرس الثالث</th>
+                  <th>الدرس الرابع</th>
+                  <th>الدرس الخامس</th>
+                  <th>الدرس السادس</th>
+                </tr>
+              </thead>
+              <tbody id="weekly-schedule-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 3. جدول الامتحانات -->
+        <div id="subview-exam-schedule" class="subject-subview" style="display: none;">
+          <div id="exam-schedule-header" class="stats-bar"></div>
+          <div class="table-wrapper">
+            <table id="exam-schedule-table">
+              <thead>
+                <tr>
+                  <th>التسلسل</th>
+                  <th>اليوم</th>
+                  <th>التاريخ</th>
+                  <th>المادة الدراسية</th>
+                  <th>المرحلة</th>
+                  <th>ملاحظات</th>
+                </tr>
+              </thead>
+              <tbody id="exam-schedule-tbody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
 
-      <!-- [5] شاشة نتائج حقل المدرس -->
+      <!-- [5] شاشة حقل المدرس -->
       <div id="left-teacher-field-tab" class="tab-section">
+        <div class="card-box no-print" style="display: flex; gap: 8px; flex-wrap: wrap; background: #e0f2fe;">
+          <button type="button" class="btn btn-blue" onclick="switchTfSubView('overview')">👥 نتائج البحث وسلوك الطلاب</button>
+          <button type="button" class="btn btn-primary" onclick="switchTfSubView('grades-book')">📊 سجل الدرجات التفصيلي</button>
+          <button type="button" class="btn btn-warning" onclick="switchTfSubView('attendance-book')">📅 سجل الحضور اليومي والملاحظات</button>
+        </div>
+
         <div id="tf-header-info" class="stats-bar" style="justify-content: space-between; align-items: center;"></div>
-        <div class="table-wrapper" id="printable-teacher-field">
-          <table id="tf-results-table">
-            <thead>
-              <tr>
-                <th>الصورة</th>
-                <th>اسم الطالب (اضغط للانتقال لسجل الطالب)</th>
-                <th>المرحلة</th>
-                <th>الشعبة</th>
-                <th class="grade-col" id="tf-grades-col-header">الدرجات</th>
-                <th>سلوك الطالب (تقييم المدرس)</th>
-              </tr>
-            </thead>
-            <tbody id="tf-results-tbody"></tbody>
-          </table>
+
+        <!-- أ. نتائج البحث وسلوك الطلاب -->
+        <div id="tf-subview-overview" class="tf-subview">
+          <div class="table-wrapper">
+            <table id="tf-results-table">
+              <thead>
+                <tr>
+                  <th>الصورة</th>
+                  <th>اسم الطالب (اضغط للانتقال لسجل الطالب)</th>
+                  <th>المرحلة</th>
+                  <th>الشعبة</th>
+                  <th class="grade-col" id="tf-grades-col-header">الدرجات</th>
+                  <th>سلوك الطالب (تقييم المدرس)</th>
+                </tr>
+              </thead>
+              <tbody id="tf-results-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ب. سجل الدرجات التفصيلي (يومي، أسبوعي، شهري، نصف سنة، سعي سنوي، نهائي) -->
+        <div id="tf-subview-grades-book" class="tf-subview" style="display: none;">
+          <div class="table-wrapper">
+            <table id="tf-detailed-grades-table">
+              <thead>
+                <tr>
+                  <th>اسم الطالب</th>
+                  <th>المرحلة / الشعبة</th>
+                  <th class="grade-col">يومي</th>
+                  <th class="grade-col">أسبوعي</th>
+                  <th class="grade-col">شهري</th>
+                  <th class="grade-col">نصف السنة</th>
+                  <th class="grade-col">السعي السنوي</th>
+                  <th class="grade-col">النهائي</th>
+                  <th class="grade-col">المجموع الكلي</th>
+                  <th class="grade-col">التقدير النهائي</th>
+                </tr>
+              </thead>
+              <tbody id="tf-detailed-grades-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- ج. سجل الحضور اليومي والملاحظات حسب أيام الدوام الفعلية -->
+        <div id="tf-subview-attendance-book" class="tf-subview" style="display: none;">
+          <div class="table-wrapper">
+            <table id="tf-attendance-table">
+              <thead>
+                <tr>
+                  <th>اسم الطالب</th>
+                  <th>المرحلة / الشعبة</th>
+                  <th>تاريخ الدوام الفعلي</th>
+                  <th>حالة الحضور (حاضر / غائب / مجاز)</th>
+                  <th>ملاحظات اليوم للطالب</th>
+                </tr>
+              </thead>
+              <tbody id="tf-attendance-tbody"></tbody>
+            </table>
+          </div>
         </div>
       </div>
 
