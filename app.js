@@ -3,8 +3,8 @@
 // ========================================================
 const SUPABASE_URL = 'ضع_رابط_مشروعك_هنا';
 const SUPABASE_KEY = 'ضع_مفتاح_ANON_KEY_هنا';
-const STUDENTS_TABLE = 'students'; // غيّره إذا كان اسم الجدول القديم مختلفاً
-const TEACHERS_TABLE = 'teachers'; // غيّره إذا كان اسم الجدول القديم مختلفاً
+const STUDENTS_TABLE = 'students';
+const TEACHERS_TABLE = 'teachers';
 const SUBJECTS_TABLE = 'subjects';
 
 let supabaseClient = null;
@@ -19,7 +19,7 @@ const AVATAR_BOY = "data:image/svg+xml;utf8,<svg xmlns='http://w3.org' viewBox='
 const AVATAR_GIRL = "data:image/svg+xml;utf8,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23fce7f3'/><circle cx='50' cy='38' r='18' fill='%23db2777'/><path d='M20 88 C20 65, 80 65, 80 88' fill='%23db2777'/></svg>";
 
 // ========================================================
-// 2. دوال الواجهة والتنقل (تعمل دائماً بدون أي عوائق)
+// 2. دوال الواجهة والتنقل
 // ========================================================
 function showStatusBanner(msg, isError = false) {
   const bar = document.getElementById('db-status-bar');
@@ -40,6 +40,10 @@ function switchTab(tabId, btnElement) {
   const leftEl = document.getElementById('left-' + tabId);
   if (rightEl) rightEl.classList.add('active');
   if (leftEl) leftEl.classList.add('active');
+
+  if (tabId === 'teacher-field-tab') {
+    renderTeacherField();
+  }
 }
 
 function editSchoolName() {
@@ -82,7 +86,6 @@ function previewImage(input, previewId) {
 // 3. التهيئة وتحميل البيانات عند فتح الصفحة
 // ========================================================
 document.addEventListener('DOMContentLoaded', async () => {
-  // استرجاع اسم المدرسة
   const savedSchool = localStorage.getItem('school_name');
   if (savedSchool) {
     document.getElementById('school-name-display').innerText = '🏫 ' + savedSchool;
@@ -91,7 +94,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   updateDefaultAvatar('student');
   updateDefaultAvatar('teacher');
 
-  // محاولة تهيئة Supabase بأمان تام
   try {
     if (window.supabase && SUPABASE_URL.startsWith('http')) {
       supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
@@ -137,7 +139,6 @@ async function refreshAllData() {
       showStatusBanner(`⚠️ خطأ في قراءة جدول الطلاب (${STUDENTS_TABLE}): ${stRes.error.message}`, true);
     }
 
-    // مواءمة أسماء الأعمدة القديمة والجديدة تلقائياً
     allStudents = (stRes.data || []).map(s => ({
       ...s,
       full_name: s.full_name || s.name || s.student_name || 'بدون اسم',
@@ -161,11 +162,12 @@ async function refreshAllData() {
 }
 
 function renderAllViews() {
-  populateRoleAndSubjectDropdowns();
+  populateDropdowns();
   renderStudentsTable();
   renderAuditTable();
   renderTeachersList();
   renderGradesTable();
+  renderTeacherField();
 }
 
 // ========================================================
@@ -255,7 +257,6 @@ async function saveStudent() {
     renderAllViews();
   }
 
-  // الانتقال التلقائي لقيد جديد فور الحفظ
   resetStudentForm();
 }
 
@@ -455,7 +456,6 @@ async function saveTeacher() {
     renderAllViews();
   }
 
-  // الانتقال التلقائي لقيد جديد فور الحفظ
   resetTeacherForm();
 }
 
@@ -548,51 +548,34 @@ function renderTeachersList() {
 function filterTeachersList() { renderTeachersList(); }
 
 // ========================================================
-// 8. المواد الدراسية وصلاحيات المدرسين والدرجات
+// 8. المواد الدراسية والدرجات
 // ========================================================
-function populateRoleAndSubjectDropdowns() {
-  const roleSelect = document.getElementById('current-user-role');
-  const currentVal = roleSelect.value;
-  roleSelect.innerHTML = `<option value="admin">مدير النظام (Admin - صلاحية كاملة)</option>`;
-  allTeachers.forEach(t => {
-    roleSelect.innerHTML += `<option value="${t.username}">الأستاذ: ${t.name} (${t.subject || 'بدون مادة'})</option>`;
-  });
-  if (currentVal) roleSelect.value = currentVal;
-
+function populateDropdowns() {
   const teacherSelect = document.getElementById('new-subject-teacher');
   teacherSelect.innerHTML = '';
   allTeachers.forEach(t => {
     teacherSelect.innerHTML += `<option value="${t.username}">${t.name} (${t.subject || ''})</option>`;
   });
 
-  updateAllowedSubjectsDropdown();
-}
+  const tfRoleSelect = document.getElementById('tf-viewer-role');
+  const currentTfRole = tfRoleSelect ? tfRoleSelect.value : 'admin';
+  if (tfRoleSelect) {
+    tfRoleSelect.innerHTML = `<option value="admin">مدير المدرسة (عرض جميع درجات الطلاب)</option>`;
+    allTeachers.forEach(t => {
+      tfRoleSelect.innerHTML += `<option value="${t.username}">الأستاذ: ${t.name} (مادة: ${t.subject || 'غير محددة'})</option>`;
+    });
+    tfRoleSelect.value = currentTfRole;
+  }
 
-function handleRoleChange() {
-  const role = document.getElementById('current-user-role').value;
-  document.getElementById('admin-subject-manager').style.display = (role === 'admin') ? 'block' : 'none';
-  updateAllowedSubjectsDropdown();
-  renderGradesTable();
-}
-
-function updateAllowedSubjectsDropdown() {
-  const role = document.getElementById('current-user-role').value;
   const subSelect = document.getElementById('filter-grade-subject');
   subSelect.innerHTML = '';
-
-  let allowedSubjects = allSubjects;
-  if (role !== 'admin') {
-    allowedSubjects = allSubjects.filter(sub => sub.teacher_username === role);
+  if (allSubjects.length === 0) {
+    subSelect.innerHTML = `<option value="">لا توجد مواد مضافة بعد</option>`;
+  } else {
+    allSubjects.forEach(sub => {
+      subSelect.innerHTML += `<option value="${sub.subject_name}">${sub.subject_name} (${sub.stage_name})</option>`;
+    });
   }
-
-  if (allowedSubjects.length === 0) {
-    subSelect.innerHTML = `<option value="">لا توجد مواد مسندة لك</option>`;
-    return;
-  }
-
-  allowedSubjects.forEach(sub => {
-    subSelect.innerHTML += `<option value="${sub.subject_name}">${sub.subject_name} (${sub.stage_name})</option>`;
-  });
 }
 
 async function addSubject() {
@@ -613,7 +596,6 @@ async function addSubject() {
 }
 
 function renderGradesTable() {
-  const role = document.getElementById('current-user-role').value;
   const selectedSubject = document.getElementById('filter-grade-subject').value;
   const stageFilter = document.getElementById('filter-grade-stage').value;
   const sectionFilter = document.getElementById('filter-grade-section').value;
@@ -622,20 +604,9 @@ function renderGradesTable() {
 
   if (!selectedSubject) return;
 
-  let teacherObj = null;
-  if (role !== 'admin') {
-    teacherObj = allTeachers.find(t => t.username === role);
-  }
-
   const filteredStudents = allStudents.filter(st => {
     const matchStage = stageFilter === 'all' || st.stage === stageFilter;
     const matchSec = sectionFilter === 'all' || st.section === sectionFilter;
-    
-    if (teacherObj && teacherObj.stage_section && teacherObj.stage_section !== 'غير محدد') {
-      const allowedStage = teacherObj.stage_section.includes(st.stage);
-      const allowedSection = !teacherObj.stage_section.includes('شعبة') || teacherObj.stage_section.includes(st.section);
-      return matchStage && matchSec && allowedStage && allowedSection;
-    }
     return matchStage && matchSec;
   });
 
@@ -643,7 +614,7 @@ function renderGradesTable() {
     const currentGrade = (st.grades && st.grades[selectedSubject] !== undefined) ? st.grades[selectedSubject] : '';
     tbody.innerHTML += `
       <tr>
-        <td>${st.full_name}</td>
+        <td><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
         <td>${st.stage}</td>
         <td>${st.section}</td>
         <td><strong>${selectedSubject}</strong></td>
@@ -670,12 +641,101 @@ async function updateStudentGrade(studentId, subjectName, newGrade) {
 }
 
 // ========================================================
-// 9. التصدير (PDF / Word / Excel) والطباعة بالخصوصية
+// 9. تبويب حقل المدرس (البحث بالنطاق + صلاحية عرض الدرجات)
+// ========================================================
+function renderTeacherField() {
+  const viewerRoleEl = document.getElementById('tf-viewer-role');
+  const stageFilterEl = document.getElementById('tf-stage-filter');
+  const sectionFilterEl = document.getElementById('tf-section-filter');
+  const searchInputEl = document.getElementById('tf-student-search');
+
+  if (!viewerRoleEl || !stageFilterEl || !sectionFilterEl) return;
+
+  const viewerRole = viewerRoleEl.value;
+  const stageFilter = stageFilterEl.value;
+  const sectionFilter = sectionFilterEl.value;
+  const searchQuery = searchInputEl ? searchInputEl.value.trim() : '';
+
+  let teacherObj = null;
+  let teacherSubject = '';
+  if (viewerRole !== 'admin') {
+    teacherObj = allTeachers.find(t => t.username === viewerRole);
+    teacherSubject = teacherObj ? (teacherObj.subject || '') : '';
+  }
+
+  // 1. طلاب النطاق (المرحلة والشعبة المحددة) للجدول المصغر على اليمين
+  const scopeStudents = allStudents.filter(st => {
+    const matchStage = stageFilter === 'all' || st.stage === stageFilter;
+    const matchSec = sectionFilter === 'all' || st.section === sectionFilter;
+    return matchStage && matchSec;
+  });
+
+  const miniTbody = document.getElementById('tf-mini-students-tbody');
+  miniTbody.innerHTML = '';
+  scopeStudents.forEach(st => {
+    miniTbody.innerHTML += `
+      <tr>
+        <td style="padding: 6px 10px; font-size: 13px;">
+          <span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span>
+        </td>
+        <td style="padding: 6px 10px; font-size: 12px;">${st.stage} - ${st.section}</td>
+      </tr>
+    `;
+  });
+
+  // 2. نتائج البحث التفصيلية على اليسار (مع فلترة اسم الطالب)
+  const resultStudents = scopeStudents.filter(st => !searchQuery || st.full_name.includes(searchQuery));
+
+  const headerInfo = document.getElementById('tf-header-info');
+  const scopeLabel = `${stageFilter === 'all' ? 'جميع المراحل' : 'المرحلة: ' + stageFilter} | ${sectionFilter === 'all' ? 'جميع الشعب' : 'شعبة: ' + sectionFilter}`;
+  const permLabel = viewerRole === 'admin' ? 'صلاحية مدير المدرسة (جميع الدرجات)' : `صلاحية مدرس المادة (${teacherSubject || 'غير محددة'})`;
+  headerInfo.innerHTML = `
+    <span class="stat-badge" style="background:#1e293b;">النطاق: ${scopeLabel} (${resultStudents.length} طالب)</span>
+    <span class="stat-badge">${permLabel}</span>
+  `;
+
+  const colHeader = document.getElementById('tf-grades-col-header');
+  colHeader.innerText = viewerRole === 'admin' ? 'جميع درجات الطالب' : `درجة مادة (${teacherSubject || 'المادة'})`;
+
+  const resultsTbody = document.getElementById('tf-results-tbody');
+  resultsTbody.innerHTML = '';
+
+  resultStudents.forEach(st => {
+    const avatar = st.photo_url || (st.gender === 'أنثى' ? AVATAR_GIRL : AVATAR_BOY);
+    let gradesDisplay = '';
+
+    if (viewerRole === 'admin') {
+      gradesDisplay = (st.grades && Object.keys(st.grades).length > 0)
+        ? Object.entries(st.grades).map(([k, v]) => `<strong>${k}:</strong> ${v}`).join(' | ')
+        : 'لا توجد درجات مسجلة';
+    } else {
+      if (teacherSubject && st.grades && st.grades[teacherSubject] !== undefined) {
+        gradesDisplay = `<strong style="color:#16a34a; font-size:15px;">${st.grades[teacherSubject]}</strong>`;
+      } else {
+        gradesDisplay = '<span style="color:#64748b;">لا توجد درجة لهذه المادة</span>';
+      }
+    }
+
+    resultsTbody.innerHTML += `
+      <tr>
+        <td><img src="${avatar}" style="width:40px; height:40px; border-radius:50%; object-fit:cover;"></td>
+        <td><span class="clickable-name" onclick="editStudentById(${st.id})" title="اضغط للانتقال إلى سجل الطالب وصورته">${st.full_name}</span></td>
+        <td>${st.stage}</td>
+        <td>${st.section}</td>
+        <td class="grade-col">${gradesDisplay}</td>
+      </tr>
+    `;
+  });
+}
+
+// ========================================================
+// 10. التصدير (PDF / Word / Excel) والطباعة بالخصوصية
 // ========================================================
 function getActiveTableElement() {
   if (currentActiveTab === 'students-tab') return document.getElementById('students-table');
   if (currentActiveTab === 'sections-tab') return document.getElementById('audit-table');
   if (currentActiveTab === 'subjects-tab') return document.getElementById('grades-table');
+  if (currentActiveTab === 'teacher-field-tab') return document.getElementById('tf-results-table');
   return document.getElementById('teachers-cards-container');
 }
 
