@@ -1,7 +1,7 @@
 // ========================================================
-// 1. إعدادات الاتصال وأسماء الجداول وحالة الجلسة والصلاحيات
+// 1. إعدادات الاتصال وحالة الجلسة والصلاحيات
 // ========================================================
-const SUPABASE_URL = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1qYXFibmdlaHZ4bXZsZHFqYXd1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2ODMxNDYsImV4cCI6MjExMzI1OTE0Nn0.jURW6EFaStXxs5F8gUtNAs6-XA_NuSWmllTrSshhQ4M';
+const SUPABASE_URL = 'https://supabase.co';
 const SUPABASE_KEY = 'ضع_مفتاح_ANON_KEY_هنا';
 const STUDENTS_TABLE = 'students';
 const TEACHERS_TABLE = 'teachers';
@@ -18,12 +18,10 @@ let allHolidays = JSON.parse(localStorage.getItem('school_holidays') || '[]');
 let masterWeeklySchedule = JSON.parse(localStorage.getItem('school_weekly_schedule') || '{}');
 let subjectRubrics = JSON.parse(localStorage.getItem('subject_rubrics') || '{}');
 
-// سجلات الحوكمة والإشراف وحضور الموظفين
 let gradeGovernance = JSON.parse(localStorage.getItem('grade_governance') || '{}');
 let supervisorVisits = JSON.parse(localStorage.getItem('supervisor_visits') || '[]');
 let staffAttendanceLog = JSON.parse(localStorage.getItem('staff_attendance_log') || '{}');
 
-// إعدادات الحسابات والصلاحيات وصور واجهة المدرسة
 let authCredentials = JSON.parse(localStorage.getItem('auth_credentials') || JSON.stringify({
   adminUser: 'admin',
   adminPass: 'admin123',
@@ -75,7 +73,7 @@ function getPortalModeFromUrl() {
   const params = new URLSearchParams(window.location.search);
   const p = params.get('portal');
   if (p === 'admin' || p === 'parent' || p === 'supervisor') return p;
-  return 'school'; // البوابة الافتراضية للمدرسة (مدير + مدرسين فقط)
+  return 'school';
 }
 
 function applyPortalBrandingUI() {
@@ -132,7 +130,6 @@ function configureIsolatedLoginGate() {
     document.getElementById('login-form-supervisor').style.display = 'block';
   } 
   else {
-    // البوابة الافتراضية للمدرسة (مدير + مدرسين فقط)
     if (iconEl) iconEl.innerText = '🏫';
     if (headingEl) headingEl.innerText = 'بوابة الكادر المدرسي';
     if (subEl) subEl.innerText = 'تسجيل دخول مدير المدرسة والهيئة التدريسية';
@@ -214,7 +211,7 @@ function performLogin(role) {
     } else {
       const tObj = allTeachers.find(t => t.username === tUser);
       const expectedPass = teacherPasswords[tUser] || '1111';
-      if (tPass !== expectedPass) return alert('❌ كلمة مرور المدرس غير صحيحة (الافتراضية 1111 أو راجع الآدمن)');
+      if (tPass !== expectedPass) return alert('❌ كلمة مرور المدرس غير صحيحة (الافتراضية 1111)');
       currentSession = {
         role: 'teacher',
         userId: tUser,
@@ -224,9 +221,9 @@ function performLogin(role) {
     }
   } 
   else if (role === 'parent') {
-    const q = document.getElementById('login-parent-query').value.trim();
+    const q = toEnDigits(document.getElementById('login-parent-query').value.trim());
     if (!q) return alert('يرجى إدخال رقم القيد العام أو اسم الطالب');
-    const student = allStudents.find(s => (s.reg_number && s.reg_number === q) || s.full_name.includes(q));
+    const student = allStudents.find(s => (s.reg_number && toEnDigits(s.reg_number) === q) || s.full_name.includes(q));
     if (!student) return alert('⚠️ لم يتم العثور على طالب مطابق. تأكد من رقم القيد العام أو الاسم.');
     openParentPortal(student);
     return;
@@ -296,7 +293,6 @@ function applyRolePermissionsUI() {
   }
 }
 
-// واجهة ولي الأمر المعزولة: تعرض الدرجات وأيام الحضور والغياب فقط (بدون أي ملاحظات داخلية)
 function openParentPortal(st) {
   document.getElementById('login-gate-overlay').style.display = 'none';
   document.getElementById('main-app-wrapper').style.display = 'none';
@@ -325,7 +321,7 @@ function openParentPortal(st) {
   allDisplaySubjects.forEach(subName => {
     const rec = (st.detailed_grades && st.detailed_grades[subName]) ? st.detailed_grades[subName] : {};
     const calc = computeIraqiSubjectRecord(rec);
-    const fallbackGrade = (st.grades && st.grades[subName] !== undefined) ? Number(st.grades[subName]) : 0;
+    const fallbackGrade = (st.grades && st.grades[subName] !== undefined) ? Number(toEnDigits(st.grades[subName])) : 0;
 
     const finalD1 = calc.final_grade || fallbackGrade;
     const afterIkmal = calc.needs_ikmal && calc.after_ikmal ? calc.after_ikmal : '';
@@ -338,14 +334,14 @@ function openParentPortal(st) {
     rowsHtml += `
       <tr>
         <td style="font-weight:bold; background:#fef9c3;">${subName}</td>
-        <td>${calc.term1_avg || '-'}</td>
-        <td>${calc.midyear || '-'}</td>
-        <td>${calc.term2_avg || '-'}</td>
-        <td style="font-weight:bold;">${calc.saee || '-'}</td>
-        <td>${calc.final_exam || '-'}</td>
-        <td style="font-weight:bold; color:#1d4ed8;">${finalD1 || '-'}</td>
-        <td>${calc.needs_ikmal ? (calc.ikmal_exam || '-') : '-'}</td>
-        <td style="font-weight:bold; color:#15803d;">${afterIkmal || '-'}</td>
+        <td dir="ltr">${calc.term1_avg ? toEnDigits(calc.term1_avg) : '-'}</td>
+        <td dir="ltr">${calc.midyear ? toEnDigits(calc.midyear) : '-'}</td>
+        <td dir="ltr">${calc.term2_avg ? toEnDigits(calc.term2_avg) : '-'}</td>
+        <td dir="ltr" style="font-weight:bold;">${calc.saee ? toEnDigits(calc.saee) : '-'}</td>
+        <td dir="ltr">${calc.final_exam ? toEnDigits(calc.final_exam) : '-'}</td>
+        <td dir="ltr" style="font-weight:bold; color:#1d4ed8;">${finalD1 ? toEnDigits(finalD1) : '-'}</td>
+        <td dir="ltr">${calc.needs_ikmal ? (calc.ikmal_exam ? toEnDigits(calc.ikmal_exam) : '-') : '-'}</td>
+        <td dir="ltr" style="font-weight:bold; color:#15803d;">${afterIkmal ? toEnDigits(afterIkmal) : '-'}</td>
       </tr>
     `;
   });
@@ -363,24 +359,23 @@ function openParentPortal(st) {
          <div><strong>نتيجة الدور الثاني:</strong> <span style="color:#15803d; font-weight:bold;">${d2ResultText}</span></div>
        </div>`;
 
-  // سجل الحضور والغياب لولي الأمر (بدون عرض حقل الملاحظات الداخلية نهائياً)
   const attEntries = Object.entries(st.attendance_log || {});
   const absences = attEntries.filter(([, v]) => v.status === 'غائب');
   const attHtml = attEntries.length === 0
     ? '<p style="color:#64748b;">انتظام كامل — لا توجد أيام غياب مسجلة للطالب.</p>'
-    : attEntries.map(([dt, info]) => `<div style="padding:5px 0; border-bottom:1px dashed #cbd5e1;">📅 <strong>التاريخ (${dt}):</strong> ${info.status}</div>`).join('');
+    : attEntries.map(([dt, info]) => `<div style="padding:5px 0; border-bottom:1px dashed #cbd5e1;">📅 <strong>التاريخ (<span dir="ltr">${toEnDigits(dt)}</span>):</strong> ${info.status}</div>`).join('');
 
   document.getElementById('parent-portal-content').innerHTML = `
     <div class="iraqi-card">
       <div style="text-align:center; background:#1e3a8a; color:white; padding:8px; border-radius:6px; margin-bottom:12px;">
-        <h2 style="margin:0;">بطاقة الدرجات النهائية للعام الدراسي (${currentYear - 1} - ${currentYear})</h2>
+        <h2 style="margin:0;">بطاقة الدرجات النهائية للعام الدراسي (${toEnDigits(currentYear - 1)} - ${toEnDigits(currentYear)})</h2>
       </div>
 
       <div class="iraqi-card-header">
         <div>
           <p style="margin:4px 0;"><strong>اسم الطالب:</strong> ${st.full_name}</p>
           <p style="margin:4px 0;"><strong>صفه وشعبته:</strong> ${st.stage} — شعبة (${st.section})</p>
-          <p style="margin:4px 0;"><strong>رقمه في سجل القيد العام:</strong> ${st.reg_number || 'غير مسجل'}</p>
+          <p style="margin:4px 0;"><strong>رقمه في سجل القيد العام:</strong> <span dir="ltr">${toEnDigits(st.reg_number) || 'غير مسجل'}</span></p>
         </div>
         <div style="text-align:center;">
           <div style="font-size:28px;">🇮🇶</div>
@@ -410,7 +405,7 @@ function openParentPortal(st) {
           ${rowsHtml}
           <tr style="background:#fef08a; font-weight:bold;">
             <td>المجموع الكلي</td>
-            <td colspan="8" style="font-size:16px; color:#1e3a8a;">${grandTotal}</td>
+            <td colspan="8" dir="ltr" style="font-size:16px; color:#1e3a8a;">${toEnDigits(grandTotal)}</td>
           </tr>
         </tbody>
       </table>
@@ -424,7 +419,7 @@ function openParentPortal(st) {
     </div>
 
     <div class="card-box no-print" style="margin-top: 14px;">
-      <h3>📅 سجل الحضور والغياب للطالب (إجمالي أيام الغياب: ${absences.length})</h3>
+      <h3>📅 سجل الحضور والغياب للطالب (إجمالي أيام الغياب: <span dir="ltr">${toEnDigits(absences.length)}</span>)</h3>
       <div style="margin-top: 8px;">${attHtml}</div>
     </div>
   `;
@@ -627,300 +622,6 @@ function editPrincipalName() {
   if (currentActiveTab === 'results-tab') renderResultsTab();
 }
 // ========================================================
-// 4. توحيد الأرقام الإنكليزية + الحسابات العراقية الرسمية + قفل الإكمال للناجح
-// ========================================================
-function toEnDigits(val) {
-  if (val === null || val === undefined) return '';
-  return String(val).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-}
-
-function calculateAgeFromBirthYear() {
-  const birthInput = document.getElementById('student-birth-year');
-  const ageInput = document.getElementById('student-age');
-  if (!birthInput || !ageInput) return;
-
-  const yearVal = parseInt(toEnDigits(birthInput.value));
-  const currentYear = new Date().getFullYear();
-  if (yearVal && yearVal >= 1990 && yearVal <= currentYear) {
-    ageInput.value = `${currentYear - yearVal} سنة`;
-  } else {
-    ageInput.value = '';
-  }
-}
-
-function updateDefaultAvatar(type) {
-  const genderEl = document.getElementById(`${type}-gender`);
-  const preview = document.getElementById(`${type}-photo-preview`);
-  if (!genderEl || !preview) return;
-  if (!preview.dataset.customImage) {
-    preview.src = (genderEl.value === 'أنثى') ? AVATAR_GIRL : AVATAR_BOY;
-  }
-}
-
-function previewImage(input, previewId) {
-  if (input.files && input.files[0]) {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = document.getElementById(previewId);
-      img.src = e.target.result;
-      img.dataset.customImage = "true";
-    };
-    reader.readAsDataURL(input.files[0]);
-  }
-}
-
-function getRubricForSubject(subjectName) {
-  const saved = subjectRubrics[subjectName];
-  if (saved && saved.length === 3) return saved;
-  return JSON.parse(JSON.stringify(DEFAULT_RUBRIC));
-}
-
-function customizeSubjectRubric() {
-  const subjectName = getActiveSubjectForTeacherField();
-  const current = getRubricForSubject(subjectName);
-  const updated = [];
-  let sumMax = 0;
-
-  alert(`تخصيص مفردات النشاط لمادة (${subjectName}):\nسيتم سؤالك عن اسم كل خانة من الخانات الثلاث ودرجتها العظمى (يفضل أن يكون مجموعها = 100).`);
-
-  for (let i = 0; i < 3; i++) {
-    const newLabel = prompt(`اسم المفردة رقم (${i + 1}):`, current[i].label);
-    if (newLabel === null) return;
-    const newMaxStr = prompt(`الدرجة العظمى لمفردة (${newLabel || current[i].label}):`, current[i].max);
-    if (newMaxStr === null) return;
-    const maxVal = parseInt(toEnDigits(newMaxStr)) || 0;
-    sumMax += maxVal;
-    updated.push({
-      key: current[i].key,
-      label: newLabel.trim() || current[i].label,
-      max: maxVal
-    });
-  }
-
-  if (sumMax !== 100) {
-    if (!confirm(`⚠️ تنبيه: مجموع الدرجات العظمى المدخلة هو (${sumMax}) وليس (100). هل تريد حفظها على أي حال؟`)) {
-      return;
-    }
-  }
-
-  subjectRubrics[subjectName] = updated;
-  localStorage.setItem('subject_rubrics', JSON.stringify(subjectRubrics));
-  renderTeacherField();
-}
-
-// حساب سجل المادة الواحد بالكامل (ف1 + نصف السنة + ف2 + السعي + أخير السنة + الإكمال للراسبين فقط)
-function computeIraqiSubjectRecord(rec) {
-  const r = rec || {};
-  const num = (v) => Number(toEnDigits(v)) || 0;
-
-  // الفصل الأول: الشهر الأول
-  const m1_act_sum = num(r.m1_c1) + num(r.m1_ext) + num(r.m1_beh);
-  const m1_writ = num(r.m1_writ);
-  const m1_final = (m1_act_sum > 0 || m1_writ > 0) ? Math.round((m1_act_sum + m1_writ) / 2) : 0;
-
-  // الفصل الأول: الشهر الثاني
-  const m2_act_sum = num(r.m2_c1) + num(r.m2_ext) + num(r.m2_beh);
-  const m2_writ = num(r.m2_writ);
-  const m2_final = (m2_act_sum > 0 || m2_writ > 0) ? Math.round((m2_act_sum + m2_writ) / 2) : 0;
-
-  // معدل الفصل الأول + نصف السنة
-  const term1_avg = (m1_final > 0 || m2_final > 0) ? Math.round((m1_final + m2_final) / 2) : 0;
-  const midyear = num(r.midyear);
-
-  // الفصل الثاني: الشهر الأول
-  const t2_m1_act_sum = num(r.t2_m1_c1) + num(r.t2_m1_ext) + num(r.t2_m1_beh);
-  const t2_m1_writ = num(r.t2_m1_writ);
-  const t2_m1_final = (t2_m1_act_sum > 0 || t2_m1_writ > 0) ? Math.round((t2_m1_act_sum + t2_m1_writ) / 2) : 0;
-
-  // الفصل الثاني: الشهر الثاني
-  const t2_m2_act_sum = num(r.t2_m2_c1) + num(r.t2_m2_ext) + num(r.t2_m2_beh);
-  const t2_m2_writ = num(r.t2_m2_writ);
-  const t2_m2_final = (t2_m2_act_sum > 0 || t2_m2_writ > 0) ? Math.round((t2_m2_act_sum + t2_m2_writ) / 2) : 0;
-
-  // معدل الفصل الثاني
-  const term2_avg = (t2_m1_final > 0 || t2_m2_final > 0) ? Math.round((t2_m1_final + t2_m2_final) / 2) : 0;
-
-  // السعي السنوي
-  const saee_parts = [term1_avg, midyear, term2_avg].filter(v => v > 0);
-  const saee = saee_parts.length > 0 ? Math.round(saee_parts.reduce((a, b) => a + b, 0) / saee_parts.length) : 0;
-
-  // امتحان أخير السنة (الدور الأول) والدرجة النهائية
-  const hasFinalExam = r.final_exam !== '' && r.final_exam !== undefined && r.final_exam !== null;
-  const final_exam = hasFinalExam ? num(r.final_exam) : 0;
-  const total_sum = saee + final_exam;
-  const final_grade = hasFinalExam ? Math.round(total_sum / 2) : saee;
-
-  // تفعيل الإكمال (الدور الثاني) حصراً إذا امتحن أخير السنة وكانت درجته النهائية أقل من 50
-  const needs_ikmal = hasFinalExam && final_grade < 50;
-  const hasIkmalExam = needs_ikmal && r.ikmal_exam !== '' && r.ikmal_exam !== undefined && r.ikmal_exam !== null;
-  const ikmal_exam = hasIkmalExam ? num(r.ikmal_exam) : 0;
-  const after_ikmal = hasIkmalExam ? Math.round((saee + ikmal_exam) / 2) : 0;
-
-  const effective_grade = hasIkmalExam ? after_ikmal : final_grade;
-
-  return {
-    m1_act_sum, m1_final,
-    m2_act_sum, m2_final,
-    term1_avg, midyear,
-    t2_m1_act_sum, t2_m1_final,
-    t2_m2_act_sum, t2_m2_final,
-    term2_avg, saee,
-    final_exam, total_sum, final_grade,
-    needs_ikmal, ikmal_exam, after_ikmal,
-    effective_grade
-  };
-}
-
-function getStudentOverallResult(st) {
-  const gradesObj = st.grades || {};
-  const entries = Object.entries(gradesObj).filter(([, v]) => v !== '' && v !== null && !isNaN(Number(toEnDigits(v))));
-  if (entries.length === 0) {
-    return { total: 0, avg: '0.0', failedSubjects: [], statusText: 'لا توجد درجات', badgeColor: '#64748b' };
-  }
-
-  let total = 0;
-  let failedSubjects = [];
-  entries.forEach(([subName, val]) => {
-    const num = Number(toEnDigits(val));
-    total += num;
-    if (num < 50) failedSubjects.push(subName);
-  });
-
-  const avg = toEnDigits((total / entries.length).toFixed(1));
-  if (failedSubjects.length === 0) {
-    return { total: Number(toEnDigits(total)), avg, failedSubjects, statusText: 'ناجح (الدور الأول)', badgeColor: '#16a34a' };
-  } else if (failedSubjects.length <= 2) {
-    return { total: Number(toEnDigits(total)), avg, failedSubjects, statusText: `مكمل (${failedSubjects.join('، ')})`, badgeColor: '#d97706' };
-  } else {
-    return { total: Number(toEnDigits(total)), avg, failedSubjects, statusText: `راسب (${toEnDigits(failedSubjects.length)} دروس)`, badgeColor: '#dc2626' };
-  }
-}
-
-// ========================================================
-// 5. التهيئة وتحميل البيانات عند فتح الصفحة
-// ========================================================
-document.addEventListener('DOMContentLoaded', async () => {
-  const savedSchool = localStorage.getItem('school_name');
-  if (savedSchool) {
-    document.getElementById('school-name-display').innerText = '🏫 ' + savedSchool;
-    const loginTitle = document.getElementById('login-school-title');
-    if (loginTitle) loginTitle.innerText = savedSchool;
-  }
-
-  const todayIso = new Date().toISOString().split('T')[0];
-  ['tf-attendance-date', 'staff-attendance-date', 'sup-visit-date'].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.value = todayIso;
-  });
-
-  applyPortalBrandingUI();
-  configureIsolatedLoginGate();
-  initPanelResizer();
-  updateContextualExportBar();
-  syncDynamicStagesAndSectionsUI();
-  updateDefaultAvatar('student');
-  updateDefaultAvatar('teacher');
-  renderHolidays();
-
-  try {
-    if (window.supabase && SUPABASE_URL.startsWith('http')) {
-      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-      await refreshAllData();
-    } else {
-      showStatusBanner('⚠️ تنبيه: لم يتم إدخال رابط ومفتاح Supabase في ملف app.js بعد. النظام يعمل الآن بالوضع التجريبي المحلي.');
-      loadFromLocalFallback();
-    }
-  } catch (err) {
-    showStatusBanner('⚠️ تعذر الاتصال بـ Supabase: ' + err.message, true);
-    loadFromLocalFallback();
-  }
-});
-
-function loadFromLocalFallback() {
-  allStudents = JSON.parse(localStorage.getItem('local_students') || '[]');
-  allTeachers = JSON.parse(localStorage.getItem('local_teachers') || '[]');
-  allSubjects = JSON.parse(localStorage.getItem('local_subjects') || '[]');
-  renderAllViews();
-}
-
-function saveToLocalFallback() {
-  localStorage.setItem('local_students', JSON.stringify(allStudents));
-  localStorage.setItem('local_teachers', JSON.stringify(allTeachers));
-  localStorage.setItem('local_subjects', JSON.stringify(allSubjects));
-}
-
-async function refreshAllData() {
-  if (!supabaseClient) {
-    saveToLocalFallback();
-    renderAllViews();
-    return;
-  }
-
-  try {
-    const [stRes, tcRes, sbRes] = await Promise.all([
-      supabaseClient.from(STUDENTS_TABLE).select('*').order('id', { ascending: false }),
-      supabaseClient.from(TEACHERS_TABLE).select('*').order('id', { ascending: false }),
-      supabaseClient.from(SUBJECTS_TABLE).select('*').order('id', { ascending: true })
-    ]);
-
-    if (stRes.error) {
-      showStatusBanner(`⚠️ خطأ في قراءة جدول الطلاب (${STUDENTS_TABLE}): ${stRes.error.message}`, true);
-    }
-
-    allStudents = (stRes.data || []).map(s => ({
-      ...s,
-      full_name: s.full_name || s.name || s.student_name || 'بدون اسم',
-      reg_number: toEnDigits(s.reg_number || ''),
-      stage: s.stage || s.grade_level || schoolStages[0] || 'الأول متوسط',
-      section: s.section || s.class_section || schoolSections[0] || 'أ',
-      gender: s.gender || 'ذكر',
-      birth_year: toEnDigits(s.birth_year || ''),
-      status: s.status || 'مستمر بالدراسة',
-      behavior: s.behavior || 'لم يُقيّم بعد',
-      notes: s.notes || '',
-      detailed_grades: s.detailed_grades || {},
-      attendance_log: s.attendance_log || {}
-    }));
-
-    allTeachers = (tcRes.data || []).map(t => ({
-      ...t,
-      name: t.name || t.teacher_name || 'بدون اسم',
-      gender: t.gender || 'ذكر',
-      stage_section: t.stage_section || 'غير محدد'
-    }));
-
-    allSubjects = sbRes.data || [];
-    renderAllViews();
-  } catch (e) {
-    showStatusBanner('⚠️ حدث خطأ أثناء جلب البيانات: ' + e.message, true);
-  }
-}
-
-function renderAllViews() {
-  syncDynamicStagesAndSectionsUI();
-  populateDropdowns();
-  populateLoginDropdowns();
-  renderStudentsTable();
-  renderTeachersList();
-  renderSubjectsSummary();
-  renderTeacherField();
-  renderPrincipalDashboard();
-  renderSupervisorDashboard();
-  renderResultsTab();
-  renderSettingsTab();
-
-  if (currentActiveTab === 'sections-tab') {
-    if (selectedAuditStage && selectedAuditSection) {
-      openSectionStudents(selectedAuditStage, selectedAuditSection);
-    } else if (selectedAuditStage) {
-      openStageSections(selectedAuditStage);
-    } else {
-      showStagesOverview();
-    }
-  }
-}
-
-// ========================================================
 // 6. إدارة الطلاب + إدارة المراحل والشعب الديناميكية
 // ========================================================
 async function saveStudent() {
@@ -1065,7 +766,6 @@ function renderStudentsTable() {
 
 function filterStudentsTable() { renderStudentsTable(); }
 
-// إدارة المراحل والشعب الديناميكية
 function saveStagesAndSectionsToStorage() {
   localStorage.setItem('school_stages', JSON.stringify(schoolStages));
   localStorage.setItem('school_sections', JSON.stringify(schoolSections));
@@ -1446,7 +1146,6 @@ async function saveTeacher() {
 
   if (!payload.name) return alert('يرجى إدخال اسم المدرس');
 
-  // حفظ كلمة مرور المدرس
   const teacherPasswords = JSON.parse(localStorage.getItem('teacher_passwords') || '{}');
   teacherPasswords[usernameVal] = passVal || '1111';
   localStorage.setItem('teacher_passwords', JSON.stringify(teacherPasswords));
@@ -1586,7 +1285,7 @@ function renderResultsTab() {
   if (noticeEl) {
     const certifiedSubs = Object.keys(gradeGovernance).filter(k => gradeGovernance[k] && gradeGovernance[k].certifiedByPrincipal);
     noticeEl.innerText = certifiedSubs.length > 0
-      ? `✅ المواد المرحّلة والمصادق عليها رسمياً من المدير: (${certifiedSubs.join('، ')})`
+      ? '✅ المواد المرحّلة والمصادق عليها رسمياً من المدير: (' + certifiedSubs.join('، ') + ')'
       : 'ℹ️ ملاحظة: لعرض النتائج النهائية المعتمدة رسمياً، يرجى مصادقة المدير وترحيل المواد من (نافذة المدير).';
   }
 
@@ -1618,40 +1317,36 @@ function renderResultsTab() {
   const totalEvaluated = passedCount + ikmalCount + failedCount;
   const passRate = totalEvaluated > 0 ? toEnDigits(((passedCount / totalEvaluated) * 100).toFixed(1)) : '0.0';
 
-  summaryBox.innerHTML = `
-    <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1;">
-      <span>إجمالي الطلاب في النطاق:</span><strong dir="ltr">${toEnDigits(filtered.length)}</strong>
-    </div>
-    <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1; color:#16a34a;">
-      <span>✅ الناجحون (الدور الأول):</span><strong dir="ltr">${toEnDigits(passedCount)}</strong>
-    </div>
-    <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1; color:#d97706;">
-      <span>⚠️ المكملون:</span><strong dir="ltr">${toEnDigits(ikmalCount)}</strong>
-    </div>
-    <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1; color:#dc2626;">
-      <span>❌ الراسبون:</span><strong dir="ltr">${toEnDigits(failedCount)}</strong>
-    </div>
-    <div style="display:flex; justify-content:space-between; padding:6px 0; font-size:15px; color:#1e3a8a;">
-      <span>📈 نسبة النجاح العامة:</span><strong dir="ltr">${passRate}%</strong>
-    </div>
-  `;
+  summaryBox.innerHTML =
+    '<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1;">' +
+      '<span>إجمالي الطلاب في النطاق:</span><strong dir="ltr">' + toEnDigits(filtered.length) + '</strong>' +
+    '</div>' +
+    '<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1; color:#16a34a;">' +
+      '<span>✅ الناجحون (الدور الأول):</span><strong dir="ltr">' + toEnDigits(passedCount) + '</strong>' +
+    '</div>' +
+    '<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1; color:#d97706;">' +
+      '<span>⚠️ المكملون:</span><strong dir="ltr">' + toEnDigits(ikmalCount) + '</strong>' +
+    '</div>' +
+    '<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1; color:#dc2626;">' +
+      '<span>❌ الراسبون:</span><strong dir="ltr">' + toEnDigits(failedCount) + '</strong>' +
+    '</div>' +
+    '<div style="display:flex; justify-content:space-between; padding:6px 0; font-size:15px; color:#1e3a8a;">' +
+      '<span>📈 نسبة النجاح العامة:</span><strong dir="ltr">' + passRate + '%</strong>' +
+    '</div>';
 
   tbody.innerHTML = '';
   filtered.forEach(st => {
     const res = getStudentOverallResult(st);
-    tbody.innerHTML += `
-      <tr>
-        <td dir="ltr" style="text-align:right;"><strong>${toEnDigits(st.reg_number) || '-'}</strong></td>
-        <td><strong>${st.full_name}</strong></td>
-        <td>${st.stage} - شعبة (${st.section})</td>
-        <td class="grade-col" dir="ltr" style="text-align:right;"><strong>${toEnDigits(res.total)}</strong></td>
-        <td class="grade-col" dir="ltr" style="text-align:right;"><strong>${toEnDigits(res.avg)}%</strong></td>
-        <td><span style="color:${res.badgeColor}; font-weight:bold;">${res.statusText}</span></td>
-        <td class="no-print">
-          <button type="button" class="btn btn-primary" onclick="openOfficialReportCard(${st.id})">🪪 عرض وطباعة البطاقة الرسمية</button>
-        </td>
-      </tr>
-    `;
+    tbody.innerHTML +=
+      '<tr>' +
+        '<td dir="ltr" style="text-align:right;"><strong>' + (toEnDigits(st.reg_number) || '-') + '</strong></td>' +
+        '<td><strong>' + st.full_name + '</strong></td>' +
+        '<td>' + st.stage + ' - شعبة (' + st.section + ')</td>' +
+        '<td class="grade-col" dir="ltr" style="text-align:right;"><strong>' + toEnDigits(res.total) + '</strong></td>' +
+        '<td class="grade-col" dir="ltr" style="text-align:right;"><strong>' + toEnDigits(res.avg) + '%</strong></td>' +
+        '<td><span style="color:' + res.badgeColor + '; font-weight:bold;">' + res.statusText + '</span></td>' +
+        '<td class="no-print"><button type="button" class="btn btn-primary" onclick="openOfficialReportCard(' + st.id + ')">🪪 عرض وطباعة البطاقة الرسمية</button></td>' +
+      '</tr>';
   });
 }
 
@@ -1690,109 +1385,265 @@ function openOfficialReportCard(studentId) {
     if (finalD1 > 0 && finalD1 < 50) failedD1.push(subName);
     if (effective > 0 && effective < 50) failedD2.push(subName);
 
-    rowsHtml += `
-      <tr>
-        <td style="font-weight:bold; background:#fef9c3;">${subName}</td>
-        <td dir="ltr">${calc.term1_avg ? toEnDigits(calc.term1_avg) : '-'}</td>
-        <td dir="ltr">${calc.midyear ? toEnDigits(calc.midyear) : '-'}</td>
-        <td dir="ltr">${calc.term2_avg ? toEnDigits(calc.term2_avg) : '-'}</td>
-        <td dir="ltr" style="font-weight:bold;">${calc.saee ? toEnDigits(calc.saee) : '-'}</td>
-        <td dir="ltr">${calc.final_exam ? toEnDigits(calc.final_exam) : '-'}</td>
-        <td dir="ltr" style="font-weight:bold; color:#1d4ed8;">${finalD1 ? toEnDigits(finalD1) : '-'}</td>
-        <td dir="ltr">${calc.needs_ikmal ? (calc.ikmal_exam ? toEnDigits(calc.ikmal_exam) : '-') : '-'}</td>
-        <td dir="ltr" style="font-weight:bold; color:#15803d;">${afterIkmal ? toEnDigits(afterIkmal) : '-'}</td>
-      </tr>
-    `;
+    rowsHtml +=
+      '<tr>' +
+        '<td style="font-weight:bold; background:#fef9c3;">' + subName + '</td>' +
+        '<td dir="ltr">' + (calc.term1_avg ? toEnDigits(calc.term1_avg) : '-') + '</td>' +
+        '<td dir="ltr">' + (calc.midyear ? toEnDigits(calc.midyear) : '-') + '</td>' +
+        '<td dir="ltr">' + (calc.term2_avg ? toEnDigits(calc.term2_avg) : '-') + '</td>' +
+        '<td dir="ltr" style="font-weight:bold;">' + (calc.saee ? toEnDigits(calc.saee) : '-') + '</td>' +
+        '<td dir="ltr">' + (calc.final_exam ? toEnDigits(calc.final_exam) : '-') + '</td>' +
+        '<td dir="ltr" style="font-weight:bold; color:#1d4ed8;">' + (finalD1 ? toEnDigits(finalD1) : '-') + '</td>' +
+        '<td dir="ltr">' + (calc.needs_ikmal ? (calc.ikmal_exam ? toEnDigits(calc.ikmal_exam) : '-') : '-') + '</td>' +
+        '<td dir="ltr" style="font-weight:bold; color:#15803d;">' + (afterIkmal ? toEnDigits(afterIkmal) : '-') + '</td>' +
+      '</tr>';
   });
 
   const isPassedD1 = failedD1.length === 0;
-  const d1ResultText = isPassedD1 ? 'ناجح (الدور الأول)' : (failedD1.length <= 2 ? `مكمل بـ (${failedD1.join('، ')})` : 'راسب');
+  const d1ResultText = isPassedD1 ? 'ناجح (الدور الأول)' : (failedD1.length <= 2 ? 'مكمل بـ (' + failedD1.join('، ') + ')' : 'راسب');
   const d2ResultText = failedD2.length === 0 ? 'ناجح (الدور الثاني)' : 'راسب';
 
   const resultSummaryHtml = isPassedD1
-    ? `<div style="margin-top:14px; border:1px solid #1e3a8a; padding:10px; border-radius:6px; background:#ffffff; text-align:center;">
-         <strong>النتيجة النهائية:</strong> <span style="color:#16a34a; font-weight:bold; font-size:15px;">${d1ResultText}</span>
-       </div>`
-    : `<div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-top:14px; border:1px solid #1e3a8a; padding:10px; border-radius:6px; background:#ffffff;">
-         <div><strong>نتيجة الدور الأول:</strong> <span style="color:#d97706; font-weight:bold;">${d1ResultText}</span></div>
-         <div><strong>نتيجة الدور الثاني:</strong> <span style="color:#15803d; font-weight:bold;">${d2ResultText}</span></div>
-       </div>`;
+    ? '<div style="margin-top:14px; border:1px solid #1e3a8a; padding:10px; border-radius:6px; background:#ffffff; text-align:center;"><strong>النتيجة النهائية:</strong> <span style="color:#16a34a; font-weight:bold; font-size:15px;">' + d1ResultText + '</span></div>'
+    : '<div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-top:14px; border:1px solid #1e3a8a; padding:10px; border-radius:6px; background:#ffffff;">' +
+        '<div><strong>نتيجة الدور الأول:</strong> <span style="color:#d97706; font-weight:bold;">' + d1ResultText + '</span></div>' +
+        '<div><strong>نتيجة الدور الثاني:</strong> <span style="color:#15803d; font-weight:bold;">' + d2ResultText + '</span></div>' +
+      '</div>';
 
   const container = document.getElementById('official-report-card-container');
   document.getElementById('results-list-wrapper').style.display = 'none';
   container.style.display = 'block';
 
-  container.innerHTML = `
-    <div class="no-print" style="margin-bottom: 10px; display: flex; gap: 8px;">
-      <button type="button" class="btn btn-dark" onclick="closeOfficialReportCard()">🔙 العودة لقائمة النتائج (Esc)</button>
-      <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ طباعة بطاقة الدرجات الرسمية</button>
-    </div>
-
-    <div class="iraqi-card">
-      <div style="text-align:center; background:#1e3a8a; color:white; padding:8px; border-radius:6px; margin-bottom:12px;">
-        <h2 style="margin:0;">بطاقة الدرجات النهائية للعام الدراسي (${toEnDigits(currentYear - 1)} - ${toEnDigits(currentYear)})</h2>
-      </div>
-
-      <div class="iraqi-card-header">
-        <div>
-          <p style="margin:4px 0;"><strong>اسم الطالب:</strong> ${st.full_name}</p>
-          <p style="margin:4px 0;"><strong>صفه وشعبته:</strong> ${st.stage} — شعبة (${st.section})</p>
-          <p style="margin:4px 0;"><strong>رقمه في سجل القيد العام:</strong> <span dir="ltr">${toEnDigits(st.reg_number) || 'غير مسجل'}</span></p>
-        </div>
-        <div style="text-align:center;">
-          <div style="font-size:28px;">🇮🇶</div>
-          <strong style="color:#1e3a8a;">وزارة التربية العراقية</strong>
-        </div>
-        <div style="text-align:left;">
-          <p style="margin:4px 0;"><strong>إدارة المدرسة:</strong></p>
-          <p style="margin:4px 0; color:#1e3a8a; font-weight:bold;">${schoolName}</p>
-        </div>
-      </div>
-
-      <table class="iraqi-table" style="width:100%;">
-        <thead>
-          <tr>
-            <th>الدروس</th>
-            <th>معدل الفصل الأول</th>
-            <th>درجة نصف السنة</th>
-            <th>معدل الفصل الثاني</th>
-            <th>درجة السعي السنوي</th>
-            <th>درجة الامتحان النهائي</th>
-            <th>الدرجة النهائية</th>
-            <th>درجة الإكمال</th>
-            <th>الدرجة النهائية بعد الإكمال</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rowsHtml}
-          <tr style="background:#fef08a; font-weight:bold;">
-            <td>المجموع الكلي</td>
-            <td colspan="8" dir="ltr" style="font-size:16px; color:#1e3a8a;">${toEnDigits(grandTotal)}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      ${resultSummaryHtml}
-
-      <div style="display:flex; justify-content:space-between; margin-top:24px; padding-top:10px; font-weight:bold;">
-        <span>توقيع ولي الأمر (ف1): ...................</span>
-        <span>توقيع ولي الأمر (نصف السنة): ...................</span>
-        <span>مدير المدرسة: ${principalName}</span>
-      </div>
-    </div>
-  `;
+  container.innerHTML =
+    '<div class="no-print" style="margin-bottom: 10px; display: flex; gap: 8px;">' +
+      '<button type="button" class="btn btn-dark" onclick="closeOfficialReportCard()">🔙 العودة لقائمة النتائج (Esc)</button>' +
+      '<button type="button" class="btn btn-primary" onclick="window.print()">🖨️ طباعة بطاقة الدرجات الرسمية</button>' +
+    '</div>' +
+    '<div class="iraqi-card">' +
+      '<div style="text-align:center; background:#1e3a8a; color:white; padding:8px; border-radius:6px; margin-bottom:12px;">' +
+        '<h2 style="margin:0;">بطاقة الدرجات النهائية للعام الدراسي (' + toEnDigits(currentYear - 1) + ' - ' + toEnDigits(currentYear) + ')</h2>' +
+      '</div>' +
+      '<div class="iraqi-card-header">' +
+        '<div>' +
+          '<p style="margin:4px 0;"><strong>اسم الطالب:</strong> ' + st.full_name + '</p>' +
+          '<p style="margin:4px 0;"><strong>صفه وشعبته:</strong> ' + st.stage + ' — شعبة (' + st.section + ')</p>' +
+          '<p style="margin:4px 0;"><strong>رقمه في سجل القيد العام:</strong> <span dir="ltr">' + (toEnDigits(st.reg_number) || 'غير مسجل') + '</span></p>' +
+        '</div>' +
+        '<div style="text-align:center;"><div style="font-size:28px;">🇮🇶</div><strong style="color:#1e3a8a;">وزارة التربية العراقية</strong></div>' +
+        '<div style="text-align:left;"><p style="margin:4px 0;"><strong>إدارة المدرسة:</strong></p><p style="margin:4px 0; color:#1e3a8a; font-weight:bold;">' + schoolName + '</p></div>' +
+      '</div>' +
+      '<table class="iraqi-table" style="width:100%;">' +
+        '<thead><tr><th>الدروس</th><th>معدل الفصل الأول</th><th>درجة نصف السنة</th><th>معدل الفصل الثاني</th><th>درجة السعي السنوي</th><th>درجة الامتحان النهائي</th><th>الدرجة النهائية</th><th>درجة الإكمال</th><th>الدرجة النهائية بعد الإكمال</th></tr></thead>' +
+        '<tbody>' + rowsHtml + '<tr style="background:#fef08a; font-weight:bold;"><td>المجموع الكلي</td><td colspan="8" dir="ltr" style="font-size:16px; color:#1e3a8a;">' + toEnDigits(grandTotal) + '</td></tr></tbody>' +
+      '</table>' +
+      resultSummaryHtml +
+      '<div style="display:flex; justify-content:space-between; margin-top:24px; padding-top:10px; font-weight:bold;">' +
+        '<span>توقيع ولي الأمر (ف1): ...................</span>' +
+        '<span>توقيع ولي الأمر (نصف السنة): ...................</span>' +
+        '<span>مدير المدرسة: ' + principalName + '</span>' +
+      '</div>' +
+    '</div>';
 }
 
 function closeOfficialReportCard() {
   document.getElementById('official-report-card-container').style.display = 'none';
   document.getElementById('results-list-wrapper').style.display = 'block';
 }
+// ========================================================
+// 12. تبويب النتائج المعتمدة (الأرقام الإنكليزية 0-9 + إخفاء الدور الثاني للناجح)
+// ========================================================
+function renderResultsTab() {
+  const nameFilter = document.getElementById('res-search-name') ? toEnDigits(document.getElementById('res-search-name').value.trim()) : '';
+  const stageFilter = document.getElementById('res-stage-filter') ? document.getElementById('res-stage-filter').value : 'all';
+  const sectionFilter = document.getElementById('res-section-filter') ? document.getElementById('res-section-filter').value : 'all';
+  const statusFilter = document.getElementById('res-status-filter') ? document.getElementById('res-status-filter').value : 'all';
 
+  const noticeEl = document.getElementById('results-certification-notice');
+  if (noticeEl) {
+    const certifiedSubs = Object.keys(gradeGovernance).filter(k => gradeGovernance[k] && gradeGovernance[k].certifiedByPrincipal);
+    noticeEl.innerText = certifiedSubs.length > 0
+      ? '✅ المواد المرحّلة والمصادق عليها رسمياً من المدير: (' + certifiedSubs.join('، ') + ')'
+      : 'ℹ️ ملاحظة: لعرض النتائج النهائية المعتمدة رسمياً، يرجى مصادقة المدير وترحيل المواد من (نافذة المدير).';
+  }
+
+  const tbody = document.getElementById('final-results-tbody');
+  const summaryBox = document.getElementById('results-summary-content');
+  if (!tbody || !summaryBox) return;
+
+  let passedCount = 0;
+  let ikmalCount = 0;
+  let failedCount = 0;
+
+  const filtered = allStudents.filter(st => {
+    const matchName = !nameFilter || st.full_name.includes(nameFilter) || toEnDigits(st.reg_number || '').includes(nameFilter);
+    const matchStage = stageFilter === 'all' || st.stage === stageFilter;
+    const matchSec = sectionFilter === 'all' || st.section === sectionFilter;
+    if (!matchName || !matchStage || !matchSec) return false;
+
+    const res = getStudentOverallResult(st);
+    if (res.statusText.startsWith('ناجح')) passedCount++;
+    else if (res.statusText.startsWith('مكمل')) ikmalCount++;
+    else if (res.statusText.startsWith('راسب')) failedCount++;
+
+    if (statusFilter === 'ناجح') return res.statusText.startsWith('ناجح');
+    if (statusFilter === 'مكمل') return res.statusText.startsWith('مكمل');
+    if (statusFilter === 'راسب') return res.statusText.startsWith('راسب');
+    return true;
+  });
+
+  const totalEvaluated = passedCount + ikmalCount + failedCount;
+  const passRate = totalEvaluated > 0 ? toEnDigits(((passedCount / totalEvaluated) * 100).toFixed(1)) : '0.0';
+
+  summaryBox.innerHTML =
+    '<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1;">' +
+      '<span>إجمالي الطلاب في النطاق:</span><strong dir="ltr">' + toEnDigits(filtered.length) + '</strong>' +
+    '</div>' +
+    '<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1; color:#16a34a;">' +
+      '<span>✅ الناجحون (الدور الأول):</span><strong dir="ltr">' + toEnDigits(passedCount) + '</strong>' +
+    '</div>' +
+    '<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1; color:#d97706;">' +
+      '<span>⚠️ المكملون:</span><strong dir="ltr">' + toEnDigits(ikmalCount) + '</strong>' +
+    '</div>' +
+    '<div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1; color:#dc2626;">' +
+      '<span>❌ الراسبون:</span><strong dir="ltr">' + toEnDigits(failedCount) + '</strong>' +
+    '</div>' +
+    '<div style="display:flex; justify-content:space-between; padding:6px 0; font-size:15px; color:#1e3a8a;">' +
+      '<span>📈 نسبة النجاح العامة:</span><strong dir="ltr">' + passRate + '%</strong>' +
+    '</div>';
+
+  tbody.innerHTML = '';
+  filtered.forEach(st => {
+    const res = getStudentOverallResult(st);
+    tbody.innerHTML +=
+      '<tr>' +
+        '<td dir="ltr" style="text-align:right;"><strong>' + (toEnDigits(st.reg_number) || '-') + '</strong></td>' +
+        '<td><strong>' + st.full_name + '</strong></td>' +
+        '<td>' + st.stage + ' - شعبة (' + st.section + ')</td>' +
+        '<td class="grade-col" dir="ltr" style="text-align:right;"><strong>' + toEnDigits(res.total) + '</strong></td>' +
+        '<td class="grade-col" dir="ltr" style="text-align:right;"><strong>' + toEnDigits(res.avg) + '%</strong></td>' +
+        '<td><span style="color:' + res.badgeColor + '; font-weight:bold;">' + res.statusText + '</span></td>' +
+        '<td class="no-print"><button type="button" class="btn btn-primary" onclick="openOfficialReportCard(' + st.id + ')">🪪 عرض وطباعة البطاقة الرسمية</button></td>' +
+      '</tr>';
+  });
+}
+
+function openOfficialReportCard(studentId) {
+  const st = allStudents.find(s => s.id == studentId);
+  if (!st) return;
+
+  const schoolName = (document.getElementById('school-name-display').innerText || '').replace('🏫 ', '').trim();
+  const principalName = localStorage.getItem('principal_name') || 'مدير المدرسة';
+  const currentYear = new Date().getFullYear();
+
+  const stageSubjectNames = allSubjects.filter(s => s.stage_name === st.stage).map(s => s.subject_name);
+  const recordedSubjectNames = Object.keys(st.detailed_grades || {});
+  const gradeSubjectNames = Object.keys(st.grades || {});
+  const allDisplaySubjects = Array.from(new Set([...stageSubjectNames, ...recordedSubjectNames, ...gradeSubjectNames]));
+
+  if (allDisplaySubjects.length === 0) {
+    allDisplaySubjects.push('التربية الإسلامية', 'اللغة العربية', 'اللغة الإنكليزية', 'الاجتماعيات', 'الرياضيات', 'الأحياء', 'الكيمياء', 'الفيزياء', 'الحاسوب');
+  }
+
+  let rowsHtml = '';
+  let grandTotal = 0;
+  let failedD1 = [];
+  let failedD2 = [];
+
+  allDisplaySubjects.forEach(subName => {
+    const rec = (st.detailed_grades && st.detailed_grades[subName]) ? st.detailed_grades[subName] : {};
+    const calc = computeIraqiSubjectRecord(rec);
+    const fallbackGrade = (st.grades && st.grades[subName] !== undefined) ? Number(toEnDigits(st.grades[subName])) : 0;
+
+    const finalD1 = calc.final_grade || fallbackGrade;
+    const afterIkmal = calc.needs_ikmal && calc.after_ikmal ? calc.after_ikmal : '';
+    const effective = afterIkmal ? Number(afterIkmal) : finalD1;
+
+    if (effective > 0) grandTotal += effective;
+    if (finalD1 > 0 && finalD1 < 50) failedD1.push(subName);
+    if (effective > 0 && effective < 50) failedD2.push(subName);
+
+    rowsHtml +=
+      '<tr>' +
+        '<td style="font-weight:bold; background:#fef9c3;">' + subName + '</td>' +
+        '<td dir="ltr">' + (calc.term1_avg ? toEnDigits(calc.term1_avg) : '-') + '</td>' +
+        '<td dir="ltr">' + (calc.midyear ? toEnDigits(calc.midyear) : '-') + '</td>' +
+        '<td dir="ltr">' + (calc.term2_avg ? toEnDigits(calc.term2_avg) : '-') + '</td>' +
+        '<td dir="ltr" style="font-weight:bold;">' + (calc.saee ? toEnDigits(calc.saee) : '-') + '</td>' +
+        '<td dir="ltr">' + (calc.final_exam ? toEnDigits(calc.final_exam) : '-') + '</td>' +
+        '<td dir="ltr" style="font-weight:bold; color:#1d4ed8;">' + (finalD1 ? toEnDigits(finalD1) : '-') + '</td>' +
+        '<td dir="ltr">' + (calc.needs_ikmal ? (calc.ikmal_exam ? toEnDigits(calc.ikmal_exam) : '-') : '-') + '</td>' +
+        '<td dir="ltr" style="font-weight:bold; color:#15803d;">' + (afterIkmal ? toEnDigits(afterIkmal) : '-') + '</td>' +
+      '</tr>';
+  });
+
+  const isPassedD1 = failedD1.length === 0;
+  const d1ResultText = isPassedD1 ? 'ناجح (الدور الأول)' : (failedD1.length <= 2 ? 'مكمل بـ (' + failedD1.join('، ') + ')' : 'راسب');
+  const d2ResultText = failedD2.length === 0 ? 'ناجح (الدور الثاني)' : 'راسب';
+
+  const resultSummaryHtml = isPassedD1
+    ? '<div style="margin-top:14px; border:1px solid #1e3a8a; padding:10px; border-radius:6px; background:#ffffff; text-align:center;"><strong>النتيجة النهائية:</strong> <span style="color:#16a34a; font-weight:bold; font-size:15px;">' + d1ResultText + '</span></div>'
+    : '<div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-top:14px; border:1px solid #1e3a8a; padding:10px; border-radius:6px; background:#ffffff;">' +
+        '<div><strong>نتيجة الدور الأول:</strong> <span style="color:#d97706; font-weight:bold;">' + d1ResultText + '</span></div>' +
+        '<div><strong>نتيجة الدور الثاني:</strong> <span style="color:#15803d; font-weight:bold;">' + d2ResultText + '</span></div>' +
+      '</div>';
+
+  const container = document.getElementById('official-report-card-container');
+  document.getElementById('results-list-wrapper').style.display = 'none';
+  container.style.display = 'block';
+
+  container.innerHTML =
+    '<div class="no-print" style="margin-bottom: 10px; display: flex; gap: 8px;">' +
+      '<button type="button" class="btn btn-dark" onclick="closeOfficialReportCard()">🔙 العودة لقائمة النتائج (Esc)</button>' +
+      '<button type="button" class="btn btn-primary" onclick="window.print()">🖨️ طباعة بطاقة الدرجات الرسمية</button>' +
+    '</div>' +
+    '<div class="iraqi-card">' +
+      '<div style="text-align:center; background:#1e3a8a; color:white; padding:8px; border-radius:6px; margin-bottom:12px;">' +
+        '<h2 style="margin:0;">بطاقة الدرجات النهائية للعام الدراسي (' + toEnDigits(currentYear - 1) + ' - ' + toEnDigits(currentYear) + ')</h2>' +
+      '</div>' +
+      '<div class="iraqi-card-header">' +
+        '<div>' +
+          '<p style="margin:4px 0;"><strong>اسم الطالب:</strong> ' + st.full_name + '</p>' +
+          '<p style="margin:4px 0;"><strong>صفه وشعبته:</strong> ' + st.stage + ' — شعبة (' + st.section + ')</p>' +
+          '<p style="margin:4px 0;"><strong>رقمه في سجل القيد العام:</strong> <span dir="ltr">' + (toEnDigits(st.reg_number) || 'غير مسجل') + '</span></p>' +
+        '</div>' +
+        '<div style="text-align:center;"><div style="font-size:28px;">🇮🇶</div><strong style="color:#1e3a8a;">وزارة التربية العراقية</strong></div>' +
+        '<div style="text-align:left;"><p style="margin:4px 0;"><strong>إدارة المدرسة:</strong></p><p style="margin:4px 0; color:#1e3a8a; font-weight:bold;">' + schoolName + '</p></div>' +
+      '</div>' +
+      '<table class="iraqi-table" style="width:100%;">' +
+        '<thead><tr><th>الدروس</th><th>معدل الفصل الأول</th><th>درجة نصف السنة</th><th>معدل الفصل الثاني</th><th>درجة السعي السنوي</th><th>درجة الامتحان النهائي</th><th>الدرجة النهائية</th><th>درجة الإكمال</th><th>الدرجة النهائية بعد الإكمال</th></tr></thead>' +
+        '<tbody>' + rowsHtml + '<tr style="background:#fef08a; font-weight:bold;"><td>المجموع الكلي</td><td colspan="8" dir="ltr" style="font-size:16px; color:#1e3a8a;">' + toEnDigits(grandTotal) + '</td></tr></tbody>' +
+      '</table>' +
+      resultSummaryHtml +
+      '<div style="display:flex; justify-content:space-between; margin-top:24px; padding-top:10px; font-weight:bold;">' +
+        '<span>توقيع ولي الأمر (ف1): ...................</span>' +
+        '<span>توقيع ولي الأمر (نصف السنة): ...................</span>' +
+        '<span>مدير المدرسة: ' + principalName + '</span>' +
+      '</div>' +
+    '</div>';
+}
+
+function closeOfficialReportCard() {
+  document.getElementById('official-report-card-container').style.display = 'none';
+  document.getElementById('results-list-wrapper').style.display = 'block';
+}
 // ========================================================
-// 13. تبويب الضبط وإدارة الصلاحيات + التصدير والطباعة
+// 13. تبويب الضبط وإدارة الصلاحيات + اختيار الصور بالضغط المباشر + التصدير والطباعة
 // ========================================================
+function handleDirectGalleryPick(input, slotNum) {
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      const dataUrl = e.target.result;
+      portalBranding['img' + slotNum] = dataUrl;
+      const previewEl = document.getElementById('preview-set-img-' + slotNum);
+      if (previewEl) previewEl.src = dataUrl;
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
+}
+
 function renderSettingsTab() {
-  const setVal = (id, val) => {
+  const setVal = function(id, val) {
     const el = document.getElementById(id);
     if (el) el.value = val || '';
   };
@@ -1806,28 +1657,30 @@ function renderSettingsTab() {
 
   setVal('set-ad-title', portalBranding.adTitle);
   setVal('set-ad-text', portalBranding.adText);
-  setVal('set-img-1', portalBranding.img1);
-  setVal('set-img-2', portalBranding.img2);
-  setVal('set-img-3', portalBranding.img3);
+
+  ['1', '2', '3'].forEach(function(num) {
+    const prev = document.getElementById('preview-set-img-' + num);
+    if (prev) prev.src = portalBranding['img' + num] || '';
+  });
 
   const linksTbody = document.getElementById('portal-links-tbody');
   if (linksTbody) {
     const baseUrl = window.location.origin + window.location.pathname;
     const portals = [
       { name: '🏫 بوابة المدرسة (المدير والمدرسين)', desc: 'الواجهة العامة للكادر التدريسي ومدير المدرسة فقط', url: baseUrl },
-      { name: '👨‍👩‍👦 بوابة أولياء الأمور والطلاب', desc: 'واجهة معزولة لعرض الدرجات والحضور فقط بدون ملاحظات داخلية', url: `${baseUrl}?portal=parent` },
-      { name: '📋 بوابة الإشراف التربوي', desc: 'واجهة خاصة بالمشرف الإداري ومشرفي المواد', url: `${baseUrl}?portal=supervisor` },
-      { name: '🛡️ بوابة الآدمن السرية (مخفية)', desc: 'لا تظهر لأي مستخدم عام — مخصصة للآدمن فقط', url: `${baseUrl}?portal=admin` }
+      { name: '👨‍👩‍👦 بوابة أولياء الأمور والطلاب', desc: 'واجهة معزولة لعرض الدرجات والحضور فقط بدون ملاحظات داخلية', url: baseUrl + '?portal=parent' },
+      { name: '📋 بوابة الإشراف التربوي', desc: 'واجهة خاصة بالمشرف الإداري ومشرفي المواد', url: baseUrl + '?portal=supervisor' },
+      { name: '🛡️ بوابة الآدمن السرية (مخفية)', desc: 'لا تظهر لأي مستخدم عام — مخصصة للآدمن فقط', url: baseUrl + '?portal=admin' }
     ];
 
-    linksTbody.innerHTML = portals.map(p => `
-      <tr>
-        <td><strong>${p.name}</strong></td>
-        <td style="font-size:12px; color:#475569;">${p.desc}</td>
-        <td dir="ltr" style="font-size:12px; color:#1d4ed8;">${p.url}</td>
-        <td><button type="button" class="btn btn-blue" onclick="copyPortalUrl('${p.url}')">📋 نسخ الرابط</button></td>
-      </tr>
-    `).join('');
+    linksTbody.innerHTML = portals.map(function(p) {
+      return '<tr>' +
+        '<td><strong>' + p.name + '</strong></td>' +
+        '<td style="font-size:12px; color:#475569;">' + p.desc + '</td>' +
+        '<td dir="ltr" style="font-size:12px; color:#1d4ed8;">' + p.url + '</td>' +
+        '<td><button type="button" class="btn btn-blue" onclick="copyPortalUrl(\'' + p.url + '\')">📋 نسخ الرابط</button></td>' +
+      '</tr>';
+    }).join('');
   }
 
   const permTbody = document.getElementById('role-permissions-tbody');
@@ -1839,34 +1692,35 @@ function renderSettingsTab() {
       { key: 'teacher', label: '👨‍🏫 المدرس' }
     ];
 
-    permTbody.innerHTML = roles.map(r => {
+    permTbody.innerHTML = roles.map(function(r) {
       const allowed = rolePermissions[r.key] || [];
-      const cells = tabsList.map(t => `<td><input type="checkbox" class="perm-cb" data-role="${r.key}" data-tab="${t}" ${allowed.includes(t) ? 'checked' : ''}></td>`).join('');
-      return `<tr><td><strong>${r.label}</strong></td>${cells}</tr>`;
+      const cells = tabsList.map(function(t) {
+        const checkedAttr = allowed.includes(t) ? 'checked' : '';
+        return '<td><input type="checkbox" class="perm-cb" data-role="' + r.key + '" data-tab="' + t + '" ' + checkedAttr + '></td>';
+      }).join('');
+      return '<tr><td><strong>' + r.label + '</strong></td>' + cells + '</tr>';
     }).join('');
   }
 
   const tpTbody = document.getElementById('teachers-passwords-tbody');
   if (tpTbody) {
     const teacherPasswords = JSON.parse(localStorage.getItem('teacher_passwords') || '{}');
-    tpTbody.innerHTML = allTeachers.map(t => {
+    tpTbody.innerHTML = allTeachers.map(function(t) {
       const curPass = teacherPasswords[t.username] || '1111';
-      return `
-        <tr>
-          <td><strong>${t.name}</strong></td>
-          <td>${t.subject || '-'}</td>
-          <td dir="ltr">${t.username}</td>
-          <td><input type="text" dir="ltr" value="${curPass}" style="width:120px;" onchange="updateSingleTeacherPassword('${t.username}', this.value)"></td>
-        </tr>
-      `;
+      return '<tr>' +
+        '<td><strong>' + t.name + '</strong></td>' +
+        '<td>' + (t.subject || '-') + '</td>' +
+        '<td dir="ltr">' + t.username + '</td>' +
+        '<td><input type="text" dir="ltr" value="' + curPass + '" style="width:120px;" onchange="updateSingleTeacherPassword(\'' + t.username + '\', this.value)"></td>' +
+      '</tr>';
     }).join('');
   }
 }
 
 function copyPortalUrl(url) {
-  navigator.clipboard.writeText(url).then(() => {
+  navigator.clipboard.writeText(url).then(function() {
     alert('✅ تم نسخ الرابط بنجاح! يمكنك الآن لصقه ومشاركته مع الفئة المختصة.');
-  }).catch(() => {
+  }).catch(function() {
     prompt('انسخ الرابط التالي:', url);
   });
 }
@@ -1886,7 +1740,7 @@ function saveCredentialsSettings() {
 
 function savePermissionsMatrix() {
   const updated = { principal: [], supervisor: [], teacher: [] };
-  document.querySelectorAll('.perm-cb:checked').forEach(cb => {
+  document.querySelectorAll('.perm-cb:checked').forEach(function(cb) {
     updated[cb.dataset.role].push(cb.dataset.tab);
   });
   rolePermissions = updated;
@@ -1900,24 +1754,9 @@ function updateSingleTeacherPassword(username, newPass) {
   localStorage.setItem('teacher_passwords', JSON.stringify(teacherPasswords));
 }
 
-function uploadGalleryFile(input, targetInputId) {
-  if (input.files && input.files[0]) {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      document.getElementById(targetInputId).value = e.target.result;
-    };
-    reader.readAsDataURL(input.files[0]);
-  }
-}
-
 function savePortalBrandingSettings() {
-  portalBranding = {
-    adTitle: document.getElementById('set-ad-title').value.trim() || portalBranding.adTitle,
-    adText: document.getElementById('set-ad-text').value.trim() || portalBranding.adText,
-    img1: document.getElementById('set-img-1').value.trim() || portalBranding.img1,
-    img2: document.getElementById('set-img-2').value.trim() || portalBranding.img2,
-    img3: document.getElementById('set-img-3').value.trim() || portalBranding.img3
-  };
+  portalBranding.adTitle = document.getElementById('set-ad-title').value.trim() || portalBranding.adTitle;
+  portalBranding.adText = document.getElementById('set-ad-text').value.trim() || portalBranding.adText;
   localStorage.setItem('portal_branding', JSON.stringify(portalBranding));
   applyPortalBrandingUI();
   alert('🎨 تم تحديث صور المدرسة ولوحة الإعلانات في جميع البوابات بنجاح.');
@@ -1931,11 +1770,11 @@ function getActiveTableElement() {
     return document.getElementById('left-sections-tab');
   }
   if (currentActiveTab === 'subjects-tab') {
-    const visibleSub = Array.from(document.querySelectorAll('.subject-subview')).find(el => el.style.display !== 'none');
+    const visibleSub = Array.from(document.querySelectorAll('.subject-subview')).find(function(el) { return el.style.display !== 'none'; });
     return visibleSub ? (visibleSub.querySelector('table') || visibleSub) : document.getElementById('subjects-summary-table');
   }
   if (currentActiveTab === 'teacher-field-tab') {
-    const visibleTf = Array.from(document.querySelectorAll('.tf-subview')).find(el => el.style.display !== 'none');
+    const visibleTf = Array.from(document.querySelectorAll('.tf-subview')).find(function(el) { return el.style.display !== 'none'; });
     return visibleTf ? (visibleTf.querySelector('table') || visibleTf) : document.getElementById('tf-gradebook-container');
   }
   if (currentActiveTab === 'principal-tab') return document.getElementById('principal-grades-audit-table');
@@ -1962,27 +1801,25 @@ function exportCurrentTable(format) {
     'supervisor-tab': 'سجل_الإشراف_التربوي',
     'results-tab': 'النتائج_النهائية_المعتمدة'
   };
-  const baseName = `${fileNamesMap[currentActiveTab] || 'كشف_المدرسة'}_${new Date().toISOString().split('T')[0]}`;
+  const baseName = (fileNamesMap[currentActiveTab] || 'كشف_المدرسة') + '_' + new Date().toISOString().split('T')[0];
 
   if (format === 'excel') {
     if (!window.XLSX) return alert('مكتبة Excel قيد التحميل، حاول بعد ثانية');
-    const wb = XLSX.utils.table_to_book(element, { sheet: "النتائج" });
-    XLSX.writeFile(wb, `${baseName}.xlsx`);
-  } 
-  else if (format === 'word') {
-    const htmlContent = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' dir='rtl'><head><meta charset='utf-8'></head><body>${element.outerHTML}</body></html>`;
+    const wb = XLSX.utils.table_to_book(element, { sheet: 'النتائج' });
+    XLSX.writeFile(wb, baseName + '.xlsx');
+  } else if (format === 'word') {
+    const htmlContent = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" dir="rtl"><head><meta charset="utf-8"></head><body>' + element.outerHTML + '</body></html>';
     const blob = new Blob(['\ufeff', htmlContent], { type: 'application/msword' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${baseName}.doc`;
+    link.download = baseName + '.doc';
     link.click();
-  } 
-  else if (format === 'pdf') {
+  } else if (format === 'pdf') {
     if (!window.html2pdf) return alert('مكتبة PDF قيد التحميل، حاول بعد ثانية');
     const opt = {
       margin: 8,
-      filename: `${baseName}.pdf`,
+      filename: baseName + '.pdf',
       image: { type: 'jpeg', quality: 0.98 },
       html2canvas: { scale: 2 },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'landscape' }
