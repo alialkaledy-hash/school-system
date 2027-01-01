@@ -15,15 +15,7 @@
           <h1 id="school-name-display">🏫 منظومة إدارة المدرسة الذكية</h1>
           <button type="button" class="btn btn-warning" style="padding: 3px 10px; font-size: 12px;" onclick="editSchoolName()">✏️ تعديل اسم المدرسة</button>
         </div>
-        <span id="school-details-display">الإدارة المدرسية • البطاقة المدرسية • إدارة الشعب والمراحل • الكادر التدريسي • المواد الدراسية</span>
-      </div>
-
-      <!-- محاكي الصلاحيات (آدمن أو مدرس) -->
-      <div class="role-switcher">
-        <label style="font-size: 13px;">الدخول بصفة:</label>
-        <select id="current-user-role" onchange="handleRoleChange()" style="padding: 4px 8px; font-weight: bold;">
-          <option value="admin">مدير النظام (Admin - صلاحية كاملة)</option>
-        </select>
+        <span id="school-details-display">الإدارة المدرسية • البطاقة المدرسية • إدارة الشعب والمراحل • الكادر التدريسي • المواد الدراسية • حقل المدرس</span>
       </div>
     </div>
 
@@ -32,6 +24,7 @@
       <button type="button" class="nav-btn" onclick="switchTab('sections-tab', this)">2. إدارة الشعب والمراحل</button>
       <button type="button" class="nav-btn" onclick="switchTab('teachers-tab', this)">3. المدرسين والملاك</button>
       <button type="button" class="nav-btn" onclick="switchTab('subjects-tab', this)">4. المواد الدراسية والدرجات</button>
+      <button type="button" class="nav-btn" onclick="switchTab('teacher-field-tab', this)">5. حقل المدرس</button>
     </nav>
   </header>
 
@@ -308,6 +301,63 @@
         </div>
       </div>
 
+      <!-- [هـ] أوامر نافذة حقل المدرس الجديدة -->
+      <div id="right-teacher-field-tab" class="tab-section">
+        <div class="card-box">
+          <h3>👨‍🏫 حقل المدرس — تحديد النطاق والصلاحية</h3>
+          <div class="form-grid" style="margin-top: 8px;">
+            <div class="form-group full">
+              <label>صلاحية العرض (المدير يرى كل الدرجات / المدرس يرى مادته فقط):</label>
+              <select id="tf-viewer-role" onchange="renderTeacherField()">
+                <option value="admin">مدير المدرسة (عرض جميع درجات الطلاب)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>تحديد المرحلة:</label>
+              <select id="tf-stage-filter" onchange="renderTeacherField()">
+                <option value="all">جميع المراحل</option>
+                <option value="الأول">الأول</option>
+                <option value="الثاني">الثاني</option>
+                <option value="الثالث">الثالث</option>
+                <option value="الرابع">الرابع</option>
+                <option value="الخامس">الخامس</option>
+                <option value="السادس">السادس</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>تحديد الشعبة:</label>
+              <select id="tf-section-filter" onchange="renderTeacherField()">
+                <option value="all">جميع شعب المرحلة</option>
+                <option value="أ">شعبة أ</option>
+                <option value="ب">شعبة ب</option>
+                <option value="ج">شعبة ج</option>
+                <option value="د">شعبة د</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-box">
+          <h3>📋 قائمة أسماء طلاب النطاق المحدد</h3>
+          <div style="max-height: 220px; overflow-y: auto; border: 1px solid #cbd5e1; border-radius: 6px; margin: 8px 0;">
+            <table style="min-width: 100%;">
+              <thead>
+                <tr>
+                  <th style="padding: 6px 10px; font-size: 13px;">اسم الطالب</th>
+                  <th style="padding: 6px 10px; font-size: 13px;">المرحلة / الشعبة</th>
+                </tr>
+              </thead>
+              <tbody id="tf-mini-students-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="form-group" style="margin-top: 10px;">
+            <label>🔍 بحث عن اسم طالب محدد:</label>
+            <input type="text" id="tf-student-search" placeholder="اكتب اسم الطالب لتصفية النتائج..." onkeyup="renderTeacherField()">
+          </div>
+        </div>
+      </div>
+
     </aside>
 
     <!-- ########## القسم الأيسر: الجداول والنتائج والتصدير ########## -->
@@ -388,10 +438,29 @@
         </div>
       </div>
 
+      <!-- [هـ] شاشة نتائج حقل المدرس -->
+      <div id="left-teacher-field-tab" class="tab-section">
+        <div id="tf-header-info" class="stats-bar" style="justify-content: space-between; align-items: center;"></div>
+        <div class="table-wrapper" id="printable-teacher-field">
+          <table id="tf-results-table">
+            <thead>
+              <tr>
+                <th>الصورة</th>
+                <th>اسم الطالب (اضغط للانتقال لسجل الطالب)</th>
+                <th>المرحلة</th>
+                <th>الشعبة</th>
+                <th class="grade-col" id="tf-grades-col-header">الدرجات</th>
+              </tr>
+            </thead>
+            <tbody id="tf-results-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
     </main>
   </div>
 
-  <!-- تحميل المكتبات الخارجية ثم ملف app.js -->
+  <!-- تحميل المكتبات الخارجية بروابطها الصحيحة ثم ملف app.js -->
   <script src="https://jsdelivr.net"></script>
   <script src="https://cloudflare.com"></script>
   <script src="https://cloudflare.com"></script>
