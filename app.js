@@ -1,7 +1,7 @@
 // ========================================================
 // 1. إعدادات الاتصال وأسماء الجداول وحالة الجلسة والصلاحيات
 // ========================================================
-const SUPABASE_URL = 'ضع_رابط_مشروعك_هنا';
+const SUPABASE_URL = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1qYXFibmdlaHZ4bXZsZHFqYXd1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2ODMxNDYsImV4cCI6MjExMzI1OTE0Nn0.jURW6EFaStXxs5F8gUtNAs6-XA_NuSWmllTrSshhQ4M';
 const SUPABASE_KEY = 'ضع_مفتاح_ANON_KEY_هنا';
 const STUDENTS_TABLE = 'students';
 const TEACHERS_TABLE = 'teachers';
