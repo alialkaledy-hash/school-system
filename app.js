@@ -1,5 +1,5 @@
 // ========================================================
-// 1. إعدادات الاتصال وأسماء الجداول
+// 1. إعدادات الاتصال وأسماء الجداول والمراحل والشعب الديناميكية
 // ========================================================
 const SUPABASE_URL = 'ضع_رابط_مشروعك_هنا';
 const SUPABASE_KEY = 'ضع_مفتاح_ANON_KEY_هنا';
@@ -11,26 +11,29 @@ let supabaseClient = null;
 let allStudents = [];
 let allTeachers = [];
 let allSubjects = [];
+
+let schoolStages = JSON.parse(localStorage.getItem('school_stages') || '["الأول متوسط","الثاني متوسط","الثالث متوسط","الرابع","الخامس","السادس"]');
+let schoolSections = JSON.parse(localStorage.getItem('school_sections') || '["أ","ب","ج","د"]');
 let allHolidays = JSON.parse(localStorage.getItem('school_holidays') || '[]');
 let masterWeeklySchedule = JSON.parse(localStorage.getItem('school_weekly_schedule') || '{}');
 let subjectRubrics = JSON.parse(localStorage.getItem('subject_rubrics') || '{}');
+
 let currentActiveTab = 'students-tab';
+let currentLayoutMode = 'split';
 let selectedAuditStage = null;
 let selectedAuditSection = null;
 
 const DEFAULT_RUBRIC = [
-  { key: 'c1', label: 'نشاط صفي', max: 20 },
-  { key: 'c2', label: 'نشاط صفي', max: 20 },
-  { key: 'c3', label: 'نشاط صفي', max: 20 },
-  { key: 'ext', label: 'نشاط لاصفي', max: 20 },
-  { key: 'beh', label: 'سلوك ومواظبة', max: 20 }
+  { key: 'c1', label: 'نشاط صفي', max: 40 },
+  { key: 'ext', label: 'نشاط لاصفي', max: 30 },
+  { key: 'beh', label: 'سلوك ومواظبة', max: 30 }
 ];
 
 const AVATAR_BOY = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' fill='#dbeafe'/><circle cx='50' cy='38' r='18' fill='#2563eb'/><path d='M20 88 C20 65, 80 65, 80 88' fill='#2563eb'/></svg>");
 const AVATAR_GIRL = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' fill='#fce7f3'/><circle cx='50' cy='38' r='18' fill='#db2777'/><path d='M20 88 C20 65, 80 65, 80 88' fill='#db2777'/></svg>");
 
 // ========================================================
-// 2. دوال الواجهة، تقسيم الشاشة المرن، وشريط التصدير الذكي
+// 2. دوال الواجهة، الدبل كليك للتكبير، زر Esc للخروج، وتقسيم الشاشة
 // ========================================================
 function showStatusBanner(msg, isError = false) {
   const bar = document.getElementById('db-status-bar');
@@ -42,6 +45,7 @@ function showStatusBanner(msg, isError = false) {
 }
 
 function setLayoutMode(mode) {
+  currentLayoutMode = mode;
   const rightBox = document.getElementById('right-panel-box');
   const leftBox = document.getElementById('left-panel-box');
   const resizer = document.getElementById('panel-resizer');
@@ -69,6 +73,45 @@ function setLayoutMode(mode) {
   }
 }
 
+// النقر المزدوج على رأس الشاشة (الهيدر) للتكبير أو التصغير
+function toggleHeaderExpand() {
+  if (currentLayoutMode === 'split') {
+    setLayoutMode('full-left');
+  } else {
+    setLayoutMode('split');
+  }
+}
+
+// الاستماع لزر Escape (Esc) للخروج من النوافذ الفرعية أو إلغاء التكبير
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    // 1. إذا كانت بطاقة الدرجات الرسمية مفتوحة في تبويب النتائج -> أغلقها
+    const reportCard = document.getElementById('official-report-card-container');
+    if (currentActiveTab === 'results-tab' && reportCard && reportCard.style.display !== 'none') {
+      closeOfficialReportCard();
+      return;
+    }
+
+    // 2. إذا كنا داخل شاشة طلاب شعبة أو شعب مرحلة في تبويب 3 -> ارجع خطوة للخلف
+    if (currentActiveTab === 'sections-tab') {
+      if (selectedAuditSection) {
+        openStageSections(selectedAuditStage);
+        return;
+      }
+      if (selectedAuditStage) {
+        showStagesOverview();
+        return;
+      }
+    }
+
+    // 3. إذا كانت الشاشة مكبّرة -> أعدها إلى نصف الشاشة المتوازن
+    if (currentLayoutMode !== 'split') {
+      setLayoutMode('split');
+      return;
+    }
+  }
+});
+
 function initPanelResizer() {
   const resizer = document.getElementById('panel-resizer');
   const rightBox = document.getElementById('right-panel-box');
@@ -87,7 +130,6 @@ function initPanelResizer() {
   document.addEventListener('mousemove', (e) => {
     if (!isDragging) return;
     const rect = workspace.getBoundingClientRect();
-    // لأن الاتجاه RTL، اللوحة اليمنى تبدأ من rect.right
     const newRightWidth = rect.right - e.clientX;
     const minW = 240;
     const maxW = rect.width - 280;
@@ -215,9 +257,10 @@ function previewImage(input, previewId) {
   }
 }
 
-// الحصول على مفردات النشاط المخصصة للمادة (أو الافتراضية 20×5 = 100)
 function getRubricForSubject(subjectName) {
-  return subjectRubrics[subjectName] || JSON.parse(JSON.stringify(DEFAULT_RUBRIC));
+  const saved = subjectRubrics[subjectName];
+  if (saved && saved.length === 3) return saved;
+  return JSON.parse(JSON.stringify(DEFAULT_RUBRIC));
 }
 
 function customizeSubjectRubric() {
@@ -226,9 +269,9 @@ function customizeSubjectRubric() {
   const updated = [];
   let sumMax = 0;
 
-  alert(`تخصيص مفردات النشاط لمادة (${subjectName}):\nسيتم سؤالك عن اسم كل خانة ودرجتها العظمى (يفضل أن يكون مجموع الخانات الخمس = 100).`);
+  alert(`تخصيص مفردات النشاط لمادة (${subjectName}):\nسيتم سؤالك عن اسم كل خانة من الخانات الثلاث ودرجتها العظمى (يفضل أن يكون مجموعها = 100).`);
 
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 3; i++) {
     const newLabel = prompt(`اسم المفردة رقم (${i + 1}):`, current[i].label);
     if (newLabel === null) return;
     const newMaxStr = prompt(`الدرجة العظمى لمفردة (${newLabel || current[i].label}):`, current[i].max);
@@ -253,31 +296,31 @@ function customizeSubjectRubric() {
   renderTeacherField();
 }
 
-// حساب سجل المادة الواحد بالكامل (الفصل الأول + نصف السنة + الفصل الثاني المفصل + السعي + النهائي)
+// حساب سجل المادة الواحد بالكامل (ف1 + نصف السنة + ف2 + السعي + أخير السنة + الإكمال)
 function computeIraqiSubjectRecord(rec) {
   const r = rec || {};
 
-  // --- الفصل الأول: الشهر الأول ---
-  const t1_m1_act_sum = (Number(r.m1_c1) || 0) + (Number(r.m1_c2) || 0) + (Number(r.m1_c3) || 0) + (Number(r.m1_ext) || 0) + (Number(r.m1_beh) || 0);
-  const t1_m1_writ = Number(r.m1_writ) || 0;
-  const t1_m1_final = (t1_m1_act_sum > 0 || t1_m1_writ > 0) ? Math.round((t1_m1_act_sum + t1_m1_writ) / 2) : 0;
+  // الفصل الأول: الشهر الأول
+  const m1_act_sum = (Number(r.m1_c1) || 0) + (Number(r.m1_ext) || 0) + (Number(r.m1_beh) || 0);
+  const m1_writ = Number(r.m1_writ) || 0;
+  const m1_final = (m1_act_sum > 0 || m1_writ > 0) ? Math.round((m1_act_sum + m1_writ) / 2) : 0;
 
-  // --- الفصل الأول: الشهر الثاني ---
-  const t1_m2_act_sum = (Number(r.m2_c1) || 0) + (Number(r.m2_c2) || 0) + (Number(r.m2_c3) || 0) + (Number(r.m2_ext) || 0) + (Number(r.m2_beh) || 0);
-  const t1_m2_writ = Number(r.m2_writ) || 0;
-  const t1_m2_final = (t1_m2_act_sum > 0 || t1_m2_writ > 0) ? Math.round((t1_m2_act_sum + t1_m2_writ) / 2) : 0;
+  // الفصل الأول: الشهر الثاني
+  const m2_act_sum = (Number(r.m2_c1) || 0) + (Number(r.m2_ext) || 0) + (Number(r.m2_beh) || 0);
+  const m2_writ = Number(r.m2_writ) || 0;
+  const m2_final = (m2_act_sum > 0 || m2_writ > 0) ? Math.round((m2_act_sum + m2_writ) / 2) : 0;
 
   // معدل الفصل الأول + نصف السنة
-  const term1_avg = (t1_m1_final > 0 || t1_m2_final > 0) ? Math.round((t1_m1_final + t1_m2_final) / 2) : 0;
+  const term1_avg = (m1_final > 0 || m2_final > 0) ? Math.round((m1_final + m2_final) / 2) : 0;
   const midyear = Number(r.midyear) || 0;
 
-  // --- الفصل الثاني (ما بعد نصف السنة): الشهر الأول ---
-  const t2_m1_act_sum = (Number(r.t2_m1_c1) || 0) + (Number(r.t2_m1_c2) || 0) + (Number(r.t2_m1_c3) || 0) + (Number(r.t2_m1_ext) || 0) + (Number(r.t2_m1_beh) || 0);
+  // الفصل الثاني: الشهر الأول
+  const t2_m1_act_sum = (Number(r.t2_m1_c1) || 0) + (Number(r.t2_m1_ext) || 0) + (Number(r.t2_m1_beh) || 0);
   const t2_m1_writ = Number(r.t2_m1_writ) || 0;
   const t2_m1_final = (t2_m1_act_sum > 0 || t2_m1_writ > 0) ? Math.round((t2_m1_act_sum + t2_m1_writ) / 2) : 0;
 
-  // --- الفصل الثاني (ما بعد نصف السنة): الشهر الثاني ---
-  const t2_m2_act_sum = (Number(r.t2_m2_c1) || 0) + (Number(r.t2_m2_c2) || 0) + (Number(r.t2_m2_c3) || 0) + (Number(r.t2_m2_ext) || 0) + (Number(r.t2_m2_beh) || 0);
+  // الفصل الثاني: الشهر الثاني
+  const t2_m2_act_sum = (Number(r.t2_m2_c1) || 0) + (Number(r.t2_m2_ext) || 0) + (Number(r.t2_m2_beh) || 0);
   const t2_m2_writ = Number(r.t2_m2_writ) || 0;
   const t2_m2_final = (t2_m2_act_sum > 0 || t2_m2_writ > 0) ? Math.round((t2_m2_act_sum + t2_m2_writ) / 2) : 0;
 
@@ -288,9 +331,10 @@ function computeIraqiSubjectRecord(rec) {
   const saee_parts = [term1_avg, midyear, term2_avg].filter(v => v > 0);
   const saee = saee_parts.length > 0 ? Math.round(saee_parts.reduce((a, b) => a + b, 0) / saee_parts.length) : 0;
 
-  // الامتحان النهائي (آخر السنة) والدرجة النهائية
+  // امتحان أخير السنة (الدور الأول) والدرجة النهائية
   const final_exam = Number(r.final_exam) || 0;
-  const final_grade = final_exam > 0 ? Math.round((saee + final_exam) / 2) : saee;
+  const total_sum = saee + final_exam;
+  const final_grade = final_exam > 0 ? Math.round(total_sum / 2) : saee;
 
   // الإكمال (الدور الثاني)
   const ikmal_exam = Number(r.ikmal_exam) || 0;
@@ -299,13 +343,13 @@ function computeIraqiSubjectRecord(rec) {
   const effective_grade = after_ikmal > 0 ? after_ikmal : final_grade;
 
   return {
-    m1_act_sum: t1_m1_act_sum, m1_final: t1_m1_final,
-    m2_act_sum: t1_m2_act_sum, m2_final: t1_m2_final,
+    m1_act_sum, m1_final,
+    m2_act_sum, m2_final,
     term1_avg, midyear,
     t2_m1_act_sum, t2_m1_final,
     t2_m2_act_sum, t2_m2_final,
     term2_avg, saee,
-    final_exam, final_grade,
+    final_exam, total_sum, final_grade,
     ikmal_exam, after_ikmal,
     effective_grade
   };
@@ -352,6 +396,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   initPanelResizer();
   updateContextualExportBar();
+  syncDynamicStagesAndSectionsUI();
   updateDefaultAvatar('student');
   updateDefaultAvatar('teacher');
   renderHolidays();
@@ -405,8 +450,8 @@ async function refreshAllData() {
       ...s,
       full_name: s.full_name || s.name || s.student_name || 'بدون اسم',
       reg_number: s.reg_number || '',
-      stage: s.stage || s.grade_level || 'الأول متوسط',
-      section: s.section || s.class_section || 'أ',
+      stage: s.stage || s.grade_level || schoolStages[0] || 'الأول متوسط',
+      section: s.section || s.class_section || schoolSections[0] || 'أ',
       gender: s.gender || 'ذكر',
       birth_year: s.birth_year || '',
       status: s.status || 'مستمر بالدراسة',
@@ -431,6 +476,7 @@ async function refreshAllData() {
 }
 
 function renderAllViews() {
+  syncDynamicStagesAndSectionsUI();
   populateDropdowns();
   renderStudentsTable();
   renderTeachersList();
@@ -591,10 +637,154 @@ function renderStudentsTable() {
 }
 
 function filterStudentsTable() { renderStudentsTable(); }
+// ========================================================
+// 5. إدارة الشعب والمراحل الديناميكية (إضافة / تعديل / حذف + نقل الطلاب)
+// ========================================================
+function saveStagesAndSectionsToStorage() {
+  localStorage.setItem('school_stages', JSON.stringify(schoolStages));
+  localStorage.setItem('school_sections', JSON.stringify(schoolSections));
+  syncDynamicStagesAndSectionsUI();
+}
 
-// ========================================================
-// 5. إدارة الشعب والمراحل (العرض الهرمي التفاعلي + نقل الطلاب)
-// ========================================================
+function syncDynamicStagesAndSectionsUI() {
+  // 1. تحديث كافة قوائم اختيار المراحل في كل التبويبات
+  document.querySelectorAll('.dynamic-stage-select').forEach(sel => {
+    const prev = sel.value;
+    sel.innerHTML = schoolStages.map(st => `<option value="${st}">${st}</option>`).join('');
+    if (prev && schoolStages.includes(prev)) sel.value = prev;
+  });
+
+  document.querySelectorAll('.dynamic-stage-select-with-all').forEach(sel => {
+    const prev = sel.value || 'all';
+    sel.innerHTML = `<option value="all">جميع المراحل</option>` + schoolStages.map(st => `<option value="${st}">${st}</option>`).join('');
+    sel.value = (prev === 'all' || schoolStages.includes(prev)) ? prev : 'all';
+  });
+
+  // 2. تحديث كافة قوائم اختيار الشعب في كل التبويبات
+  document.querySelectorAll('.dynamic-section-select').forEach(sel => {
+    const prev = sel.value;
+    sel.innerHTML = schoolSections.map(sec => `<option value="${sec}">شعبة ${sec}</option>`).join('');
+    if (prev && schoolSections.includes(prev)) sel.value = prev;
+  });
+
+  document.querySelectorAll('.dynamic-section-select-with-all').forEach(sel => {
+    const prev = sel.value || 'all';
+    sel.innerHTML = `<option value="all">جميع الشعب</option>` + schoolSections.map(sec => `<option value="${sec}">شعبة ${sec}</option>`).join('');
+    sel.value = (prev === 'all' || schoolSections.includes(prev)) ? prev : 'all';
+  });
+
+  // 3. تحديث مربعات اختيار المراحل والشعب في تبويب المدرسين
+  const stagesCbBox = document.getElementById('stages-checkboxes');
+  if (stagesCbBox) {
+    stagesCbBox.innerHTML = schoolStages.map(st => `<label><input type="checkbox" class="stage-cb" value="${st}" onchange="toggleSections()"> ${st}</label>`).join('');
+  }
+  const sectionsCbBox = document.getElementById('sections-checkboxes-list');
+  if (sectionsCbBox) {
+    sectionsCbBox.innerHTML = schoolSections.map(sec => `<label><input type="checkbox" class="section-cb" value="${sec}" onchange="syncAllSectionsCheckbox()"> شعبة ${sec}</label>`).join('');
+  }
+
+  // 4. تحديث بطاقات إدارة الشعب في اللوحة اليمنى لتبويب 3
+  const tagsBox = document.getElementById('manage-sections-tags');
+  if (tagsBox) {
+    tagsBox.innerHTML = schoolSections.map((sec, idx) => `
+      <span style="background:#eff6ff; border:1px solid #93c5fd; color:#1e3a8a; padding:4px 8px; border-radius:8px; font-size:12px; display:inline-flex; align-items:center; gap:6px;">
+        <strong>شعبة (${sec})</strong>
+        <span style="cursor:pointer; color:#0284c7;" title="تعديل اسم الشعبة" onclick="editSectionName(${idx})">✏️</span>
+        <span style="cursor:pointer; color:#dc2626; font-weight:bold;" title="حذف الشعبة" onclick="deleteSectionByIndex(${idx})">×</span>
+      </span>
+    `).join('');
+  }
+}
+
+function addNewStage() {
+  const input = document.getElementById('new-stage-name-input');
+  const val = input.value.trim();
+  if (!val) return alert('يرجى كتابة اسم المرحلة الجديدة');
+  if (schoolStages.includes(val)) return alert('هذه المرحلة موجودة مسبقاً');
+
+  schoolStages.push(val);
+  input.value = '';
+  saveStagesAndSectionsToStorage();
+  showStagesOverview();
+}
+
+function editStageName(idx, event) {
+  if (event) event.stopPropagation();
+  const oldName = schoolStages[idx];
+  const newName = prompt('تعديل اسم المرحلة:', oldName);
+  if (!newName || !newName.trim() || newName.trim() === oldName) return;
+
+  const clean = newName.trim();
+  if (schoolStages.includes(clean)) return alert('يوجد مرحلة بهذا الاسم مسبقاً');
+
+  schoolStages[idx] = clean;
+  // تحديث مرحلة الطلاب والمواد المرتبطة بالاسم القديم تلقائياً
+  allStudents.forEach(s => { if (s.stage === oldName) s.stage = clean; });
+  allSubjects.forEach(sub => { if (sub.stage_name === oldName) sub.stage_name = clean; });
+
+  saveToLocalFallback();
+  saveStagesAndSectionsToStorage();
+  renderAllViews();
+}
+
+function deleteStageByIndex(idx, event) {
+  if (event) event.stopPropagation();
+  const target = schoolStages[idx];
+  const count = allStudents.filter(s => s.stage === target).length;
+  if (count > 0) {
+    return alert(`⚠️ لا يمكن حذف مرحلة (${target}) لأنها تحتوي على (${count}) طالب. انقل الطلاب أو احذفهم أولاً.`);
+  }
+  if (!confirm(`هل أنت متأكد من حذف مرحلة (${target})؟`)) return;
+
+  schoolStages.splice(idx, 1);
+  saveStagesAndSectionsToStorage();
+  showStagesOverview();
+}
+
+function addNewSection() {
+  const input = document.getElementById('new-section-name-input');
+  const val = input.value.trim();
+  if (!val) return alert('يرجى كتابة رمز أو اسم الشعبة (مثلاً: هـ)');
+  if (schoolSections.includes(val)) return alert('هذه الشعبة موجودة مسبقاً');
+
+  schoolSections.push(val);
+  input.value = '';
+  saveStagesAndSectionsToStorage();
+  renderAllViews();
+}
+
+function editSectionName(idx, event) {
+  if (event) event.stopPropagation();
+  const oldSec = schoolSections[idx];
+  const newSec = prompt('تعديل رمز / اسم الشعبة:', oldSec);
+  if (!newSec || !newSec.trim() || newSec.trim() === oldSec) return;
+
+  const clean = newSec.trim();
+  if (schoolSections.includes(clean)) return alert('توجد شعبة بهذا الاسم مسبقاً');
+
+  schoolSections[idx] = clean;
+  allStudents.forEach(s => { if (s.section === oldSec) s.section = clean; });
+
+  saveToLocalFallback();
+  saveStagesAndSectionsToStorage();
+  renderAllViews();
+}
+
+function deleteSectionByIndex(idx, event) {
+  if (event) event.stopPropagation();
+  if (schoolSections.length <= 1) return alert('يجب بقاء شعبة واحدة على الأقل في المدرسة');
+  const target = schoolSections[idx];
+  const count = allStudents.filter(s => s.section === target).length;
+  if (count > 0) {
+    return alert(`⚠️ لا يمكن حذف شعبة (${target}) لأن هناك (${count}) طالب مسجلين فيها.`);
+  }
+  if (!confirm(`هل أنت متأكد من حذف شعبة (${target})؟`)) return;
+
+  schoolSections.splice(idx, 1);
+  saveStagesAndSectionsToStorage();
+  renderAllViews();
+}
+
 function showStagesOverview() {
   selectedAuditStage = null;
   selectedAuditSection = null;
@@ -608,19 +798,15 @@ function showStagesOverview() {
   sectionsGrid.style.display = 'none';
   studentsView.style.display = 'none';
 
-  breadcrumb.innerHTML = `<span class="stat-badge" style="background:#1e293b;">إجمالي طلاب المدرسة: ${allStudents.length} طالب — اختر المرحلة لعرض تفاصيل شعبها</span>`;
+  breadcrumb.innerHTML = `<span class="stat-badge" style="background:#1e293b;">إجمالي طلاب المدرسة: ${allStudents.length} طالب — عدد المراحل: ${schoolStages.length}</span>`;
 
-  const stages = ['الأول متوسط', 'الثاني متوسط', 'الثالث متوسط', 'الرابع', 'الخامس', 'السادس'];
-  const allPossibleSections = ['أ', 'ب', 'ج', 'د'];
   stagesGrid.innerHTML = '';
 
-  stages.forEach(stg => {
+  schoolStages.forEach((stg, idx) => {
     const stageStudents = allStudents.filter(s => s.stage === stg);
-    const activeSecs = Array.from(new Set(stageStudents.map(s => s.section)));
-    const secCountDisplay = activeSecs.length > 0 ? activeSecs.length : 4;
 
     let secLines = '';
-    allPossibleSections.forEach(sec => {
+    schoolSections.forEach(sec => {
       const count = stageStudents.filter(s => s.section === sec).length;
       secLines += `<div style="display:flex; justify-content:space-between; padding:3px 0; border-bottom:1px dashed #e2e8f0; font-size:13px;">
         <span>شعبة (${sec}):</span>
@@ -630,12 +816,15 @@ function showStagesOverview() {
 
     stagesGrid.innerHTML += `
       <div class="card-box" onclick="openStageSections('${stg}')" style="cursor:pointer; border:2px solid #cbd5e1; transition:0.2s; margin-bottom:0;" onmouseover="this.style.borderColor='#2563eb'" onmouseout="this.style.borderColor='#cbd5e1'">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <h3 style="color:#1e3a8a;">🏫 ${stg}</h3>
-          <span class="stat-badge" style="font-size:11px;">${stageStudents.length} طالب</span>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:4px;">
+          <h3 style="color:#1e3a8a; font-size:15px;">🏫 ${stg}</h3>
+          <div class="no-print" style="display:flex; gap:4px;">
+            <button type="button" class="btn btn-warning" style="padding:2px 6px; font-size:11px;" onclick="editStageName(${idx}, event)" title="تعديل اسم المرحلة">✏️</button>
+            <button type="button" class="btn btn-danger" style="padding:2px 6px; font-size:11px;" onclick="deleteStageByIndex(${idx}, event)" title="حذف المرحلة">🗑️</button>
+          </div>
         </div>
         <div style="background:#eff6ff; color:#1d4ed8; padding:4px 8px; border-radius:6px; font-size:12px; font-weight:bold; margin-bottom:8px; text-align:center;">
-          عدد الشعب المتاحة: ${secCountDisplay} شعب
+          الشعب (${schoolSections.length}) • الإجمالي: ${stageStudents.length} طالب
         </div>
         ${secLines}
         <div style="text-align:center; margin-top:10px; font-size:12px; color:#2563eb; font-weight:bold;">اضغط لفتح شعب المرحلة ⬅️</div>
@@ -660,16 +849,19 @@ function openStageSections(stageName) {
   const stageStudents = allStudents.filter(s => s.stage === stageName);
   breadcrumb.innerHTML = `
     <span class="stat-badge" style="background:#1e293b;">${stageName} (الإجمالي: ${stageStudents.length} طالب)</span>
-    <button type="button" class="btn btn-dark" onclick="showStagesOverview()">🔙 العودة لكل المراحل</button>
+    <button type="button" class="btn btn-dark" onclick="showStagesOverview()">🔙 العودة لكل المراحل (Esc)</button>
   `;
 
-  const sections = ['أ', 'ب', 'ج', 'د'];
   sectionsGrid.innerHTML = '';
 
-  sections.forEach(sec => {
+  schoolSections.forEach((sec, idx) => {
     const count = stageStudents.filter(s => s.section === sec).length;
     sectionsGrid.innerHTML += `
       <div class="card-box" onclick="openSectionStudents('${stageName}', '${sec}')" style="cursor:pointer; text-align:center; border:2px solid #93c5fd; margin-bottom:0;" onmouseover="this.style.background='#eff6ff'" onmouseout="this.style.background='#ffffff'">
+        <div class="no-print" style="display:flex; justify-content:flex-end; gap:4px; margin-bottom:4px;">
+          <button type="button" class="btn btn-warning" style="padding:2px 6px; font-size:11px;" onclick="editSectionName(${idx}, event)" title="تعديل الشعبة">✏️</button>
+          <button type="button" class="btn btn-danger" style="padding:2px 6px; font-size:11px;" onclick="deleteSectionByIndex(${idx}, event)" title="حذف الشعبة">🗑️</button>
+        </div>
         <h2 style="color:#1d4ed8; margin-bottom:8px;">شعبة (${sec})</h2>
         <div style="font-size:22px; font-weight:bold; color:#0f172a; margin-bottom:6px;">${count} طالب</div>
         <small style="color:#2563eb; font-weight:bold;">اضغط لعرض الطلاب ونقلهم ⬅️</small>
@@ -695,7 +887,7 @@ function openSectionStudents(stageName, sectionName) {
   breadcrumb.innerHTML = `
     <span class="stat-badge" style="background:#1e293b;">${stageName} — شعبة (${sectionName}) | العدد: ${list.length} طالب</span>
     <div style="display:flex; gap:6px;">
-      <button type="button" class="btn btn-blue" onclick="openStageSections('${stageName}')">🔙 شعب ${stageName}</button>
+      <button type="button" class="btn btn-blue" onclick="openStageSections('${stageName}')">🔙 شعب ${stageName} (Esc)</button>
       <button type="button" class="btn btn-dark" onclick="showStagesOverview()">🏠 كل المراحل</button>
     </div>
   `;
@@ -733,6 +925,7 @@ function renderAuditRows(studentsList) {
       ? Object.entries(st.grades).map(([k, v]) => `<strong>${k}:</strong> ${v}`).join(' | ')
       : 'لا توجد درجات';
     const resObj = getStudentOverallResult(st);
+    const secOptions = schoolSections.map(sec => `<option value="${sec}" ${st.section === sec ? 'disabled' : ''}>شعبة ${sec}</option>`).join('');
 
     tbody.innerHTML += `
       <tr>
@@ -744,10 +937,7 @@ function renderAuditRows(studentsList) {
         <td class="no-print">
           <select onchange="transferStudentSection(${st.id}, this.value)" style="padding:4px 6px; font-size:12px;">
             <option value="">نقل إلى شعبة...</option>
-            <option value="أ" ${st.section === 'أ' ? 'disabled' : ''}>شعبة أ</option>
-            <option value="ب" ${st.section === 'ب' ? 'disabled' : ''}>شعبة ب</option>
-            <option value="ج" ${st.section === 'ج' ? 'disabled' : ''}>شعبة ج</option>
-            <option value="د" ${st.section === 'د' ? 'disabled' : ''}>شعبة د</option>
+            ${secOptions}
           </select>
         </td>
       </tr>
@@ -774,6 +964,7 @@ async function transferStudentSection(studentId, newSection) {
     renderAllViews();
   }
 }
+
 // ========================================================
 // 6. إدارة الملاك والمدرسين
 // ========================================================
@@ -939,14 +1130,6 @@ async function deleteTeacher(id) {
   }
 }
 
-function deleteSelectedTeacherBySearch() {
-  const q = document.getElementById('search-teacher-input').value.trim();
-  if (!q) return alert('اكتب اسم المدرس في مربع البحث أولاً');
-  const match = allTeachers.find(t => t.name.includes(q));
-  if (!match) return alert('لم يتم العثور على مدرس بهذا الاسم');
-  deleteTeacher(match.id);
-}
-
 function renderTeachersList() {
   const q = document.getElementById('search-teacher-input').value.trim();
   const container = document.getElementById('teachers-cards-container');
@@ -1071,7 +1254,7 @@ function renderSubjectsSummary() {
     const teacher = allTeachers.find(t => t.username === sub.teacher_username);
     const teacherName = teacher ? teacher.name : (sub.teacher_username || 'غير محدد');
     const stageSections = Array.from(new Set(allStudents.filter(s => s.stage === sub.stage_name).map(s => s.section)));
-    const secText = stageSections.length > 0 ? `(${stageSections.length}) شعب: ${stageSections.join('، ')}` : '4 شعب افتراضية (أ، ب، ج، د)';
+    const secText = stageSections.length > 0 ? `(${stageSections.length}) شعب: ${stageSections.join('، ')}` : `(${schoolSections.length}) شعب: ${schoolSections.join('، ')}`;
 
     tbody.innerHTML += `
       <tr>
@@ -1126,14 +1309,12 @@ function generateWeeklySchedule() {
   const periodsPerDay = 6;
 
   const teacherBusyMap = {};
-  const stages = ['الأول متوسط', 'الثاني متوسط', 'الثالث متوسط', 'الرابع', 'الخامس', 'السادس'];
-  const sections = ['أ', 'ب', 'ج', 'د'];
 
-  stages.forEach(stg => {
+  schoolStages.forEach(stg => {
     const stageSubjects = allSubjects.filter(s => s.stage_name === stg);
     if (stageSubjects.length === 0) return;
 
-    sections.forEach(sec => {
+    schoolSections.forEach(sec => {
       const classKey = `${stg}-${sec}`;
       const grid = Array.from({ length: days.length }, () => Array(periodsPerDay).fill(null));
 
@@ -1184,7 +1365,7 @@ function renderWeeklySchedulesForStage(stage) {
   const container = document.getElementById('weekly-schedules-multi-container');
 
   const studentSecs = Array.from(new Set(allStudents.filter(s => s.stage === stage).map(s => s.section))).sort();
-  const sectionsToRender = studentSecs.length > 0 ? studentSecs : ['أ', 'ب', 'ج', 'د'];
+  const sectionsToRender = studentSecs.length > 0 ? studentSecs : schoolSections;
 
   header.innerHTML = `<span class="stat-badge" style="background:#1e293b;">الجداول الأسبوعية المنتظمة — ${stage} (${sectionsToRender.length} شعب) — خالية من تضارب المدرسين</span>`;
   container.innerHTML = '';
@@ -1286,7 +1467,7 @@ function generateExamSchedule() {
   switchSubjectSubView('exam-schedule');
 }
 // ========================================================
-// 8. تبويب حقل المدرس (التنقل السريع بـ Tab/Enter + الفصل الثاني الكامل)
+// 8. تبويب حقل المدرس (الجدول السنوي الموحد + التنقل السريع بـ Tab/Enter)
 // ========================================================
 function handleTfRoleChange() {
   const role = document.getElementById('tf-viewer-role').value;
@@ -1334,7 +1515,6 @@ async function updateStudentBehavior(studentId, newBehavior) {
   renderStudentsTable();
 }
 
-// تحديث فوري للخلايا المحسوبة في نفس الصف دون فقدان تركيز لوحة المفاتيح (Tab/Enter)
 async function updateIraqiGradeField(studentId, subjectName, fieldKey, val, inputEl) {
   const st = allStudents.find(s => s.id == studentId);
   if (!st) return;
@@ -1348,7 +1528,7 @@ async function updateIraqiGradeField(studentId, subjectName, fieldKey, val, inpu
   // ترحيل الدرجة النهائية المعتمدة تلقائياً
   st.grades = { ...(st.grades || {}), [subjectName]: calc.effective_grade };
 
-  // تحديث الخلايا المحسوبة في نفس الصف فوراً بدون إعادة بناء الجدول
+  // تحديث الخلايا المحسوبة في نفس الصف فوراً بدون فقدان تركيز لوحة المفاتيح (Tab/Enter)
   const row = inputEl ? inputEl.closest('tr') : null;
   if (row) {
     const setCell = (cls, value) => {
@@ -1368,9 +1548,9 @@ async function updateIraqiGradeField(studentId, subjectName, fieldKey, val, inpu
     setCell('cell-term2-avg', calc.term2_avg);
 
     setCell('cell-saee', calc.saee);
+    setCell('cell-total-sum', calc.total_sum);
     setCell('cell-final-grade', calc.final_grade);
     setCell('cell-after-ikmal', calc.after_ikmal || '-');
-    setCell('cell-total-sum', (calc.saee + (Number(st.detailed_grades[subjectName].final_exam) || 0)));
   }
 
   if (supabaseClient) {
@@ -1421,7 +1601,7 @@ function renderTeacherField() {
   const sectionFilter = sectionFilterEl.value;
   const searchQuery = searchInputEl ? searchInputEl.value.trim() : '';
   const activeSubject = getActiveSubjectForTeacherField();
-  const termMode = termSelectorEl ? termSelectorEl.value : 'term1';
+  const termMode = termSelectorEl ? termSelectorEl.value : 'full_year';
   const selectedDate = dateInputEl && dateInputEl.value ? dateInputEl.value : new Date().toISOString().split('T')[0];
 
   const dayNoteEl = document.getElementById('tf-day-status-note');
@@ -1464,10 +1644,10 @@ function renderTeacherField() {
   const scopeLabel = `${stageFilter === 'all' ? 'جميع المراحل' : stageFilter} | ${sectionFilter === 'all' ? 'جميع الشعب' : 'شعبة: ' + sectionFilter}`;
   headerInfo.innerHTML = `
     <span class="stat-badge" style="background:#1e293b;">سجل مادة (${activeSubject}) — النطاق: ${scopeLabel} (${resultStudents.length} طالب)</span>
-    <span class="stat-badge">اضغط Tab أو Enter للتنقل السريع بين الخانات</span>
+    <span class="stat-badge">Tab أو Enter للتنقل السريع • دبل كليك على الرأس للتكبير</span>
   `;
 
-  // بناء سجل الدرجات الرسمي بمفرداته القابلة للتعديل
+  // بناء سجل الدرجات السنوي الموحد بمفرداته القابلة للتعديل
   const gbContainer = document.getElementById('tf-gradebook-container');
   const rubric = getRubricForSubject(activeSubject);
   const rubricTotalMax = rubric.reduce((sum, item) => sum + item.max, 0);
@@ -1476,171 +1656,197 @@ function renderTeacherField() {
   `).join('');
 
   if (gbContainer) {
-    if (termMode === 'term1') {
-      let rows = '';
-      resultStudents.forEach((st, idx) => {
-        const rec = (st.detailed_grades && st.detailed_grades[activeSubject]) ? st.detailed_grades[activeSubject] : {};
-        const calc = computeIraqiSubjectRecord(rec);
-        const inp = (key, max) => `<td><input type="number" min="0" max="${max}" value="${rec[key] !== undefined ? rec[key] : ''}" class="grade-mini-input" onkeydown="handleGradeKeyNav(event, this)" oninput="updateIraqiGradeField(${st.id}, '${activeSubject}', '${key}', this.value, this)"></td>`;
+    let rows = '';
+    resultStudents.forEach((st, idx) => {
+      const rec = (st.detailed_grades && st.detailed_grades[activeSubject]) ? st.detailed_grades[activeSubject] : {};
+      const calc = computeIraqiSubjectRecord(rec);
+      const inp = (key, max, w = 42) => `<td><input type="number" min="0" max="${max}" value="${rec[key] !== undefined ? rec[key] : ''}" class="grade-mini-input" style="width:${w}px !important;" onkeydown="handleGradeKeyNav(event, this)" oninput="updateIraqiGradeField(${st.id}, '${activeSubject}', '${key}', this.value, this)"></td>`;
 
+      if (termMode === 'term1') {
         rows += `
           <tr>
             <td>${idx + 1}</td>
-            <td style="text-align:right; font-weight:bold; min-width:160px;"><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
+            <td style="text-align:right; font-weight:bold; min-width:150px;"><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
             ${inp('m1_c1', rubric[0].max)}
-            ${inp('m1_c2', rubric[1].max)}
-            ${inp('m1_c3', rubric[2].max)}
-            ${inp('m1_ext', rubric[3].max)}
-            ${inp('m1_beh', rubric[4].max)}
+            ${inp('m1_ext', rubric[1].max)}
+            ${inp('m1_beh', rubric[2].max)}
             <td class="calc-cell cell-m1-act">${calc.m1_act_sum}</td>
             ${inp('m1_writ', 100)}
             <td class="final-month-cell cell-m1-final">${calc.m1_final}</td>
 
             ${inp('m2_c1', rubric[0].max)}
-            ${inp('m2_c2', rubric[1].max)}
-            ${inp('m2_c3', rubric[2].max)}
-            ${inp('m2_ext', rubric[3].max)}
-            ${inp('m2_beh', rubric[4].max)}
+            ${inp('m2_ext', rubric[1].max)}
+            ${inp('m2_beh', rubric[2].max)}
             <td class="calc-cell cell-m2-act">${calc.m2_act_sum}</td>
             ${inp('m2_writ', 100)}
             <td class="final-month-cell cell-m2-final">${calc.m2_final}</td>
 
             <td class="calc-cell cell-term1-avg">${calc.term1_avg}</td>
-            ${inp('midyear', 100)}
+            ${inp('midyear', 100, 50)}
           </tr>
         `;
-      });
-
-      gbContainer.innerHTML = `
-        <table class="iraqi-table" style="min-width: 1180px;">
-          <thead>
-            <tr>
-              <th rowspan="2">ت</th>
-              <th rowspan="2">اسم الطالب الثلاثي</th>
-              <th colspan="8">درجة الشهر الأول — الفصل الأول (ما قبل نصف السنة)</th>
-              <th colspan="8">درجة الشهر الثاني — الفصل الأول (ما قبل نصف السنة)</th>
-              <th rowspan="2">معدل الفصل الأول<br>(100)</th>
-              <th rowspan="2">درجة نصف السنة<br>(100)</th>
-            </tr>
-            <tr>
-              ${rubricHeadersHtml}
-              <th>مجموع النشاط<br>${rubricTotalMax}</th>
-              <th>التحريري<br>100</th>
-              <th>النهائية<br>100</th>
-
-              ${rubricHeadersHtml}
-              <th>مجموع النشاط<br>${rubricTotalMax}</th>
-              <th>التحريري<br>100</th>
-              <th>النهائية<br>100</th>
-            </tr>
-          </thead>
-          <tbody>${rows || '<tr><td colspan="20">لا يوجد طلاب في النطاق المحدد</td></tr>'}</tbody>
-        </table>
-      `;
-    } else if (termMode === 'term2') {
-      let rows = '';
-      resultStudents.forEach((st, idx) => {
-        const rec = (st.detailed_grades && st.detailed_grades[activeSubject]) ? st.detailed_grades[activeSubject] : {};
-        const calc = computeIraqiSubjectRecord(rec);
-        const inp = (key, max) => `<td><input type="number" min="0" max="${max}" value="${rec[key] !== undefined ? rec[key] : ''}" class="grade-mini-input" onkeydown="handleGradeKeyNav(event, this)" oninput="updateIraqiGradeField(${st.id}, '${activeSubject}', '${key}', this.value, this)"></td>`;
-
+      } else if (termMode === 'term2') {
         rows += `
           <tr>
             <td>${idx + 1}</td>
-            <td style="text-align:right; font-weight:bold; min-width:160px;"><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
+            <td style="text-align:right; font-weight:bold; min-width:150px;"><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
             ${inp('t2_m1_c1', rubric[0].max)}
-            ${inp('t2_m1_c2', rubric[1].max)}
-            ${inp('t2_m1_c3', rubric[2].max)}
-            ${inp('t2_m1_ext', rubric[3].max)}
-            ${inp('t2_m1_beh', rubric[4].max)}
+            ${inp('t2_m1_ext', rubric[1].max)}
+            ${inp('t2_m1_beh', rubric[2].max)}
             <td class="calc-cell cell-t2-m1-act">${calc.t2_m1_act_sum}</td>
             ${inp('t2_m1_writ', 100)}
             <td class="final-month-cell cell-t2-m1-final">${calc.t2_m1_final}</td>
 
             ${inp('t2_m2_c1', rubric[0].max)}
-            ${inp('t2_m2_c2', rubric[1].max)}
-            ${inp('t2_m2_c3', rubric[2].max)}
-            ${inp('t2_m2_ext', rubric[3].max)}
-            ${inp('t2_m2_beh', rubric[4].max)}
+            ${inp('t2_m2_ext', rubric[1].max)}
+            ${inp('t2_m2_beh', rubric[2].max)}
             <td class="calc-cell cell-t2-m2-act">${calc.t2_m2_act_sum}</td>
             ${inp('t2_m2_writ', 100)}
             <td class="final-month-cell cell-t2-m2-final">${calc.t2_m2_final}</td>
 
             <td class="calc-cell cell-term2-avg">${calc.term2_avg}</td>
             <td class="final-month-cell cell-saee">${calc.saee}</td>
+            ${inp('final_exam', 100, 50)}
+            <td class="calc-cell cell-total-sum">${calc.total_sum}</td>
+            <td class="calc-cell cell-final-grade">${calc.final_grade}</td>
+            ${inp('ikmal_exam', 100, 50)}
+            <td class="final-month-cell cell-after-ikmal">${calc.after_ikmal || '-'}</td>
           </tr>
         `;
-      });
-
-      gbContainer.innerHTML = `
-        <table class="iraqi-table" style="min-width: 1180px;">
-          <thead>
-            <tr>
-              <th rowspan="2">ت</th>
-              <th rowspan="2">اسم الطالب الثلاثي</th>
-              <th colspan="8">درجة الشهر الأول — الفصل الثاني (ما بعد نصف السنة)</th>
-              <th colspan="8">درجة الشهر الثاني — الفصل الثاني (ما بعد نصف السنة)</th>
-              <th rowspan="2">معدل الفصل الثاني<br>(100)</th>
-              <th rowspan="2">السعي السنوي<br>(100)</th>
-            </tr>
-            <tr>
-              ${rubricHeadersHtml}
-              <th>مجموع النشاط<br>${rubricTotalMax}</th>
-              <th>التحريري<br>100</th>
-              <th>النهائية<br>100</th>
-
-              ${rubricHeadersHtml}
-              <th>مجموع النشاط<br>${rubricTotalMax}</th>
-              <th>التحريري<br>100</th>
-              <th>النهائية<br>100</th>
-            </tr>
-          </thead>
-          <tbody>${rows || '<tr><td colspan="20">لا يوجد طلاب في النطاق المحدد</td></tr>'}</tbody>
-        </table>
-      `;
-    } else {
-      let rows = '';
-      resultStudents.forEach((st, idx) => {
-        const rec = (st.detailed_grades && st.detailed_grades[activeSubject]) ? st.detailed_grades[activeSubject] : {};
-        const calc = computeIraqiSubjectRecord(rec);
-        const inp = (key, max) => `<td><input type="number" min="0" max="${max}" value="${rec[key] !== undefined ? rec[key] : ''}" class="grade-mini-input" style="width:58px !important;" onkeydown="handleGradeKeyNav(event, this)" oninput="updateIraqiGradeField(${st.id}, '${activeSubject}', '${key}', this.value, this)"></td>`;
-        const totalSum = calc.saee + (Number(rec.final_exam) || 0);
-
+      } else {
+        // الجدول السنوي الموحد الكامل (ف1 + نصف السنة + ف2 + أخير السنة)
         rows += `
           <tr>
             <td>${idx + 1}</td>
-            <td style="text-align:right; font-weight:bold;"><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
+            <td style="text-align:right; font-weight:bold; min-width:150px; position:sticky; right:0; background:#fff; z-index:1;"><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
+            
+            ${inp('m1_c1', rubric[0].max)}
+            ${inp('m1_ext', rubric[1].max)}
+            ${inp('m1_beh', rubric[2].max)}
+            <td class="calc-cell cell-m1-act">${calc.m1_act_sum}</td>
+            ${inp('m1_writ', 100)}
+            <td class="final-month-cell cell-m1-final">${calc.m1_final}</td>
+
+            ${inp('m2_c1', rubric[0].max)}
+            ${inp('m2_ext', rubric[1].max)}
+            ${inp('m2_beh', rubric[2].max)}
+            <td class="calc-cell cell-m2-act">${calc.m2_act_sum}</td>
+            ${inp('m2_writ', 100)}
+            <td class="final-month-cell cell-m2-final">${calc.m2_final}</td>
+
             <td class="calc-cell cell-term1-avg">${calc.term1_avg}</td>
-            <td class="calc-cell">${calc.midyear}</td>
+
+            <td style="background:#fef9c3;"><input type="number" min="0" max="100" value="${rec.midyear !== undefined ? rec.midyear : ''}" class="grade-mini-input" style="width:50px !important; font-weight:bold;" onkeydown="handleGradeKeyNav(event, this)" oninput="updateIraqiGradeField(${st.id}, '${activeSubject}', 'midyear', this.value, this)"></td>
+
+            ${inp('t2_m1_c1', rubric[0].max)}
+            ${inp('t2_m1_ext', rubric[1].max)}
+            ${inp('t2_m1_beh', rubric[2].max)}
+            <td class="calc-cell cell-t2-m1-act">${calc.t2_m1_act_sum}</td>
+            ${inp('t2_m1_writ', 100)}
+            <td class="final-month-cell cell-t2-m1-final">${calc.t2_m1_final}</td>
+
+            ${inp('t2_m2_c1', rubric[0].max)}
+            ${inp('t2_m2_ext', rubric[1].max)}
+            ${inp('t2_m2_beh', rubric[2].max)}
+            <td class="calc-cell cell-t2-m2-act">${calc.t2_m2_act_sum}</td>
+            ${inp('t2_m2_writ', 100)}
+            <td class="final-month-cell cell-t2-m2-final">${calc.t2_m2_final}</td>
+
             <td class="calc-cell cell-term2-avg">${calc.term2_avg}</td>
+
             <td class="final-month-cell cell-saee">${calc.saee}</td>
-            ${inp('final_exam', 100)}
-            <td class="calc-cell cell-total-sum">${totalSum}</td>
+            ${inp('final_exam', 100, 50)}
+            <td class="calc-cell cell-total-sum">${calc.total_sum}</td>
             <td class="calc-cell cell-final-grade" style="font-size:14px;">${calc.final_grade}</td>
-            ${inp('ikmal_exam', 100)}
+            ${inp('ikmal_exam', 100, 50)}
             <td class="final-month-cell cell-after-ikmal" style="font-size:14px;">${calc.after_ikmal || '-'}</td>
           </tr>
         `;
-      });
+      }
+    });
 
+    if (termMode === 'term1') {
       gbContainer.innerHTML = `
         <table class="iraqi-table" style="min-width: 980px;">
           <thead>
             <tr>
-              <th>ت</th>
-              <th>اسم الطالب الثلاثي</th>
-              <th>معدل الفصل الأول</th>
-              <th>درجة نصف السنة</th>
-              <th>معدل الفصل الثاني</th>
-              <th>السعي السنوي (100)</th>
-              <th>امتحان آخر السنة (د1)</th>
-              <th>المجموع (السعي+النهائي)</th>
-              <th>الدرجة النهائية (100)</th>
-              <th>درجة الإكمال (د2)</th>
-              <th>الدرجة بعد الإكمال</th>
+              <th rowspan="2">ت</th>
+              <th rowspan="2">اسم الطالب الثلاثي</th>
+              <th colspan="6">الشهر الأول (الفصل الأول)</th>
+              <th colspan="6">الشهر الثاني (الفصل الأول)</th>
+              <th rowspan="2">معدل ف1<br>100</th>
+              <th rowspan="2">امتحان<br>نصف السنة</th>
+            </tr>
+            <tr>
+              ${rubricHeadersHtml}<th>المجموع<br>${rubricTotalMax}</th><th>التحريري<br>100</th><th>النهائية<br>100</th>
+              ${rubricHeadersHtml}<th>المجموع<br>${rubricTotalMax}</th><th>التحريري<br>100</th><th>النهائية<br>100</th>
             </tr>
           </thead>
-          <tbody>${rows || '<tr><td colspan="11">لا يوجد طلاب في النطاق المحدد</td></tr>'}</tbody>
+          <tbody>${rows || '<tr><td colspan="16">لا يوجد طلاب في النطاق المحدد</td></tr>'}</tbody>
+        </table>
+      `;
+    } else if (termMode === 'term2') {
+      gbContainer.innerHTML = `
+        <table class="iraqi-table" style="min-width: 1100px;">
+          <thead>
+            <tr>
+              <th rowspan="2">ت</th>
+              <th rowspan="2">اسم الطالب الثلاثي</th>
+              <th colspan="6">الشهر الأول (الفصل الثاني)</th>
+              <th colspan="6">الشهر الثاني (الفصل الثاني)</th>
+              <th rowspan="2">معدل ف2<br>100</th>
+              <th rowspan="2">السعي السنوي<br>100</th>
+              <th rowspan="2">امتحان<br>أخير السنة</th>
+              <th rowspan="2">المجموع</th>
+              <th rowspan="2">النهائية<br>100</th>
+              <th rowspan="2">الإكمال<br>(د2)</th>
+              <th rowspan="2">بعد الإكمال<br>100</th>
+            </tr>
+            <tr>
+              ${rubricHeadersHtml}<th>المجموع<br>${rubricTotalMax}</th><th>التحريري<br>100</th><th>النهائية<br>100</th>
+              ${rubricHeadersHtml}<th>المجموع<br>${rubricTotalMax}</th><th>التحريري<br>100</th><th>النهائية<br>100</th>
+            </tr>
+          </thead>
+          <tbody>${rows || '<tr><td colspan="21">لا يوجد طلاب في النطاق المحدد</td></tr>'}</tbody>
+        </table>
+      `;
+    } else {
+      gbContainer.innerHTML = `
+        <table class="iraqi-table" style="min-width: 1850px;">
+          <thead>
+            <tr>
+              <th rowspan="3">ت</th>
+              <th rowspan="3" style="position:sticky; right:0; z-index:2;">اسم الطالب الثلاثي</th>
+              <th colspan="13" style="background:#bae6fd !important;">الفصل الأول (ما قبل نصف السنة)</th>
+              <th rowspan="3" style="background:#fde047 !important;">امتحان<br>نصف السنة<br>(100)</th>
+              <th colspan="13" style="background:#bbf7d0 !important;">الفصل الثاني (ما بعد نصف السنة)</th>
+              <th colspan="6" style="background:#fed7aa !important;">النتائج الختامية وامتحان أخير السنة</th>
+            </tr>
+            <tr>
+              <th colspan="6">الشهر الأول</th>
+              <th colspan="6">الشهر الثاني</th>
+              <th rowspan="2">معدل<br>ف1</th>
+
+              <th colspan="6">الشهر الأول</th>
+              <th colspan="6">الشهر الثاني</th>
+              <th rowspan="2">معدل<br>ف2</th>
+
+              <th rowspan="2">السعي<br>السنوي</th>
+              <th rowspan="2">امتحان<br>أخير السنة</th>
+              <th rowspan="2">المجموع<br>الكلي</th>
+              <th rowspan="2">الدرجة<br>النهائية</th>
+              <th rowspan="2">درجة<br>الإكمال</th>
+              <th rowspan="2">بعد<br>الإكمال</th>
+            </tr>
+            <tr>
+              ${rubricHeadersHtml}<th>المجموع<br>${rubricTotalMax}</th><th>التحريري<br>100</th><th>النهائية<br>100</th>
+              ${rubricHeadersHtml}<th>المجموع<br>${rubricTotalMax}</th><th>التحريري<br>100</th><th>النهائية<br>100</th>
+
+              ${rubricHeadersHtml}<th>المجموع<br>${rubricTotalMax}</th><th>التحريري<br>100</th><th>النهائية<br>100</th>
+              ${rubricHeadersHtml}<th>المجموع<br>${rubricTotalMax}</th><th>التحريري<br>100</th><th>النهائية<br>100</th>
+            </tr>
+          </thead>
+          <tbody>${rows || '<tr><td colspan="35">لا يوجد طلاب في النطاق المحدد</td></tr>'}</tbody>
         </table>
       `;
     }
@@ -1853,7 +2059,7 @@ function openOfficialReportCard(studentId) {
 
   container.innerHTML = `
     <div class="no-print" style="margin-bottom: 10px; display: flex; gap: 8px;">
-      <button type="button" class="btn btn-dark" onclick="closeOfficialReportCard()">🔙 العودة لقائمة النتائج</button>
+      <button type="button" class="btn btn-dark" onclick="closeOfficialReportCard()">🔙 العودة لقائمة النتائج (Esc)</button>
       <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ طباعة بطاقة الدرجات الرسمية</button>
     </div>
 
