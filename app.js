@@ -14,14 +14,14 @@ let allSubjects = [];
 let allHolidays = JSON.parse(localStorage.getItem('school_holidays') || '[]');
 let masterWeeklySchedule = JSON.parse(localStorage.getItem('school_weekly_schedule') || '{}');
 let currentActiveTab = 'students-tab';
-let undoStack = [];
-let redoStack = [];
+let selectedAuditStage = null;
+let selectedAuditSection = null;
 
-const AVATAR_BOY = "data:image/svg+xml;utf8,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23dbeafe'/><circle cx='50' cy='38' r='18' fill='%232563eb'/><path d='M20 88 C20 65, 80 65, 80 88' fill='%232563eb'/></svg>";
-const AVATAR_GIRL = "data:image/svg+xml;utf8,<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' fill='%23fce7f3'/><circle cx='50' cy='38' r='18' fill='%23db2777'/><path d='M20 88 C20 65, 80 65, 80 88' fill='%23db2777'/></svg>";
+const AVATAR_BOY = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' fill='#dbeafe'/><circle cx='50' cy='38' r='18' fill='#2563eb'/><path d='M20 88 C20 65, 80 65, 80 88' fill='#2563eb'/></svg>");
+const AVATAR_GIRL = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' fill='#fce7f3'/><circle cx='50' cy='38' r='18' fill='#db2777'/><path d='M20 88 C20 65, 80 65, 80 88' fill='#db2777'/></svg>");
 
 // ========================================================
-// 2. دوال الواجهة والتنقل
+// 2. دوال الواجهة والتنقل وحساب العمر والتقديرات العراقية
 // ========================================================
 function showStatusBanner(msg, isError = false) {
   const bar = document.getElementById('db-status-bar');
@@ -43,8 +43,9 @@ function switchTab(tabId, btnElement) {
   if (rightEl) rightEl.classList.add('active');
   if (leftEl) leftEl.classList.add('active');
 
-  if (tabId === 'teacher-field-tab') renderTeacherField();
+  if (tabId === 'sections-tab') showStagesOverview();
   if (tabId === 'subjects-tab') renderSubjectsSummary();
+  if (tabId === 'teacher-field-tab') renderTeacherField();
 }
 
 function switchSubjectSubView(viewName) {
@@ -75,6 +76,21 @@ function editSchoolName() {
   }
 }
 
+function calculateAgeFromBirthYear() {
+  const birthInput = document.getElementById('student-birth-year');
+  const ageInput = document.getElementById('student-age');
+  if (!birthInput || !ageInput) return;
+
+  const yearVal = parseInt(birthInput.value);
+  const currentYear = new Date().getFullYear();
+  if (yearVal && yearVal >= 1990 && yearVal <= currentYear) {
+    const age = currentYear - yearVal;
+    ageInput.value = `${age} سنة`;
+  } else {
+    ageInput.value = '';
+  }
+}
+
 function updateDefaultAvatar(type) {
   const genderEl = document.getElementById(`${type}-gender`);
   const preview = document.getElementById(`${type}-photo-preview`);
@@ -99,7 +115,7 @@ function previewImage(input, previewId) {
 function getGradeBadgeFromScore(score) {
   const val = Number(score);
   if (isNaN(val)) return '-';
-  if (val < 50) return '<span style="color:#dc2626; font-weight:bold;">راسب / مكمل</span>';
+  if (val < 50) return '<span style="color:#dc2626; font-weight:bold;">مكمل / راسب</span>';
   if (val >= 90) return '<span style="color:#16a34a; font-weight:bold;">امتياز</span>';
   if (val >= 80) return '<span style="color:#0284c7; font-weight:bold;">جيد جداً</span>';
   if (val >= 70) return '<span style="color:#2563eb; font-weight:bold;">جيد</span>';
@@ -184,7 +200,7 @@ async function refreshAllData() {
     ]);
 
     if (stRes.error) {
-      showStatusBanner(`⚠️ خطأ في قراءة جدول الطلاب (${STUDENTS_TABLE}): ${stRes.error.message}`, true);
+      showStatusBanner(`⚠️ خطأ في قراءة جدول التلاميذ (${STUDENTS_TABLE}): ${stRes.error.message}`, true);
     }
 
     allStudents = (stRes.data || []).map(s => ({
@@ -193,6 +209,7 @@ async function refreshAllData() {
       stage: s.stage || s.grade_level || 'الأول',
       section: s.section || s.class_section || 'أ',
       gender: s.gender || 'ذكر',
+      birth_year: s.birth_year || '',
       status: s.status || 'مستمر بالدراسة',
       behavior: s.behavior || 'لم يُقيّم بعد',
       notes: s.notes || '',
@@ -217,61 +234,22 @@ async function refreshAllData() {
 function renderAllViews() {
   populateDropdowns();
   renderStudentsTable();
-  renderAuditTable();
   renderTeachersList();
   renderSubjectsSummary();
   renderTeacherField();
-}
-
-// ========================================================
-// 4. نظام التراجع والإعادة (Undo / Redo)
-// ========================================================
-function pushUndoState(actionObj) {
-  undoStack.push(actionObj);
-  redoStack = [];
-  updateUndoRedoButtons();
-}
-
-function updateUndoRedoButtons() {
-  document.getElementById('btn-undo').disabled = undoStack.length === 0;
-  document.getElementById('btn-redo').disabled = redoStack.length === 0;
-}
-
-async function undoAction() {
-  if (undoStack.length === 0) return;
-  const lastAction = undoStack.pop();
-  redoStack.push(lastAction);
-
-  if (supabaseClient) {
-    if (lastAction.type === 'delete') {
-      const { id, ...recordWithoutId } = lastAction.data;
-      await supabaseClient.from(lastAction.table).insert([recordWithoutId]);
-    } else if (lastAction.type === 'update') {
-      await supabaseClient.from(lastAction.table).update(lastAction.oldData).eq('id', lastAction.id);
+  if (currentActiveTab === 'sections-tab') {
+    if (selectedAuditStage && selectedAuditSection) {
+      openSectionStudents(selectedAuditStage, selectedAuditSection);
+    } else if (selectedAuditStage) {
+      openStageSections(selectedAuditStage);
+    } else {
+      showStagesOverview();
     }
-    await refreshAllData();
   }
-  updateUndoRedoButtons();
-}
-
-async function redoAction() {
-  if (redoStack.length === 0) return;
-  const action = redoStack.pop();
-  undoStack.push(action);
-
-  if (supabaseClient) {
-    if (action.type === 'delete') {
-      await supabaseClient.from(action.table).delete().eq('id', action.data.id);
-    } else if (action.type === 'update') {
-      await supabaseClient.from(action.table).update(action.newData).eq('id', action.id);
-    }
-    await refreshAllData();
-  }
-  updateUndoRedoButtons();
 }
 
 // ========================================================
-// 5. إدارة الطلاب + الحالة + السلوك + الملاحظات
+// 4. إدارة التلاميذ + التولد والعمر التلقائي + الحالة والسلوك
 // ========================================================
 async function saveStudent() {
   const id = document.getElementById('student-id').value;
@@ -279,7 +257,7 @@ async function saveStudent() {
   const payload = {
     full_name: document.getElementById('student-name').value.trim(),
     gender: document.getElementById('student-gender').value,
-    attendance: document.getElementById('student-attendance').value,
+    birth_year: document.getElementById('student-birth-year').value.trim(),
     stage: document.getElementById('student-stage').value,
     section: document.getElementById('student-section').value,
     status: document.getElementById('student-status').value,
@@ -289,14 +267,12 @@ async function saveStudent() {
     photo_url: preview.src
   };
 
-  if (!payload.full_name) return alert('يرجى إدخال اسم الطالب');
+  if (!payload.full_name) return alert('يرجى إدخال اسم التلميذ');
 
   if (supabaseClient) {
     if (id) {
-      const oldStudent = allStudents.find(s => s.id == id);
       const { error } = await supabaseClient.from(STUDENTS_TABLE).update(payload).eq('id', id);
       if (error) return alert('خطأ في التعديل: ' + error.message);
-      pushUndoState({ type: 'update', table: STUDENTS_TABLE, id: id, oldData: oldStudent, newData: payload });
     } else {
       const { error } = await supabaseClient.from(STUDENTS_TABLE).insert([payload]);
       if (error) return alert('خطأ في الحفظ: ' + error.message);
@@ -325,7 +301,8 @@ function editStudentById(id) {
   document.getElementById('student-id').value = st.id;
   document.getElementById('student-name').value = st.full_name;
   document.getElementById('student-gender').value = st.gender || 'ذكر';
-  document.getElementById('student-attendance').value = st.attendance || 'حاضر';
+  document.getElementById('student-birth-year').value = st.birth_year || '';
+  calculateAgeFromBirthYear();
   document.getElementById('student-stage').value = st.stage;
   document.getElementById('student-section').value = st.section;
   document.getElementById('student-status').value = st.status || 'مستمر بالدراسة';
@@ -342,6 +319,8 @@ function editStudentById(id) {
 function resetStudentForm() {
   document.getElementById('student-id').value = '';
   document.getElementById('student-name').value = '';
+  document.getElementById('student-birth-year').value = '';
+  document.getElementById('student-age').value = '';
   document.getElementById('student-status').value = 'مستمر بالدراسة';
   document.getElementById('student-behavior').value = 'لم يُقيّم بعد';
   document.getElementById('student-phone').value = '';
@@ -356,11 +335,10 @@ function resetStudentForm() {
 async function deleteStudent(id) {
   const st = allStudents.find(s => s.id == id);
   if (!st) return;
-  if (!confirm(`⚠️ تحذير هام: هل أنت متأكد من حذف قيد الطالب (${st.full_name}) نهائياً؟`)) return;
+  if (!confirm(`⚠️ تحذير هام: هل أنت متأكد من حذف قيد التلميذ (${st.full_name}) نهائياً؟`)) return;
 
   if (supabaseClient) {
     await supabaseClient.from(STUDENTS_TABLE).delete().eq('id', id);
-    pushUndoState({ type: 'delete', table: STUDENTS_TABLE, data: st });
     await refreshAllData();
   } else {
     allStudents = allStudents.filter(s => s.id != id);
@@ -369,19 +347,12 @@ async function deleteStudent(id) {
   }
 }
 
-function deleteSelectedStudentBySearch() {
-  const q = document.getElementById('search-student-input').value.trim();
-  if (!q) return alert('اكتب اسم الطالب في مربع البحث أولاً لتحديد قيده');
-  const match = allStudents.find(s => s.full_name.includes(q));
-  if (!match) return alert('لم يتم العثور على طالب بهذا الاسم');
-  deleteStudent(match.id);
-}
-
 function renderStudentsTable() {
   const q = document.getElementById('search-student-input').value.trim();
   const tbody = document.getElementById('students-tbody');
   tbody.innerHTML = '';
 
+  const currentYear = new Date().getFullYear();
   const filtered = allStudents.filter(s => s.full_name.includes(q));
   filtered.forEach(st => {
     const hasCustom = st.photo_url && !st.photo_url.startsWith('data:image/svg+xml');
@@ -393,14 +364,18 @@ function renderStudentsTable() {
       ? `<span style="color:#dc2626; font-weight:bold;">${st.status}</span>`
       : `<span style="color:#16a34a; font-weight:bold;">${st.status || 'مستمر بالدراسة'}</span>`;
 
+    const birthAgeText = st.birth_year
+      ? `${st.birth_year} (${currentYear - parseInt(st.birth_year)} سنة)`
+      : '-';
+
     tbody.innerHTML += `
       <tr>
         <td><img src="${avatar}" style="width:40px; height:40px; border-radius:50%; object-fit:cover;"></td>
         <td><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
+        <td>${birthAgeText}</td>
         <td>${st.stage} (${st.section})</td>
         <td>${statusBadge}</td>
         <td><strong>${st.behavior || 'لم يُقيّم بعد'}</strong></td>
-        <td>${st.attendance || 'حاضر'}</td>
         <td class="grade-col">${gradesSummary}</td>
         <td>${st.notes || '-'}</td>
         <td class="no-print">
@@ -415,36 +390,142 @@ function renderStudentsTable() {
 function filterStudentsTable() { renderStudentsTable(); }
 
 // ========================================================
-// 6. إدارة الشعب والمراحل
+// 5. إدارة الشعب والمراحل (المربعات التفاعلية الثلاثية + نقل التلاميذ)
 // ========================================================
-function renderAuditTable() {
-  const nameFilter = document.getElementById('audit-student-name').value.trim();
-  const stageFilter = document.getElementById('audit-stage-filter').value;
-  const sectionFilter = document.getElementById('audit-section-filter').value;
+function showStagesOverview() {
+  selectedAuditStage = null;
+  selectedAuditSection = null;
 
-  const statsBar = document.getElementById('sections-stats-bar');
-  const stageCounts = {};
-  allStudents.forEach(s => {
-    const key = `${s.stage} - شعبة ${s.section}`;
-    stageCounts[key] = (stageCounts[key] || 0) + 1;
+  const stagesGrid = document.getElementById('stages-cards-grid');
+  const sectionsGrid = document.getElementById('stage-sections-grid');
+  const studentsView = document.getElementById('section-students-view');
+  const breadcrumb = document.getElementById('sections-breadcrumb');
+
+  stagesGrid.style.display = 'grid';
+  sectionsGrid.style.display = 'none';
+  studentsView.style.display = 'none';
+
+  breadcrumb.innerHTML = `<span class="stat-badge" style="background:#1e293b;">إجمالي تلاميذ المدرسة: ${allStudents.length} تلميذ — اختر المرحلة لعرض تفاصيل شعبها</span>`;
+
+  const stages = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'];
+  const allPossibleSections = ['أ', 'ب', 'ج', 'د'];
+  stagesGrid.innerHTML = '';
+
+  stages.forEach(stg => {
+    const stageStudents = allStudents.filter(s => s.stage === stg);
+    const activeSecs = Array.from(new Set(stageStudents.map(s => s.section)));
+    const secCountDisplay = activeSecs.length > 0 ? activeSecs.length : 4;
+
+    let secLines = '';
+    allPossibleSections.forEach(sec => {
+      const count = stageStudents.filter(s => s.section === sec).length;
+      secLines += `<div style="display:flex; justify-content:space-between; padding:3px 0; border-bottom:1px dashed #e2e8f0; font-size:13px;">
+        <span>شعبة (${sec}):</span>
+        <strong style="color:${count > 0 ? '#1d4ed8' : '#94a3b8'};">${count} تلميذ</strong>
+      </div>`;
+    });
+
+    stagesGrid.innerHTML += `
+      <div class="card-box" onclick="openStageSections('${stg}')" style="cursor:pointer; border:2px solid #cbd5e1; transition:0.2s; margin-bottom:0;" onmouseover="this.style.borderColor='#2563eb'" onmouseout="this.style.borderColor='#cbd5e1'">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <h3 style="color:#1e3a8a;">🏫 الصف ${stg} الابتدائي</h3>
+          <span class="stat-badge" style="font-size:11px;">${stageStudents.length} تلميذ</span>
+        </div>
+        <div style="background:#eff6ff; color:#1d4ed8; padding:4px 8px; border-radius:6px; font-size:12px; font-weight:bold; margin-bottom:8px; text-align:center;">
+          عدد الشعب المتاحة: ${secCountDisplay} شعب
+        </div>
+        ${secLines}
+        <div style="text-align:center; margin-top:10px; font-size:12px; color:#2563eb; font-weight:bold;">اضغط لفتح شعب المرحلة ⬅️</div>
+      </div>
+    `;
   });
+}
 
-  statsBar.innerHTML = `<span class="stat-badge" style="background:#1e293b;">إجمالي المدرسة: ${allStudents.length} طالب</span>`;
-  Object.entries(stageCounts).forEach(([label, count]) => {
-    statsBar.innerHTML += `<span class="stat-badge">${label}: ${count} طالب</span>`;
+function openStageSections(stageName) {
+  selectedAuditStage = stageName;
+  selectedAuditSection = null;
+
+  const stagesGrid = document.getElementById('stages-cards-grid');
+  const sectionsGrid = document.getElementById('stage-sections-grid');
+  const studentsView = document.getElementById('section-students-view');
+  const breadcrumb = document.getElementById('sections-breadcrumb');
+
+  stagesGrid.style.display = 'none';
+  sectionsGrid.style.display = 'grid';
+  studentsView.style.display = 'none';
+
+  const stageStudents = allStudents.filter(s => s.stage === stageName);
+  breadcrumb.innerHTML = `
+    <span class="stat-badge" style="background:#1e293b;">الصف ${stageName} الابتدائي (الإجمالي: ${stageStudents.length} تلميذ)</span>
+    <button type="button" class="btn btn-dark" onclick="showStagesOverview()">🔙 العودة لكل المراحل</button>
+  `;
+
+  const sections = ['أ', 'ب', 'ج', 'د'];
+  sectionsGrid.innerHTML = '';
+
+  sections.forEach(sec => {
+    const count = stageStudents.filter(s => s.section === sec).length;
+    sectionsGrid.innerHTML += `
+      <div class="card-box" onclick="openSectionStudents('${stageName}', '${sec}')" style="cursor:pointer; text-align:center; border:2px solid #93c5fd; margin-bottom:0;" onmouseover="this.style.background='#eff6ff'" onmouseout="this.style.background='#ffffff'">
+        <h2 style="color:#1d4ed8; margin-bottom:8px;">شعبة (${sec})</h2>
+        <div style="font-size:22px; font-weight:bold; color:#0f172a; margin-bottom:6px;">${count} تلميذ</div>
+        <small style="color:#2563eb; font-weight:bold;">اضغط لعرض التلاميذ ونقلهم ⬅️</small>
+      </div>
+    `;
   });
+}
 
+function openSectionStudents(stageName, sectionName) {
+  selectedAuditStage = stageName;
+  selectedAuditSection = sectionName;
+
+  const stagesGrid = document.getElementById('stages-cards-grid');
+  const sectionsGrid = document.getElementById('stage-sections-grid');
+  const studentsView = document.getElementById('section-students-view');
+  const breadcrumb = document.getElementById('sections-breadcrumb');
+
+  stagesGrid.style.display = 'none';
+  sectionsGrid.style.display = 'none';
+  studentsView.style.display = 'block';
+
+  const list = allStudents.filter(s => s.stage === stageName && s.section === sectionName);
+  breadcrumb.innerHTML = `
+    <span class="stat-badge" style="background:#1e293b;">الصف ${stageName} الابتدائي — شعبة (${sectionName}) | العدد: ${list.length} تلميذ</span>
+    <div style="display:flex; gap:6px;">
+      <button type="button" class="btn btn-blue" onclick="openStageSections('${stageName}')">🔙 شعب الصف ${stageName}</button>
+      <button type="button" class="btn btn-dark" onclick="showStagesOverview()">🏠 كل المراحل</button>
+    </div>
+  `;
+
+  renderAuditRows(list);
+}
+
+function searchInAuditView() {
+  const q = document.getElementById('audit-student-name').value.trim();
+  if (!q) return showStagesOverview();
+
+  document.getElementById('stages-cards-grid').style.display = 'none';
+  document.getElementById('stage-sections-grid').style.display = 'none';
+  document.getElementById('section-students-view').style.display = 'block';
+
+  const matches = allStudents.filter(s => s.full_name.includes(q));
+  document.getElementById('sections-breadcrumb').innerHTML = `
+    <span class="stat-badge" style="background:#1e293b;">نتائج البحث بالاسم: (${matches.length}) تلميذ</span>
+    <button type="button" class="btn btn-dark" onclick="document.getElementById('audit-student-name').value=''; showStagesOverview()">🔙 إلغاء البحث</button>
+  `;
+  renderAuditRows(matches);
+}
+
+function renderAuditRows(studentsList) {
   const tbody = document.getElementById('audit-tbody');
   tbody.innerHTML = '';
 
-  const filtered = allStudents.filter(s => {
-    const matchName = !nameFilter || s.full_name.includes(nameFilter);
-    const matchStage = stageFilter === 'all' || s.stage === stageFilter;
-    const matchSec = sectionFilter === 'all' || s.section === sectionFilter;
-    return matchName && matchStage && matchSec;
-  });
+  if (studentsList.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#64748b;">لا يوجد تلاميذ مسجلون في هذه الشعبة حالياً.</td></tr>`;
+    return;
+  }
 
-  filtered.forEach(st => {
+  studentsList.forEach(st => {
     const gradesText = st.grades && Object.keys(st.grades).length > 0
       ? Object.entries(st.grades).map(([k, v]) => `<strong>${k}:</strong> ${v}`).join(' | ')
       : 'لا توجد درجات';
@@ -452,22 +533,47 @@ function renderAuditTable() {
 
     tbody.innerHTML += `
       <tr>
-        <td><span class="clickable-name" onclick="editStudentById(${st.id})" title="اضغط لعرض التفاصيل أو التعديل">${st.full_name}</span></td>
+        <td><span class="clickable-name" onclick="editStudentById(${st.id})" title="اضغط لعرض التفاصيل الكاملة أو التعديل">${st.full_name}</span></td>
         <td>${st.stage} - شعبة ${st.section}</td>
         <td class="grade-col">${gradesText}</td>
         <td class="grade-col">${evaluationHtml}</td>
         <td>${st.status || 'مستمر بالدراسة'} <br><small style="color:#475569;">السلوك: ${st.behavior || 'لم يُقيّم'}</small></td>
         <td>${st.notes || '-'}</td>
         <td class="no-print">
-          <button type="button" class="btn btn-blue" onclick="editStudentById(${st.id})">تفاصيل / تعديل</button>
+          <select onchange="transferStudentSection(${st.id}, this.value)" style="padding:4px 6px; font-size:12px;">
+            <option value="">نقل إلى شعبة...</option>
+            <option value="أ" ${st.section === 'أ' ? 'disabled' : ''}>شعبة أ</option>
+            <option value="ب" ${st.section === 'ب' ? 'disabled' : ''}>شعبة ب</option>
+            <option value="ج" ${st.section === 'ج' ? 'disabled' : ''}>شعبة ج</option>
+            <option value="د" ${st.section === 'د' ? 'disabled' : ''}>شعبة د</option>
+          </select>
         </td>
       </tr>
     `;
   });
 }
 
+async function transferStudentSection(studentId, newSection) {
+  if (!newSection) return;
+  const st = allStudents.find(s => s.id == studentId);
+  if (!st) return;
+
+  if (!confirm(`هل تريد نقل التلميذ (${st.full_name}) من شعبة (${st.section}) إلى شعبة (${newSection})؟`)) {
+    renderAllViews();
+    return;
+  }
+
+  st.section = newSection;
+  if (supabaseClient) {
+    await supabaseClient.from(STUDENTS_TABLE).update({ section: newSection }).eq('id', studentId);
+    await refreshAllData();
+  } else {
+    saveToLocalFallback();
+    renderAllViews();
+  }
+}
 // ========================================================
-// 7. إدارة الملاك والمدرسين
+// 6. إدارة الملاك والمدرسين
 // ========================================================
 function toggleAllStages(masterCb) {
   document.querySelectorAll('.stage-cb').forEach(cb => cb.checked = masterCb.checked);
@@ -557,14 +663,12 @@ async function saveTeacher() {
     photo_url: preview.src
   };
 
-  if (!payload.name) return alert('يرجى إدخال اسم الأستاذ');
+  if (!payload.name) return alert('يرجى إدخال اسم المعلم');
 
   if (supabaseClient) {
     if (id) {
-      const oldT = allTeachers.find(t => t.id == id);
       const { error } = await supabaseClient.from(TEACHERS_TABLE).update(payload).eq('id', id);
       if (error) return alert('خطأ في التعديل: ' + error.message);
-      pushUndoState({ type: 'update', table: TEACHERS_TABLE, id: id, oldData: oldT, newData: payload });
     } else {
       const { error } = await supabaseClient.from(TEACHERS_TABLE).insert([payload]);
       if (error) return alert('خطأ في الحفظ: ' + error.message);
@@ -621,11 +725,10 @@ function resetTeacherForm() {
 async function deleteTeacher(id) {
   const t = allTeachers.find(x => x.id == id);
   if (!t) return;
-  if (!confirm(`⚠️ تحذير هام: هل أنت متأكد من حذف قيد الأستاذ (${t.name})؟`)) return;
+  if (!confirm(`⚠️ تحذير هام: هل أنت متأكد من حذف قيد المعلم (${t.name})؟`)) return;
 
   if (supabaseClient) {
     await supabaseClient.from(TEACHERS_TABLE).delete().eq('id', id);
-    pushUndoState({ type: 'delete', table: TEACHERS_TABLE, data: t });
     await refreshAllData();
   } else {
     allTeachers = allTeachers.filter(x => x.id != id);
@@ -636,9 +739,9 @@ async function deleteTeacher(id) {
 
 function deleteSelectedTeacherBySearch() {
   const q = document.getElementById('search-teacher-input').value.trim();
-  if (!q) return alert('اكتب اسم الأستاذ في مربع البحث أولاً');
+  if (!q) return alert('اكتب اسم المعلم في مربع البحث أولاً');
   const match = allTeachers.find(t => t.name.includes(q));
-  if (!match) return alert('لم يتم العثور على أستاذ بهذا الاسم');
+  if (!match) return alert('لم يتم العثور على معلم بهذا الاسم');
   deleteTeacher(match.id);
 }
 
@@ -673,8 +776,9 @@ function renderTeachersList() {
 }
 
 function filterTeachersList() { renderTeachersList(); }
+
 // ========================================================
-// 8. المواد الدراسية والجدول الأسبوعي والامتحانات
+// 7. المواد الدراسية والجدول الأسبوعي والامتحانات (البروتوكول العراقي)
 // ========================================================
 function populateDropdowns() {
   const teacherSelect = document.getElementById('new-subject-teacher');
@@ -690,7 +794,7 @@ function populateDropdowns() {
   if (tfRoleSelect) {
     tfRoleSelect.innerHTML = `<option value="admin">مدير المدرسة (صلاحية كاملة لجميع المواد)</option>`;
     allTeachers.forEach(t => {
-      tfRoleSelect.innerHTML += `<option value="${t.username}">الأستاذ: ${t.name} (مادة: ${t.subject || 'غير محددة'})</option>`;
+      tfRoleSelect.innerHTML += `<option value="${t.username}">المعلم: ${t.name} (مادة: ${t.subject || 'غير محددة'})</option>`;
     });
     tfRoleSelect.value = currentTfRole;
   }
@@ -757,7 +861,7 @@ function renderSubjectsSummary() {
   const activeSectionsSet = new Set(allStudents.map(s => `${s.stage}-${s.section}`));
   statsBar.innerHTML = `
     <span class="stat-badge" style="background:#1e293b;">إجمالي المواد المدخلة: ${allSubjects.length} مادة</span>
-    <span class="stat-badge">عدد الشعب المدخلة بالمدرسة: ${activeSectionsSet.size} شعبة</span>
+    <span class="stat-badge">عدد الشعب الفعالة بالمدرسة: ${activeSectionsSet.size} شعبة</span>
   `;
 
   tbody.innerHTML = '';
@@ -765,12 +869,12 @@ function renderSubjectsSummary() {
     const teacher = allTeachers.find(t => t.username === sub.teacher_username);
     const teacherName = teacher ? teacher.name : (sub.teacher_username || 'غير محدد');
     const stageSections = Array.from(new Set(allStudents.filter(s => s.stage === sub.stage_name).map(s => s.section)));
-    const secText = stageSections.length > 0 ? `(${stageSections.length}) شعب: ${stageSections.join('، ')}` : 'لا يوجد طلاب مسجلين';
+    const secText = stageSections.length > 0 ? `(${stageSections.length}) شعب: ${stageSections.join('، ')}` : '4 شعب افتراضية (أ، ب، ج، د)';
 
     tbody.innerHTML += `
       <tr>
         <td><strong>${sub.subject_name}</strong></td>
-        <td>${sub.stage_name}</td>
+        <td>الصف ${sub.stage_name}</td>
         <td>${teacherName}</td>
         <td>${sub.weekly_lessons || 3} حصص</td>
         <td>${secText}</td>
@@ -807,7 +911,7 @@ function renderHolidays() {
   allHolidays.forEach((h, idx) => {
     container.innerHTML += `
       <span style="background:#fef3c7; border:1px solid #f59e0b; color:#92400e; padding:3px 8px; border-radius:12px; font-size:12px; display:inline-flex; align-items:center; gap:5px;">
-        ${h.date} (${h.name})
+        <span dir="ltr">${h.date}</span> (${h.name})
         <b style="cursor:pointer; color:#dc2626;" onclick="removeHoliday(${idx})">×</b>
       </span>
     `;
@@ -816,7 +920,6 @@ function renderHolidays() {
 
 function generateWeeklySchedule() {
   const targetStage = document.getElementById('sched-stage').value;
-  const targetSection = document.getElementById('sched-section').value;
   const days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'];
   const periodsPerDay = 6;
 
@@ -854,7 +957,7 @@ function generateWeeklySchedule() {
               const tObj = allTeachers.find(t => t.username === sub.teacher_username);
               grid[d][p] = {
                 subject_name: sub.subject_name,
-                teacher_name: tObj ? tObj.name : 'أستاذ المادة'
+                teacher_name: tObj ? tObj.name : 'معلم المادة'
               };
               teacherBusyMap[busyKey] = classKey;
               placed = true;
@@ -869,38 +972,68 @@ function generateWeeklySchedule() {
   });
 
   localStorage.setItem('school_weekly_schedule', JSON.stringify(masterWeeklySchedule));
-  renderWeeklyScheduleView(targetStage, targetSection);
+  renderWeeklySchedulesForStage(targetStage);
   switchSubjectSubView('weekly-schedule');
 }
 
-function renderWeeklyScheduleView(stage, section) {
+function renderWeeklySchedulesForStage(stage) {
   const days = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس'];
-  const classKey = `${stage}-${section}`;
-  const grid = masterWeeklySchedule[classKey];
-
   const header = document.getElementById('weekly-schedule-header');
-  header.innerHTML = `<span class="stat-badge" style="background:#1e293b;">الجدول الأسبوعي المنتظم: المرحلة (${stage}) - شعبة (${section}) — خالٍ من تضارب المدرسين</span>`;
+  const container = document.getElementById('weekly-schedules-multi-container');
 
-  const tbody = document.getElementById('weekly-schedule-tbody');
-  tbody.innerHTML = '';
+  // تحديد الشعب الفعالة في المرحلة (أو الافتراضية أ، ب، ج، د)
+  const studentSecs = Array.from(new Set(allStudents.filter(s => s.stage === stage).map(s => s.section))).sort();
+  const sectionsToRender = studentSecs.length > 0 ? studentSecs : ['أ', 'ب', 'ج', 'د'];
 
-  if (!grid) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center;">لا توجد مواد مدخلة لهذه المرحلة بعد.</td></tr>`;
+  header.innerHTML = `<span class="stat-badge" style="background:#1e293b;">الجداول الأسبوعية المنتظمة — الصف ${stage} الابتدائي (${sectionsToRender.length} شعب) — خالية من تضارب المعلمين</span>`;
+  container.innerHTML = '';
+
+  const stageSubjects = allSubjects.filter(s => s.stage_name === stage);
+  if (stageSubjects.length === 0) {
+    container.innerHTML = `<div class="card-box" style="text-align:center; color:#dc2626;">يرجى إضافة المواد الدراسية للصف ${stage} أولاً لتوليد جداول الشعب.</div>`;
     return;
   }
 
-  days.forEach((dayName, dIdx) => {
-    let rowHtml = `<tr><td><strong>${dayName}</strong></td>`;
-    for (let p = 0; p < 6; p++) {
-      const cell = grid[dIdx][p];
-      if (cell) {
-        rowHtml += `<td><strong>${cell.subject_name}</strong><br><small style="color:#2563eb;">${cell.teacher_name}</small></td>`;
-      } else {
-        rowHtml += `<td style="color:#94a3b8;">فراغ / نشاط</td>`;
+  sectionsToRender.forEach(sec => {
+    const classKey = `${stage}-${sec}`;
+    const grid = masterWeeklySchedule[classKey];
+    if (!grid) return;
+
+    let rowsHtml = '';
+    days.forEach((dayName, dIdx) => {
+      rowsHtml += `<tr><td><strong>${dayName}</strong></td>`;
+      for (let p = 0; p < 6; p++) {
+        const cell = grid[dIdx][p];
+        if (cell) {
+          rowsHtml += `<td><strong>${cell.subject_name}</strong><br><small style="color:#2563eb;">${cell.teacher_name}</small></td>`;
+        } else {
+          rowsHtml += `<td style="color:#94a3b8;">فراغ / نشاط</td>`;
+        }
       }
-    }
-    rowHtml += `</tr>`;
-    tbody.innerHTML += rowHtml;
+      rowsHtml += `</tr>`;
+    });
+
+    container.innerHTML += `
+      <div class="card-box" style="margin-bottom: 18px; border: 2px solid #93c5fd;">
+        <h3 style="color:#1e3a8a; margin-bottom:10px;">📋 جدول الصف ${stage} الابتدائي — شعبة (${sec})</h3>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>اليوم / الدرس</th>
+                <th>الدرس الأول</th>
+                <th>الدرس الثاني</th>
+                <th>الدرس الثالث</th>
+                <th>الدرس الرابع</th>
+                <th>الدرس الخامس</th>
+                <th>الدرس السادس</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      </div>
+    `;
   });
 }
 
@@ -918,7 +1051,7 @@ function generateExamSchedule() {
   let currentDate = new Date(startDateStr);
 
   const header = document.getElementById('exam-schedule-header');
-  header.innerHTML = `<span class="stat-badge" style="background:#1e293b;">جدول امتحانات (${examType}) — المرحلة: ${stage}</span>`;
+  header.innerHTML = `<span class="stat-badge" style="background:#1e293b;">جدول ${examType} — الصف ${stage} الابتدائي (وفق تقويم وزارة التربية العراقية)</span>`;
 
   const tbody = document.getElementById('exam-schedule-tbody');
   tbody.innerHTML = '';
@@ -939,9 +1072,9 @@ function generateExamSchedule() {
       <tr>
         <td>${idx + 1}</td>
         <td><strong>${dayName}</strong></td>
-        <td>${formattedDate}</td>
+        <td dir="ltr" style="text-align:right;">${formattedDate}</td>
         <td><strong>${sub.subject_name}</strong></td>
-        <td>${stage}</td>
+        <td>الصف ${stage} الابتدائي</td>
         <td>يبدأ الامتحان الساعة 8:30 صباحاً</td>
       </tr>
     `;
@@ -953,7 +1086,7 @@ function generateExamSchedule() {
 }
 
 // ========================================================
-// 9. تبويب حقل المدرس (سجل الدرجات التفصيلي + الحضور اليومي الفعلي + السلوك)
+// 8. تبويب حقل المدرس (السعي السنوي العراقي + الحضور اليومي الفعلي + السلوك)
 // ========================================================
 function handleTfRoleChange() {
   const role = document.getElementById('tf-viewer-role').value;
@@ -984,7 +1117,6 @@ async function updateStudentBehavior(studentId, newBehavior) {
     saveToLocalFallback();
   }
   renderStudentsTable();
-  renderAuditTable();
 }
 
 async function updateDetailedGrade(studentId, subjectName, fieldKey, val) {
@@ -999,11 +1131,13 @@ async function updateDetailedGrade(studentId, subjectName, fieldKey, val) {
   st.detailed_grades[subjectName][fieldKey] = Number(val) || 0;
   const d = st.detailed_grades[subjectName];
 
+  // حساب السعي السنوي العراقي من معدل (اليومي + الأسبوعي + الشهري + نصف السنة)
   if (['daily', 'weekly', 'monthly', 'midyear'].includes(fieldKey)) {
     const preSum = (Number(d.daily) || 0) + (Number(d.weekly) || 0) + (Number(d.monthly) || 0) + (Number(d.midyear) || 0);
     d.saee = Math.round(preSum / 4);
   }
 
+  // الدرجة النهائية = (السعي السنوي + امتحان آخر السنة) ÷ 2
   const totalScore = (Number(d.saee) || 0) + (Number(d.final) || 0);
   const finalPercentage = d.final > 0 ? Math.round(totalScore / 2) : (Number(d.saee) || 0);
 
@@ -1020,7 +1154,6 @@ async function updateDetailedGrade(studentId, subjectName, fieldKey, val) {
 
   renderTeacherField();
   renderStudentsTable();
-  renderAuditTable();
 }
 
 async function updateDailyAttendanceRecord(studentId, dateStr, statusVal, noteVal) {
@@ -1034,18 +1167,13 @@ async function updateDailyAttendanceRecord(studentId, dateStr, statusVal, noteVa
     note: noteVal !== null ? noteVal : existing.note
   };
 
-  st.attendance = st.attendance_log[dateStr].status;
-
   if (supabaseClient) {
     await supabaseClient.from(STUDENTS_TABLE).update({
-      attendance_log: st.attendance_log,
-      attendance: st.attendance
+      attendance_log: st.attendance_log
     }).eq('id', studentId);
   } else {
     saveToLocalFallback();
   }
-
-  renderStudentsTable();
 }
 
 function renderTeacherField() {
@@ -1071,7 +1199,7 @@ function renderTeacherField() {
     const holidayMatch = allHolidays.find(h => h.date === selectedDate);
     if (dayIdx === 5 || dayIdx === 6) {
       dayNoteEl.style.color = '#dc2626';
-      dayNoteEl.innerText = '⚠️ تنبيه: هذا اليوم عطلة نهاية الأسبوع (الجمعة/السبت)';
+      dayNoteEl.innerText = '⚠️ تنبيه: هذا اليوم عطلة نهاية الأسبوع الرسمية (الجمعة/السبت)';
     } else if (holidayMatch) {
       dayNoteEl.style.color = '#d97706';
       dayNoteEl.innerText = `⚠️ تنبيه: هذا اليوم عطلة رسمية (${holidayMatch.name})`;
@@ -1101,14 +1229,14 @@ function renderTeacherField() {
   const resultStudents = scopeStudents.filter(st => !searchQuery || st.full_name.includes(searchQuery));
 
   const headerInfo = document.getElementById('tf-header-info');
-  const scopeLabel = `${stageFilter === 'all' ? 'جميع المراحل' : 'المرحلة: ' + stageFilter} | ${sectionFilter === 'all' ? 'جميع الشعب' : 'شعبة: ' + sectionFilter}`;
+  const scopeLabel = `${stageFilter === 'all' ? 'جميع المراحل' : 'الصف: ' + stageFilter} | ${sectionFilter === 'all' ? 'جميع الشعب' : 'شعبة: ' + sectionFilter}`;
   headerInfo.innerHTML = `
-    <span class="stat-badge" style="background:#1e293b;">النطاق: ${scopeLabel} (${resultStudents.length} طالب)</span>
+    <span class="stat-badge" style="background:#1e293b;">النطاق: ${scopeLabel} (${resultStudents.length} تلميذ)</span>
     <span class="stat-badge">المادة النشطة: ${activeSubject}</span>
   `;
 
   const colHeader = document.getElementById('tf-grades-col-header');
-  if (colHeader) colHeader.innerText = viewerRole === 'admin' ? 'جميع درجات الطالب' : `درجة مادة (${activeSubject})`;
+  if (colHeader) colHeader.innerText = viewerRole === 'admin' ? 'جميع درجات التلميذ' : `درجة مادة (${activeSubject})`;
 
   const resultsTbody = document.getElementById('tf-results-tbody');
   resultsTbody.innerHTML = '';
@@ -1137,7 +1265,7 @@ function renderTeacherField() {
     resultsTbody.innerHTML += `
       <tr>
         <td><img src="${avatar}" style="width:40px; height:40px; border-radius:50%; object-fit:cover;"></td>
-        <td><span class="clickable-name" onclick="editStudentById(${st.id})" title="اضغط للانتقال إلى سجل الطالب وصورته">${st.full_name}</span></td>
+        <td><span class="clickable-name" onclick="editStudentById(${st.id})" title="اضغط للانتقال إلى سجل التلميذ وصورته">${st.full_name}</span></td>
         <td>${st.stage}</td>
         <td>${st.section}</td>
         <td class="grade-col">${gradesDisplay}</td>
@@ -1174,7 +1302,7 @@ function renderTeacherField() {
           <td class="grade-col"><input type="number" min="0" max="100" value="${d.midyear}" style="width:55px; text-align:center;" onchange="updateDetailedGrade(${st.id}, '${activeSubject}', 'midyear', this.value)"></td>
           <td class="grade-col"><input type="number" min="0" max="100" value="${d.saee}" style="width:60px; text-align:center; background:#eff6ff; font-weight:bold;" onchange="updateDetailedGrade(${st.id}, '${activeSubject}', 'saee', this.value)"></td>
           <td class="grade-col"><input type="number" min="0" max="100" value="${d.final}" style="width:60px; text-align:center;" onchange="updateDetailedGrade(${st.id}, '${activeSubject}', 'final', this.value)"></td>
-          <td class="grade-col"><strong>${totalSum}</strong> <small style="color:#64748b;">(معدل: ${finalAvg})</small></td>
+          <td class="grade-col"><strong>${totalSum}</strong> <small style="color:#64748b;">(النهائية: ${finalAvg})</small></td>
           <td class="grade-col">${evalBadge}</td>
         </tr>
       `;
@@ -1193,7 +1321,7 @@ function renderTeacherField() {
         <tr>
           <td><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
           <td>${st.stage} - ${st.section}</td>
-          <td><strong>${selectedDate}</strong></td>
+          <td dir="ltr" style="text-align:right;"><strong>${selectedDate}</strong></td>
           <td>
             <select style="padding: 4px 8px; font-weight: bold;" onchange="updateDailyAttendanceRecord(${st.id}, '${selectedDate}', this.value, null)">
               <option value="حاضر" ${logEntry.status === 'حاضر' ? 'selected' : ''}>✅ حاضر</option>
@@ -1202,7 +1330,7 @@ function renderTeacherField() {
             </select>
           </td>
           <td>
-            <input type="text" value="${logEntry.note || ''}" placeholder="ملاحظة للطالب في هذا اليوم..." style="width: 100%;" onchange="updateDailyAttendanceRecord(${st.id}, '${selectedDate}', null, this.value)">
+            <input type="text" value="${logEntry.note || ''}" placeholder="ملاحظة للتلميذ في هذا اليوم..." style="width: 100%;" onchange="updateDailyAttendanceRecord(${st.id}, '${selectedDate}', null, this.value)">
           </td>
         </tr>
       `;
@@ -1211,7 +1339,7 @@ function renderTeacherField() {
 }
 
 // ========================================================
-// 10. التصدير (PDF / Word / Excel) والطباعة بالخصوصية
+// 9. التصدير (PDF / Word / Excel) والطباعة بالخصوصية
 // ========================================================
 function getActiveTableElement() {
   if (currentActiveTab === 'students-tab') return document.getElementById('students-table');
