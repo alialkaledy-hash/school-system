@@ -21,7 +21,7 @@ const AVATAR_BOY = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<sv
 const AVATAR_GIRL = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' fill='#fce7f3'/><circle cx='50' cy='38' r='18' fill='#db2777'/><path d='M20 88 C20 65, 80 65, 80 88' fill='#db2777'/></svg>");
 
 // ========================================================
-// 2. دوال الواجهة والتنقل وحساب العمر والتقديرات العراقية
+// 2. دوال الواجهة والتنقل والحسابات العراقية الرسمية
 // ========================================================
 function showStatusBanner(msg, isError = false) {
   const bar = document.getElementById('db-status-bar');
@@ -46,6 +46,7 @@ function switchTab(tabId, btnElement) {
   if (tabId === 'sections-tab') showStagesOverview();
   if (tabId === 'subjects-tab') renderSubjectsSummary();
   if (tabId === 'teacher-field-tab') renderTeacherField();
+  if (tabId === 'results-tab') renderResultsTab();
 }
 
 function switchSubjectSubView(viewName) {
@@ -76,6 +77,14 @@ function editSchoolName() {
   }
 }
 
+function editPrincipalName() {
+  const current = localStorage.getItem('principal_name') || 'مدير المدرسة';
+  const newName = prompt('أدخل اسم مدير المدرسة ليظهر في بطاقات الدرجات:', current);
+  if (!newName || !newName.trim()) return;
+  localStorage.setItem('principal_name', newName.trim());
+  if (currentActiveTab === 'results-tab') renderResultsTab();
+}
+
 function calculateAgeFromBirthYear() {
   const birthInput = document.getElementById('student-birth-year');
   const ageInput = document.getElementById('student-age');
@@ -84,8 +93,7 @@ function calculateAgeFromBirthYear() {
   const yearVal = parseInt(birthInput.value);
   const currentYear = new Date().getFullYear();
   if (yearVal && yearVal >= 1990 && yearVal <= currentYear) {
-    const age = currentYear - yearVal;
-    ageInput.value = `${age} سنة`;
+    ageInput.value = `${currentYear - yearVal} سنة`;
   } else {
     ageInput.value = '';
   }
@@ -112,32 +120,86 @@ function previewImage(input, previewId) {
   }
 }
 
-function getGradeBadgeFromScore(score) {
-  const val = Number(score);
-  if (isNaN(val)) return '-';
-  if (val < 50) return '<span style="color:#dc2626; font-weight:bold;">مكمل / راسب</span>';
-  if (val >= 90) return '<span style="color:#16a34a; font-weight:bold;">امتياز</span>';
-  if (val >= 80) return '<span style="color:#0284c7; font-weight:bold;">جيد جداً</span>';
-  if (val >= 70) return '<span style="color:#2563eb; font-weight:bold;">جيد</span>';
-  if (val >= 60) return '<span style="color:#d97706; font-weight:bold;">متوسط</span>';
-  return '<span style="color:#475569; font-weight:bold;">مقبول</span>';
+// حساب سجل المادة الواحد وفق النموذج العراقي الرسمي
+function computeIraqiSubjectRecord(rec) {
+  const r = rec || {};
+  // الشهر الأول
+  const m1_c1 = Number(r.m1_c1) || 0;
+  const m1_c2 = Number(r.m1_c2) || 0;
+  const m1_c3 = Number(r.m1_c3) || 0;
+  const m1_ext = Number(r.m1_ext) || 0;
+  const m1_beh = Number(r.m1_beh) || 0;
+  const m1_act_sum = m1_c1 + m1_c2 + m1_c3 + m1_ext + m1_beh; // من 100
+  const m1_writ = Number(r.m1_writ) || 0;
+  const m1_final = (m1_act_sum > 0 || m1_writ > 0) ? Math.round((m1_act_sum + m1_writ) / 2) : 0;
+
+  // الشهر الثاني
+  const m2_c1 = Number(r.m2_c1) || 0;
+  const m2_c2 = Number(r.m2_c2) || 0;
+  const m2_c3 = Number(r.m2_c3) || 0;
+  const m2_ext = Number(r.m2_ext) || 0;
+  const m2_beh = Number(r.m2_beh) || 0;
+  const m2_act_sum = m2_c1 + m2_c2 + m2_c3 + m2_ext + m2_beh; // من 100
+  const m2_writ = Number(r.m2_writ) || 0;
+  const m2_final = (m2_act_sum > 0 || m2_writ > 0) ? Math.round((m2_act_sum + m2_writ) / 2) : 0;
+
+  // معدل الفصل الأول
+  const term1_avg = (m1_final > 0 || m2_final > 0) ? Math.round((m1_final + m2_final) / 2) : 0;
+  const midyear = Number(r.midyear) || 0;
+
+  // الفصل الثاني (الشهر الأول + الشهر الثاني)
+  const t2_m1 = Number(r.t2_m1) || 0;
+  const t2_m2 = Number(r.t2_m2) || 0;
+  const term2_avg = (t2_m1 > 0 || t2_m2 > 0) ? Math.round((t2_m1 + t2_m2) / 2) : 0;
+
+  // السعي السنوي = (الفصل الأول + نصف السنة + الفصل الثاني) ÷ 3
+  const saee_parts = [term1_avg, midyear, term2_avg].filter(v => v > 0);
+  const saee = saee_parts.length > 0 ? Math.round(saee_parts.reduce((a, b) => a + b, 0) / saee_parts.length) : 0;
+
+  // الامتحان النهائي والدرجة النهائية
+  const final_exam = Number(r.final_exam) || 0;
+  const final_grade = final_exam > 0 ? Math.round((saee + final_exam) / 2) : saee;
+
+  // الإكمال (الدور الثاني)
+  const ikmal_exam = Number(r.ikmal_exam) || 0;
+  const after_ikmal = ikmal_exam > 0 ? Math.round((saee + ikmal_exam) / 2) : 0;
+
+  const effective_grade = after_ikmal > 0 ? after_ikmal : final_grade;
+
+  return {
+    m1_act_sum, m1_final,
+    m2_act_sum, m2_final,
+    term1_avg, midyear,
+    term2_avg, saee,
+    final_exam, final_grade,
+    ikmal_exam, after_ikmal,
+    effective_grade
+  };
 }
 
-function calculateStudentGradeEvaluation(gradesObj) {
-  if (!gradesObj || Object.keys(gradesObj).length === 0) return 'لا توجد درجات';
-  const values = Object.values(gradesObj).map(Number).filter(n => !isNaN(n));
-  if (values.length === 0) return 'لا توجد درجات';
+function getStudentOverallResult(st) {
+  const gradesObj = st.grades || {};
+  const entries = Object.entries(gradesObj).filter(([, v]) => v !== '' && v !== null && !isNaN(Number(v)));
+  if (entries.length === 0) {
+    return { total: 0, avg: 0, failedSubjects: [], statusText: 'لا توجد درجات', badgeColor: '#64748b' };
+  }
 
-  const hasFail = values.some(v => v < 50);
-  const avg = values.reduce((a, b) => a + b, 0) / values.length;
-  const avgText = `(${avg.toFixed(1)}%)`;
+  let total = 0;
+  let failedSubjects = [];
+  entries.forEach(([subName, val]) => {
+    const num = Number(val);
+    total += num;
+    if (num < 50) failedSubjects.push(subName);
+  });
 
-  if (hasFail) return `<span style="color:#dc2626; font-weight:bold;">مكمل / راسب ${avgText}</span>`;
-  if (avg >= 90) return `<span style="color:#16a34a; font-weight:bold;">امتياز ${avgText}</span>`;
-  if (avg >= 80) return `<span style="color:#0284c7; font-weight:bold;">جيد جداً ${avgText}</span>`;
-  if (avg >= 70) return `<span style="color:#2563eb; font-weight:bold;">جيد ${avgText}</span>`;
-  if (avg >= 60) return `<span style="color:#d97706; font-weight:bold;">متوسط ${avgText}</span>`;
-  return `<span style="color:#475569; font-weight:bold;">مقبول ${avgText}</span>`;
+  const avg = (total / entries.length).toFixed(1);
+  if (failedSubjects.length === 0) {
+    return { total, avg, failedSubjects, statusText: 'ناجح', badgeColor: '#16a34a' };
+  } else if (failedSubjects.length <= 2) {
+    return { total, avg, failedSubjects, statusText: `مكمل (${failedSubjects.join('، ')})`, badgeColor: '#d97706' };
+  } else {
+    return { total, avg, failedSubjects, statusText: `راسب (${failedSubjects.length} دروس)`, badgeColor: '#dc2626' };
+  }
 }
 
 // ========================================================
@@ -200,13 +262,14 @@ async function refreshAllData() {
     ]);
 
     if (stRes.error) {
-      showStatusBanner(`⚠️ خطأ في قراءة جدول التلاميذ (${STUDENTS_TABLE}): ${stRes.error.message}`, true);
+      showStatusBanner(`⚠️ خطأ في قراءة جدول الطلاب (${STUDENTS_TABLE}): ${stRes.error.message}`, true);
     }
 
     allStudents = (stRes.data || []).map(s => ({
       ...s,
       full_name: s.full_name || s.name || s.student_name || 'بدون اسم',
-      stage: s.stage || s.grade_level || 'الأول',
+      reg_number: s.reg_number || '',
+      stage: s.stage || s.grade_level || 'الأول متوسط',
       section: s.section || s.class_section || 'أ',
       gender: s.gender || 'ذكر',
       birth_year: s.birth_year || '',
@@ -237,6 +300,7 @@ function renderAllViews() {
   renderTeachersList();
   renderSubjectsSummary();
   renderTeacherField();
+  renderResultsTab();
   if (currentActiveTab === 'sections-tab') {
     if (selectedAuditStage && selectedAuditSection) {
       openSectionStudents(selectedAuditStage, selectedAuditSection);
@@ -249,13 +313,14 @@ function renderAllViews() {
 }
 
 // ========================================================
-// 4. إدارة التلاميذ + التولد والعمر التلقائي + الحالة والسلوك
+// 4. إدارة الطلاب + رقم القيد العام + التولد والعمر التلقائي
 // ========================================================
 async function saveStudent() {
   const id = document.getElementById('student-id').value;
   const preview = document.getElementById('student-photo-preview');
   const payload = {
     full_name: document.getElementById('student-name').value.trim(),
+    reg_number: document.getElementById('student-reg-number').value.trim(),
     gender: document.getElementById('student-gender').value,
     birth_year: document.getElementById('student-birth-year').value.trim(),
     stage: document.getElementById('student-stage').value,
@@ -267,7 +332,7 @@ async function saveStudent() {
     photo_url: preview.src
   };
 
-  if (!payload.full_name) return alert('يرجى إدخال اسم التلميذ');
+  if (!payload.full_name) return alert('يرجى إدخال اسم الطالب');
 
   if (supabaseClient) {
     if (id) {
@@ -300,6 +365,7 @@ function editStudentById(id) {
 
   document.getElementById('student-id').value = st.id;
   document.getElementById('student-name').value = st.full_name;
+  document.getElementById('student-reg-number').value = st.reg_number || '';
   document.getElementById('student-gender').value = st.gender || 'ذكر';
   document.getElementById('student-birth-year').value = st.birth_year || '';
   calculateAgeFromBirthYear();
@@ -319,6 +385,7 @@ function editStudentById(id) {
 function resetStudentForm() {
   document.getElementById('student-id').value = '';
   document.getElementById('student-name').value = '';
+  document.getElementById('student-reg-number').value = '';
   document.getElementById('student-birth-year').value = '';
   document.getElementById('student-age').value = '';
   document.getElementById('student-status').value = 'مستمر بالدراسة';
@@ -335,7 +402,7 @@ function resetStudentForm() {
 async function deleteStudent(id) {
   const st = allStudents.find(s => s.id == id);
   if (!st) return;
-  if (!confirm(`⚠️ تحذير هام: هل أنت متأكد من حذف قيد التلميذ (${st.full_name}) نهائياً؟`)) return;
+  if (!confirm(`⚠️ تحذير هام: هل أنت متأكد من حذف قيد الطالب (${st.full_name}) نهائياً؟`)) return;
 
   if (supabaseClient) {
     await supabaseClient.from(STUDENTS_TABLE).delete().eq('id', id);
@@ -353,7 +420,7 @@ function renderStudentsTable() {
   tbody.innerHTML = '';
 
   const currentYear = new Date().getFullYear();
-  const filtered = allStudents.filter(s => s.full_name.includes(q));
+  const filtered = allStudents.filter(s => s.full_name.includes(q) || (s.reg_number || '').includes(q));
   filtered.forEach(st => {
     const hasCustom = st.photo_url && !st.photo_url.startsWith('data:image/svg+xml');
     const avatar = hasCustom ? st.photo_url : (st.gender === 'أنثى' ? AVATAR_GIRL : AVATAR_BOY);
@@ -371,13 +438,13 @@ function renderStudentsTable() {
     tbody.innerHTML += `
       <tr>
         <td><img src="${avatar}" style="width:40px; height:40px; border-radius:50%; object-fit:cover;"></td>
+        <td><strong>${st.reg_number || '-'}</strong></td>
         <td><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
         <td>${birthAgeText}</td>
         <td>${st.stage} (${st.section})</td>
         <td>${statusBadge}</td>
         <td><strong>${st.behavior || 'لم يُقيّم بعد'}</strong></td>
         <td class="grade-col">${gradesSummary}</td>
-        <td>${st.notes || '-'}</td>
         <td class="no-print">
           <button type="button" class="btn btn-blue" onclick="editStudentById(${st.id})">تعديل</button>
           <button type="button" class="btn btn-danger" onclick="deleteStudent(${st.id})">حذف</button>
@@ -390,7 +457,7 @@ function renderStudentsTable() {
 function filterStudentsTable() { renderStudentsTable(); }
 
 // ========================================================
-// 5. إدارة الشعب والمراحل (المربعات التفاعلية الثلاثية + نقل التلاميذ)
+// 5. إدارة الشعب والمراحل (العرض الهرمي التفاعلي + نقل الطلاب)
 // ========================================================
 function showStagesOverview() {
   selectedAuditStage = null;
@@ -405,9 +472,9 @@ function showStagesOverview() {
   sectionsGrid.style.display = 'none';
   studentsView.style.display = 'none';
 
-  breadcrumb.innerHTML = `<span class="stat-badge" style="background:#1e293b;">إجمالي تلاميذ المدرسة: ${allStudents.length} تلميذ — اختر المرحلة لعرض تفاصيل شعبها</span>`;
+  breadcrumb.innerHTML = `<span class="stat-badge" style="background:#1e293b;">إجمالي طلاب المدرسة: ${allStudents.length} طالب — اختر المرحلة لعرض تفاصيل شعبها</span>`;
 
-  const stages = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'];
+  const stages = ['الأول متوسط', 'الثاني متوسط', 'الثالث متوسط', 'الرابع', 'الخامس', 'السادس'];
   const allPossibleSections = ['أ', 'ب', 'ج', 'د'];
   stagesGrid.innerHTML = '';
 
@@ -421,15 +488,15 @@ function showStagesOverview() {
       const count = stageStudents.filter(s => s.section === sec).length;
       secLines += `<div style="display:flex; justify-content:space-between; padding:3px 0; border-bottom:1px dashed #e2e8f0; font-size:13px;">
         <span>شعبة (${sec}):</span>
-        <strong style="color:${count > 0 ? '#1d4ed8' : '#94a3b8'};">${count} تلميذ</strong>
+        <strong style="color:${count > 0 ? '#1d4ed8' : '#94a3b8'};">${count} طالب</strong>
       </div>`;
     });
 
     stagesGrid.innerHTML += `
       <div class="card-box" onclick="openStageSections('${stg}')" style="cursor:pointer; border:2px solid #cbd5e1; transition:0.2s; margin-bottom:0;" onmouseover="this.style.borderColor='#2563eb'" onmouseout="this.style.borderColor='#cbd5e1'">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <h3 style="color:#1e3a8a;">🏫 الصف ${stg} الابتدائي</h3>
-          <span class="stat-badge" style="font-size:11px;">${stageStudents.length} تلميذ</span>
+          <h3 style="color:#1e3a8a;">🏫 ${stg}</h3>
+          <span class="stat-badge" style="font-size:11px;">${stageStudents.length} طالب</span>
         </div>
         <div style="background:#eff6ff; color:#1d4ed8; padding:4px 8px; border-radius:6px; font-size:12px; font-weight:bold; margin-bottom:8px; text-align:center;">
           عدد الشعب المتاحة: ${secCountDisplay} شعب
@@ -456,7 +523,7 @@ function openStageSections(stageName) {
 
   const stageStudents = allStudents.filter(s => s.stage === stageName);
   breadcrumb.innerHTML = `
-    <span class="stat-badge" style="background:#1e293b;">الصف ${stageName} الابتدائي (الإجمالي: ${stageStudents.length} تلميذ)</span>
+    <span class="stat-badge" style="background:#1e293b;">${stageName} (الإجمالي: ${stageStudents.length} طالب)</span>
     <button type="button" class="btn btn-dark" onclick="showStagesOverview()">🔙 العودة لكل المراحل</button>
   `;
 
@@ -468,8 +535,8 @@ function openStageSections(stageName) {
     sectionsGrid.innerHTML += `
       <div class="card-box" onclick="openSectionStudents('${stageName}', '${sec}')" style="cursor:pointer; text-align:center; border:2px solid #93c5fd; margin-bottom:0;" onmouseover="this.style.background='#eff6ff'" onmouseout="this.style.background='#ffffff'">
         <h2 style="color:#1d4ed8; margin-bottom:8px;">شعبة (${sec})</h2>
-        <div style="font-size:22px; font-weight:bold; color:#0f172a; margin-bottom:6px;">${count} تلميذ</div>
-        <small style="color:#2563eb; font-weight:bold;">اضغط لعرض التلاميذ ونقلهم ⬅️</small>
+        <div style="font-size:22px; font-weight:bold; color:#0f172a; margin-bottom:6px;">${count} طالب</div>
+        <small style="color:#2563eb; font-weight:bold;">اضغط لعرض الطلاب ونقلهم ⬅️</small>
       </div>
     `;
   });
@@ -490,9 +557,9 @@ function openSectionStudents(stageName, sectionName) {
 
   const list = allStudents.filter(s => s.stage === stageName && s.section === sectionName);
   breadcrumb.innerHTML = `
-    <span class="stat-badge" style="background:#1e293b;">الصف ${stageName} الابتدائي — شعبة (${sectionName}) | العدد: ${list.length} تلميذ</span>
+    <span class="stat-badge" style="background:#1e293b;">${stageName} — شعبة (${sectionName}) | العدد: ${list.length} طالب</span>
     <div style="display:flex; gap:6px;">
-      <button type="button" class="btn btn-blue" onclick="openStageSections('${stageName}')">🔙 شعب الصف ${stageName}</button>
+      <button type="button" class="btn btn-blue" onclick="openStageSections('${stageName}')">🔙 شعب ${stageName}</button>
       <button type="button" class="btn btn-dark" onclick="showStagesOverview()">🏠 كل المراحل</button>
     </div>
   `;
@@ -510,7 +577,7 @@ function searchInAuditView() {
 
   const matches = allStudents.filter(s => s.full_name.includes(q));
   document.getElementById('sections-breadcrumb').innerHTML = `
-    <span class="stat-badge" style="background:#1e293b;">نتائج البحث بالاسم: (${matches.length}) تلميذ</span>
+    <span class="stat-badge" style="background:#1e293b;">نتائج البحث بالاسم: (${matches.length}) طالب</span>
     <button type="button" class="btn btn-dark" onclick="document.getElementById('audit-student-name').value=''; showStagesOverview()">🔙 إلغاء البحث</button>
   `;
   renderAuditRows(matches);
@@ -521,7 +588,7 @@ function renderAuditRows(studentsList) {
   tbody.innerHTML = '';
 
   if (studentsList.length === 0) {
-    tbody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#64748b;">لا يوجد تلاميذ مسجلون في هذه الشعبة حالياً.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:#64748b;">لا يوجد طلاب مسجلون في هذه الشعبة حالياً.</td></tr>`;
     return;
   }
 
@@ -529,16 +596,15 @@ function renderAuditRows(studentsList) {
     const gradesText = st.grades && Object.keys(st.grades).length > 0
       ? Object.entries(st.grades).map(([k, v]) => `<strong>${k}:</strong> ${v}`).join(' | ')
       : 'لا توجد درجات';
-    const evaluationHtml = calculateStudentGradeEvaluation(st.grades);
+    const resObj = getStudentOverallResult(st);
 
     tbody.innerHTML += `
       <tr>
-        <td><span class="clickable-name" onclick="editStudentById(${st.id})" title="اضغط لعرض التفاصيل الكاملة أو التعديل">${st.full_name}</span></td>
+        <td><span class="clickable-name" onclick="editStudentById(${st.id})" title="اضغط لعرض التفاصيل الكاملة">${st.full_name}</span></td>
         <td>${st.stage} - شعبة ${st.section}</td>
         <td class="grade-col">${gradesText}</td>
-        <td class="grade-col">${evaluationHtml}</td>
+        <td class="grade-col"><span style="color:${resObj.badgeColor}; font-weight:bold;">${resObj.statusText} (${resObj.avg}%)</span></td>
         <td>${st.status || 'مستمر بالدراسة'} <br><small style="color:#475569;">السلوك: ${st.behavior || 'لم يُقيّم'}</small></td>
-        <td>${st.notes || '-'}</td>
         <td class="no-print">
           <select onchange="transferStudentSection(${st.id}, this.value)" style="padding:4px 6px; font-size:12px;">
             <option value="">نقل إلى شعبة...</option>
@@ -558,7 +624,7 @@ async function transferStudentSection(studentId, newSection) {
   const st = allStudents.find(s => s.id == studentId);
   if (!st) return;
 
-  if (!confirm(`هل تريد نقل التلميذ (${st.full_name}) من شعبة (${st.section}) إلى شعبة (${newSection})؟`)) {
+  if (!confirm(`هل تريد نقل الطالب (${st.full_name}) من شعبة (${st.section}) إلى شعبة (${newSection})؟`)) {
     renderAllViews();
     return;
   }
@@ -572,6 +638,7 @@ async function transferStudentSection(studentId, newSection) {
     renderAllViews();
   }
 }
+
 // ========================================================
 // 6. إدارة الملاك والمدرسين
 // ========================================================
@@ -663,7 +730,7 @@ async function saveTeacher() {
     photo_url: preview.src
   };
 
-  if (!payload.name) return alert('يرجى إدخال اسم المعلم');
+  if (!payload.name) return alert('يرجى إدخال اسم المدرس');
 
   if (supabaseClient) {
     if (id) {
@@ -725,7 +792,7 @@ function resetTeacherForm() {
 async function deleteTeacher(id) {
   const t = allTeachers.find(x => x.id == id);
   if (!t) return;
-  if (!confirm(`⚠️ تحذير هام: هل أنت متأكد من حذف قيد المعلم (${t.name})؟`)) return;
+  if (!confirm(`⚠️ تحذير هام: هل أنت متأكد من حذف قيد المدرس (${t.name})؟`)) return;
 
   if (supabaseClient) {
     await supabaseClient.from(TEACHERS_TABLE).delete().eq('id', id);
@@ -739,9 +806,9 @@ async function deleteTeacher(id) {
 
 function deleteSelectedTeacherBySearch() {
   const q = document.getElementById('search-teacher-input').value.trim();
-  if (!q) return alert('اكتب اسم المعلم في مربع البحث أولاً');
+  if (!q) return alert('اكتب اسم المدرس في مربع البحث أولاً');
   const match = allTeachers.find(t => t.name.includes(q));
-  if (!match) return alert('لم يتم العثور على معلم بهذا الاسم');
+  if (!match) return alert('لم يتم العثور على مدرس بهذا الاسم');
   deleteTeacher(match.id);
 }
 
@@ -776,9 +843,8 @@ function renderTeachersList() {
 }
 
 function filterTeachersList() { renderTeachersList(); }
-
 // ========================================================
-// 7. المواد الدراسية والجدول الأسبوعي والامتحانات (البروتوكول العراقي)
+// 7. المواد الدراسية والجدول الأسبوعي والامتحانات
 // ========================================================
 function populateDropdowns() {
   const teacherSelect = document.getElementById('new-subject-teacher');
@@ -794,7 +860,7 @@ function populateDropdowns() {
   if (tfRoleSelect) {
     tfRoleSelect.innerHTML = `<option value="admin">مدير المدرسة (صلاحية كاملة لجميع المواد)</option>`;
     allTeachers.forEach(t => {
-      tfRoleSelect.innerHTML += `<option value="${t.username}">المعلم: ${t.name} (مادة: ${t.subject || 'غير محددة'})</option>`;
+      tfRoleSelect.innerHTML += `<option value="${t.username}">المدرس: ${t.name} (مادة: ${t.subject || 'غير محددة'})</option>`;
     });
     tfRoleSelect.value = currentTfRole;
   }
@@ -805,7 +871,7 @@ function populateDropdowns() {
     tfSubSelect.innerHTML = '';
     const uniqueSubNames = Array.from(new Set(allSubjects.map(s => s.subject_name)));
     if (uniqueSubNames.length === 0) {
-      tfSubSelect.innerHTML = `<option value="المادة العامة">المادة العامة (أضف مواد من تبويب 4)</option>`;
+      tfSubSelect.innerHTML = `<option value="الاجتماعيات">الاجتماعيات (أضف مواد من تبويب 4)</option>`;
     } else {
       uniqueSubNames.forEach(name => {
         tfSubSelect.innerHTML += `<option value="${name}">${name}</option>`;
@@ -874,7 +940,7 @@ function renderSubjectsSummary() {
     tbody.innerHTML += `
       <tr>
         <td><strong>${sub.subject_name}</strong></td>
-        <td>الصف ${sub.stage_name}</td>
+        <td>${sub.stage_name}</td>
         <td>${teacherName}</td>
         <td>${sub.weekly_lessons || 3} حصص</td>
         <td>${secText}</td>
@@ -924,7 +990,7 @@ function generateWeeklySchedule() {
   const periodsPerDay = 6;
 
   const teacherBusyMap = {};
-  const stages = ['الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس'];
+  const stages = ['الأول متوسط', 'الثاني متوسط', 'الثالث متوسط', 'الرابع', 'الخامس', 'السادس'];
   const sections = ['أ', 'ب', 'ج', 'د'];
 
   stages.forEach(stg => {
@@ -957,7 +1023,7 @@ function generateWeeklySchedule() {
               const tObj = allTeachers.find(t => t.username === sub.teacher_username);
               grid[d][p] = {
                 subject_name: sub.subject_name,
-                teacher_name: tObj ? tObj.name : 'معلم المادة'
+                teacher_name: tObj ? tObj.name : 'مدرس المادة'
               };
               teacherBusyMap[busyKey] = classKey;
               placed = true;
@@ -981,16 +1047,15 @@ function renderWeeklySchedulesForStage(stage) {
   const header = document.getElementById('weekly-schedule-header');
   const container = document.getElementById('weekly-schedules-multi-container');
 
-  // تحديد الشعب الفعالة في المرحلة (أو الافتراضية أ، ب، ج، د)
   const studentSecs = Array.from(new Set(allStudents.filter(s => s.stage === stage).map(s => s.section))).sort();
   const sectionsToRender = studentSecs.length > 0 ? studentSecs : ['أ', 'ب', 'ج', 'د'];
 
-  header.innerHTML = `<span class="stat-badge" style="background:#1e293b;">الجداول الأسبوعية المنتظمة — الصف ${stage} الابتدائي (${sectionsToRender.length} شعب) — خالية من تضارب المعلمين</span>`;
+  header.innerHTML = `<span class="stat-badge" style="background:#1e293b;">الجداول الأسبوعية المنتظمة — ${stage} (${sectionsToRender.length} شعب) — خالية من تضارب المدرسين</span>`;
   container.innerHTML = '';
 
   const stageSubjects = allSubjects.filter(s => s.stage_name === stage);
   if (stageSubjects.length === 0) {
-    container.innerHTML = `<div class="card-box" style="text-align:center; color:#dc2626;">يرجى إضافة المواد الدراسية للصف ${stage} أولاً لتوليد جداول الشعب.</div>`;
+    container.innerHTML = `<div class="card-box" style="text-align:center; color:#dc2626;">يرجى إضافة المواد الدراسية لصف (${stage}) أولاً لتوليد جداول الشعب.</div>`;
     return;
   }
 
@@ -1015,7 +1080,7 @@ function renderWeeklySchedulesForStage(stage) {
 
     container.innerHTML += `
       <div class="card-box" style="margin-bottom: 18px; border: 2px solid #93c5fd;">
-        <h3 style="color:#1e3a8a; margin-bottom:10px;">📋 جدول الصف ${stage} الابتدائي — شعبة (${sec})</h3>
+        <h3 style="color:#1e3a8a; margin-bottom:10px;">📋 جدول ${stage} — شعبة (${sec})</h3>
         <div class="table-wrapper">
           <table>
             <thead>
@@ -1045,13 +1110,13 @@ function generateExamSchedule() {
   if (!startDateStr) return alert('يرجى تحديد تاريخ بدء الامتحانات');
 
   const stageSubjects = allSubjects.filter(s => s.stage_name === stage);
-  if (stageSubjects.length === 0) return alert('لا توجد مواد مدخلة لهذه المرحلة لتكوين جدول امتحانات لها');
+  if (stageSubjects.length === 0) return alert('لا توجد مواد مدخلة لهذا الصف لتكوين جدول امتحانات لها');
 
   const arabicDays = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
   let currentDate = new Date(startDateStr);
 
   const header = document.getElementById('exam-schedule-header');
-  header.innerHTML = `<span class="stat-badge" style="background:#1e293b;">جدول ${examType} — الصف ${stage} الابتدائي (وفق تقويم وزارة التربية العراقية)</span>`;
+  header.innerHTML = `<span class="stat-badge" style="background:#1e293b;">جدول ${examType} — ${stage} (وفق تقويم وزارة التربية العراقية)</span>`;
 
   const tbody = document.getElementById('exam-schedule-tbody');
   tbody.innerHTML = '';
@@ -1074,7 +1139,7 @@ function generateExamSchedule() {
         <td><strong>${dayName}</strong></td>
         <td dir="ltr" style="text-align:right;">${formattedDate}</td>
         <td><strong>${sub.subject_name}</strong></td>
-        <td>الصف ${stage} الابتدائي</td>
+        <td>${stage}</td>
         <td>يبدأ الامتحان الساعة 8:30 صباحاً</td>
       </tr>
     `;
@@ -1086,7 +1151,7 @@ function generateExamSchedule() {
 }
 
 // ========================================================
-// 8. تبويب حقل المدرس (السعي السنوي العراقي + الحضور اليومي الفعلي + السلوك)
+// 8. تبويب حقل المدرس (سجل الدرجات الرسمي المطابق للنموذج العراقي)
 // ========================================================
 function handleTfRoleChange() {
   const role = document.getElementById('tf-viewer-role').value;
@@ -1101,10 +1166,10 @@ function getActiveSubjectForTeacherField() {
   const role = document.getElementById('tf-viewer-role').value;
   if (role !== 'admin') {
     const t = allTeachers.find(x => x.username === role);
-    return t && t.subject ? t.subject : 'المادة العامة';
+    return t && t.subject ? t.subject : 'الاجتماعيات';
   }
   const sel = document.getElementById('tf-selected-subject');
-  return sel && sel.value ? sel.value : 'المادة العامة';
+  return sel && sel.value ? sel.value : 'الاجتماعيات';
 }
 
 async function updateStudentBehavior(studentId, newBehavior) {
@@ -1119,29 +1184,18 @@ async function updateStudentBehavior(studentId, newBehavior) {
   renderStudentsTable();
 }
 
-async function updateDetailedGrade(studentId, subjectName, fieldKey, val) {
+async function updateIraqiGradeField(studentId, subjectName, fieldKey, val) {
   const st = allStudents.find(s => s.id == studentId);
   if (!st) return;
 
   if (!st.detailed_grades) st.detailed_grades = {};
-  if (!st.detailed_grades[subjectName]) {
-    st.detailed_grades[subjectName] = { daily: 0, weekly: 0, monthly: 0, midyear: 0, saee: 0, final: 0 };
-  }
+  if (!st.detailed_grades[subjectName]) st.detailed_grades[subjectName] = {};
 
-  st.detailed_grades[subjectName][fieldKey] = Number(val) || 0;
-  const d = st.detailed_grades[subjectName];
+  st.detailed_grades[subjectName][fieldKey] = val === '' ? '' : Number(val);
+  const calc = computeIraqiSubjectRecord(st.detailed_grades[subjectName]);
 
-  // حساب السعي السنوي العراقي من معدل (اليومي + الأسبوعي + الشهري + نصف السنة)
-  if (['daily', 'weekly', 'monthly', 'midyear'].includes(fieldKey)) {
-    const preSum = (Number(d.daily) || 0) + (Number(d.weekly) || 0) + (Number(d.monthly) || 0) + (Number(d.midyear) || 0);
-    d.saee = Math.round(preSum / 4);
-  }
-
-  // الدرجة النهائية = (السعي السنوي + امتحان آخر السنة) ÷ 2
-  const totalScore = (Number(d.saee) || 0) + (Number(d.final) || 0);
-  const finalPercentage = d.final > 0 ? Math.round(totalScore / 2) : (Number(d.saee) || 0);
-
-  st.grades = { ...(st.grades || {}), [subjectName]: finalPercentage };
+  // ترحيل الدرجة النهائية المعتمدة تلقائياً إلى سجل الإدارة وبطاقة النتائج
+  st.grades = { ...(st.grades || {}), [subjectName]: calc.effective_grade };
 
   if (supabaseClient) {
     await supabaseClient.from(STUDENTS_TABLE).update({
@@ -1154,6 +1208,7 @@ async function updateDetailedGrade(studentId, subjectName, fieldKey, val) {
 
   renderTeacherField();
   renderStudentsTable();
+  renderResultsTab();
 }
 
 async function updateDailyAttendanceRecord(studentId, dateStr, statusVal, noteVal) {
@@ -1182,6 +1237,7 @@ function renderTeacherField() {
   const sectionFilterEl = document.getElementById('tf-section-filter');
   const searchInputEl = document.getElementById('tf-student-search');
   const dateInputEl = document.getElementById('tf-attendance-date');
+  const termSelectorEl = document.getElementById('tf-term-selector');
 
   if (!viewerRoleEl || !stageFilterEl || !sectionFilterEl) return;
 
@@ -1190,6 +1246,7 @@ function renderTeacherField() {
   const sectionFilter = sectionFilterEl.value;
   const searchQuery = searchInputEl ? searchInputEl.value.trim() : '';
   const activeSubject = getActiveSubjectForTeacherField();
+  const termMode = termSelectorEl ? termSelectorEl.value : 'term1';
   const selectedDate = dateInputEl && dateInputEl.value ? dateInputEl.value : new Date().toISOString().split('T')[0];
 
   const dayNoteEl = document.getElementById('tf-day-status-note');
@@ -1229,14 +1286,137 @@ function renderTeacherField() {
   const resultStudents = scopeStudents.filter(st => !searchQuery || st.full_name.includes(searchQuery));
 
   const headerInfo = document.getElementById('tf-header-info');
-  const scopeLabel = `${stageFilter === 'all' ? 'جميع المراحل' : 'الصف: ' + stageFilter} | ${sectionFilter === 'all' ? 'جميع الشعب' : 'شعبة: ' + sectionFilter}`;
+  const scopeLabel = `${stageFilter === 'all' ? 'جميع المراحل' : stageFilter} | ${sectionFilter === 'all' ? 'جميع الشعب' : 'شعبة: ' + sectionFilter}`;
   headerInfo.innerHTML = `
-    <span class="stat-badge" style="background:#1e293b;">النطاق: ${scopeLabel} (${resultStudents.length} تلميذ)</span>
-    <span class="stat-badge">المادة النشطة: ${activeSubject}</span>
+    <span class="stat-badge" style="background:#1e293b;">سجل مادة (${activeSubject}) — النطاق: ${scopeLabel} (${resultStudents.length} طالب)</span>
+    <span class="stat-badge">ترحيل تلقائي لبطاقة الدرجات النهائية</span>
   `;
 
+  // 1. بناء سجل الدرجات الرسمي للمدرس (مطابق للصورة المرفقة)
+  const gbContainer = document.getElementById('tf-gradebook-container');
+  if (gbContainer) {
+    if (termMode === 'term1') {
+      let rows = '';
+      resultStudents.forEach((st, idx) => {
+        const rec = (st.detailed_grades && st.detailed_grades[activeSubject]) ? st.detailed_grades[activeSubject] : {};
+        const calc = computeIraqiSubjectRecord(rec);
+        const inp = (key, max) => `<input type="number" min="0" max="${max}" value="${rec[key] !== undefined ? rec[key] : ''}" class="grade-mini-input" onchange="updateIraqiGradeField(${st.id}, '${activeSubject}', '${key}', this.value)">`;
+
+        rows += `
+          <tr>
+            <td>${idx + 1}</td>
+            <td style="text-align:right; font-weight:bold; min-width:160px;"><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
+            <td>${inp('m1_c1', 20)}</td>
+            <td>${inp('m1_c2', 20)}</td>
+            <td>${inp('m1_c3', 20)}</td>
+            <td>${inp('m1_ext', 20)}</td>
+            <td>${inp('m1_beh', 20)}</td>
+            <td class="calc-cell">${calc.m1_act_sum}</td>
+            <td>${inp('m1_writ', 100)}</td>
+            <td class="final-month-cell">${calc.m1_final}</td>
+
+            <td>${inp('m2_c1', 20)}</td>
+            <td>${inp('m2_c2', 20)}</td>
+            <td>${inp('m2_c3', 20)}</td>
+            <td>${inp('m2_ext', 20)}</td>
+            <td>${inp('m2_beh', 20)}</td>
+            <td class="calc-cell">${calc.m2_act_sum}</td>
+            <td>${inp('m2_writ', 100)}</td>
+            <td class="final-month-cell">${calc.m2_final}</td>
+
+            <td class="calc-cell" style="font-size:14px;">${calc.term1_avg}</td>
+            <td>${inp('midyear', 100)}</td>
+          </tr>
+        `;
+      });
+
+      gbContainer.innerHTML = `
+        <table class="iraqi-table" style="min-width: 1150px;">
+          <thead>
+            <tr>
+              <th rowspan="2">ت</th>
+              <th rowspan="2">اسم الطالب الثلاثي</th>
+              <th colspan="8">درجة الشهر الأول (الفصل الأول)</th>
+              <th colspan="8">درجة الشهر الثاني (الفصل الأول)</th>
+              <th rowspan="2">درجة الفصل الأول<br>(100)</th>
+              <th rowspan="2">درجة نصف السنة<br>(100)</th>
+            </tr>
+            <tr>
+              <th>نشاط صفي<br>20</th>
+              <th>نشاط صفي<br>20</th>
+              <th>نشاط صفي<br>20</th>
+              <th>نشاط لاصفي<br>20</th>
+              <th>سلوك ومواظبة<br>20</th>
+              <th>مجموع النشاط<br>100</th>
+              <th>التحريري<br>100</th>
+              <th>النهائية<br>100</th>
+
+              <th>نشاط صفي<br>20</th>
+              <th>نشاط صفي<br>20</th>
+              <th>نشاط صفي<br>20</th>
+              <th>نشاط لاصفي<br>20</th>
+              <th>سلوك ومواظبة<br>20</th>
+              <th>مجموع النشاط<br>100</th>
+              <th>التحريري<br>100</th>
+              <th>النهائية<br>100</th>
+            </tr>
+          </thead>
+          <tbody>${rows || '<tr><td colspan="20">لا يوجد طلاب في النطاق المحدد</td></tr>'}</tbody>
+        </table>
+      `;
+    } else {
+      // الفصل الثاني + السعي السنوي + الامتحان النهائي والإكمال
+      let rows = '';
+      resultStudents.forEach((st, idx) => {
+        const rec = (st.detailed_grades && st.detailed_grades[activeSubject]) ? st.detailed_grades[activeSubject] : {};
+        const calc = computeIraqiSubjectRecord(rec);
+        const inp = (key, max) => `<input type="number" min="0" max="${max}" value="${rec[key] !== undefined ? rec[key] : ''}" class="grade-mini-input" style="width:58px !important;" onchange="updateIraqiGradeField(${st.id}, '${activeSubject}', '${key}', this.value)">`;
+
+        rows += `
+          <tr>
+            <td>${idx + 1}</td>
+            <td style="text-align:right; font-weight:bold;"><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
+            <td class="calc-cell">${calc.term1_avg}</td>
+            <td class="calc-cell">${calc.midyear}</td>
+            <td>${inp('t2_m1', 100)}</td>
+            <td>${inp('t2_m2', 100)}</td>
+            <td class="calc-cell">${calc.term2_avg}</td>
+            <td class="final-month-cell" style="font-size:14px;">${calc.saee}</td>
+            <td>${inp('final_exam', 100)}</td>
+            <td class="calc-cell" style="font-size:14px;">${calc.final_grade}</td>
+            <td>${inp('ikmal_exam', 100)}</td>
+            <td class="final-month-cell" style="font-size:14px;">${calc.after_ikmal || '-'}</td>
+          </tr>
+        `;
+      });
+
+      gbContainer.innerHTML = `
+        <table class="iraqi-table" style="min-width: 950px;">
+          <thead>
+            <tr>
+              <th>ت</th>
+              <th>اسم الطالب الثلاثي</th>
+              <th>معدل الفصل الأول</th>
+              <th>درجة نصف السنة</th>
+              <th>ف2 - الشهر الأول</th>
+              <th>ف2 - الشهر الثاني</th>
+              <th>معدل الفصل الثاني</th>
+              <th>درجة السعي السنوي</th>
+              <th>الامتحان النهائي (د1)</th>
+              <th>الدرجة النهائية</th>
+              <th>درجة الإكمال (د2)</th>
+              <th>الدرجة بعد الإكمال</th>
+            </tr>
+          </thead>
+          <tbody>${rows || '<tr><td colspan="12">لا يوجد طلاب في النطاق المحدد</td></tr>'}</tbody>
+        </table>
+      `;
+    }
+  }
+
+  // 2. جدول النظرة العامة والسلوك
   const colHeader = document.getElementById('tf-grades-col-header');
-  if (colHeader) colHeader.innerText = viewerRole === 'admin' ? 'جميع درجات التلميذ' : `درجة مادة (${activeSubject})`;
+  if (colHeader) colHeader.innerText = viewerRole === 'admin' ? 'جميع درجات الطالب' : `درجة مادة (${activeSubject})`;
 
   const resultsTbody = document.getElementById('tf-results-tbody');
   resultsTbody.innerHTML = '';
@@ -1265,7 +1445,7 @@ function renderTeacherField() {
     resultsTbody.innerHTML += `
       <tr>
         <td><img src="${avatar}" style="width:40px; height:40px; border-radius:50%; object-fit:cover;"></td>
-        <td><span class="clickable-name" onclick="editStudentById(${st.id})" title="اضغط للانتقال إلى سجل التلميذ وصورته">${st.full_name}</span></td>
+        <td><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
         <td>${st.stage}</td>
         <td>${st.section}</td>
         <td class="grade-col">${gradesDisplay}</td>
@@ -1278,37 +1458,7 @@ function renderTeacherField() {
     `;
   });
 
-  const detTbody = document.getElementById('tf-detailed-grades-tbody');
-  if (detTbody) {
-    detTbody.innerHTML = '';
-    resultStudents.forEach(st => {
-      const d = (st.detailed_grades && st.detailed_grades[activeSubject])
-        ? st.detailed_grades[activeSubject]
-        : { daily: '', weekly: '', monthly: '', midyear: '', saee: '', final: '' };
-
-      const saeeVal = Number(d.saee) || 0;
-      const finalVal = Number(d.final) || 0;
-      const totalSum = saeeVal + finalVal;
-      const finalAvg = finalVal > 0 ? Math.round(totalSum / 2) : saeeVal;
-      const evalBadge = (saeeVal > 0 || finalVal > 0) ? getGradeBadgeFromScore(finalAvg) : '-';
-
-      detTbody.innerHTML += `
-        <tr>
-          <td><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
-          <td>${st.stage} - ${st.section}</td>
-          <td class="grade-col"><input type="number" min="0" max="100" value="${d.daily}" style="width:55px; text-align:center;" onchange="updateDetailedGrade(${st.id}, '${activeSubject}', 'daily', this.value)"></td>
-          <td class="grade-col"><input type="number" min="0" max="100" value="${d.weekly}" style="width:55px; text-align:center;" onchange="updateDetailedGrade(${st.id}, '${activeSubject}', 'weekly', this.value)"></td>
-          <td class="grade-col"><input type="number" min="0" max="100" value="${d.monthly}" style="width:55px; text-align:center;" onchange="updateDetailedGrade(${st.id}, '${activeSubject}', 'monthly', this.value)"></td>
-          <td class="grade-col"><input type="number" min="0" max="100" value="${d.midyear}" style="width:55px; text-align:center;" onchange="updateDetailedGrade(${st.id}, '${activeSubject}', 'midyear', this.value)"></td>
-          <td class="grade-col"><input type="number" min="0" max="100" value="${d.saee}" style="width:60px; text-align:center; background:#eff6ff; font-weight:bold;" onchange="updateDetailedGrade(${st.id}, '${activeSubject}', 'saee', this.value)"></td>
-          <td class="grade-col"><input type="number" min="0" max="100" value="${d.final}" style="width:60px; text-align:center;" onchange="updateDetailedGrade(${st.id}, '${activeSubject}', 'final', this.value)"></td>
-          <td class="grade-col"><strong>${totalSum}</strong> <small style="color:#64748b;">(النهائية: ${finalAvg})</small></td>
-          <td class="grade-col">${evalBadge}</td>
-        </tr>
-      `;
-    });
-  }
-
+  // 3. سجل الحضور اليومي
   const attTbody = document.getElementById('tf-attendance-tbody');
   if (attTbody) {
     attTbody.innerHTML = '';
@@ -1330,7 +1480,7 @@ function renderTeacherField() {
             </select>
           </td>
           <td>
-            <input type="text" value="${logEntry.note || ''}" placeholder="ملاحظة للتلميذ في هذا اليوم..." style="width: 100%;" onchange="updateDailyAttendanceRecord(${st.id}, '${selectedDate}', null, this.value)">
+            <input type="text" value="${logEntry.note || ''}" placeholder="ملاحظة للطالب في هذا اليوم..." style="width: 100%;" onchange="updateDailyAttendanceRecord(${st.id}, '${selectedDate}', null, this.value)">
           </td>
         </tr>
       `;
@@ -1339,7 +1489,210 @@ function renderTeacherField() {
 }
 
 // ========================================================
-// 9. التصدير (PDF / Word / Excel) والطباعة بالخصوصية
+// 9. تبويب النتائج + بطاقة الدرجات النهائية الرسمية للطباعة
+// ========================================================
+function renderResultsTab() {
+  const nameFilter = document.getElementById('res-search-name') ? document.getElementById('res-search-name').value.trim() : '';
+  const stageFilter = document.getElementById('res-stage-filter') ? document.getElementById('res-stage-filter').value : 'all';
+  const sectionFilter = document.getElementById('res-section-filter') ? document.getElementById('res-section-filter').value : 'all';
+  const statusFilter = document.getElementById('res-status-filter') ? document.getElementById('res-status-filter').value : 'all';
+
+  const tbody = document.getElementById('final-results-tbody');
+  const summaryBox = document.getElementById('results-summary-content');
+  if (!tbody || !summaryBox) return;
+
+  let passedCount = 0;
+  let ikmalCount = 0;
+  let failedCount = 0;
+  let ungradedCount = 0;
+
+  const filtered = allStudents.filter(st => {
+    const matchName = !nameFilter || st.full_name.includes(nameFilter) || (st.reg_number || '').includes(nameFilter);
+    const matchStage = stageFilter === 'all' || st.stage === stageFilter;
+    const matchSec = sectionFilter === 'all' || st.section === sectionFilter;
+    if (!matchName || !matchStage || !matchSec) return false;
+
+    const res = getStudentOverallResult(st);
+    if (res.statusText === 'ناجح') passedCount++;
+    else if (res.statusText.startsWith('مكمل')) ikmalCount++;
+    else if (res.statusText.startsWith('راسب')) failedCount++;
+    else ungradedCount++;
+
+    if (statusFilter === 'ناجح') return res.statusText === 'ناجح';
+    if (statusFilter === 'مكمل') return res.statusText.startsWith('مكمل');
+    if (statusFilter === 'راسب') return res.statusText.startsWith('راسب');
+    return true;
+  });
+
+  const totalEvaluated = passedCount + ikmalCount + failedCount;
+  const passRate = totalEvaluated > 0 ? ((passedCount / totalEvaluated) * 100).toFixed(1) : 0;
+
+  summaryBox.innerHTML = `
+    <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1;">
+      <span>إجمالي الطلاب في النطاق:</span><strong>${filtered.length} طالب</strong>
+    </div>
+    <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1; color:#16a34a;">
+      <span>✅ عدد الناجحين:</span><strong>${passedCount} طالب</strong>
+    </div>
+    <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1; color:#d97706;">
+      <span>⚠️ عدد المكملين:</span><strong>${ikmalCount} طالب</strong>
+    </div>
+    <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #cbd5e1; color:#dc2626;">
+      <span>❌ عدد الراسبين:</span><strong>${failedCount} طالب</strong>
+    </div>
+    <div style="display:flex; justify-content:space-between; padding:6px 0; font-size:15px; color:#1e3a8a;">
+      <span>📈 نسبة النجاح العامة:</span><strong>${passRate}%</strong>
+    </div>
+  `;
+
+  tbody.innerHTML = '';
+  filtered.forEach(st => {
+    const res = getStudentOverallResult(st);
+    tbody.innerHTML += `
+      <tr>
+        <td><strong>${st.reg_number || '-'}</strong></td>
+        <td><strong>${st.full_name}</strong></td>
+        <td>${st.stage} - شعبة (${st.section})</td>
+        <td class="grade-col"><strong>${res.total}</strong></td>
+        <td class="grade-col"><strong>${res.avg}%</strong></td>
+        <td><span style="color:${res.badgeColor}; font-weight:bold;">${res.statusText}</span></td>
+        <td class="no-print">
+          <button type="button" class="btn btn-primary" onclick="openOfficialReportCard(${st.id})">🪪 عرض وطباعة البطاقة الرسمية</button>
+        </td>
+      </tr>
+    `;
+  });
+}
+
+function openOfficialReportCard(studentId) {
+  const st = allStudents.find(s => s.id == studentId);
+  if (!st) return;
+
+  const schoolName = (document.getElementById('school-name-display').innerText || '').replace('🏫 ', '').trim();
+  const principalName = localStorage.getItem('principal_name') || 'مدير المدرسة';
+  const currentYear = new Date().getFullYear();
+
+  // تجميع كافة المواد الدراسية الخاصة بصف الطالب + المواد المرصودة له
+  const stageSubjectNames = allSubjects.filter(s => s.stage_name === st.stage).map(s => s.subject_name);
+  const recordedSubjectNames = Object.keys(st.detailed_grades || {});
+  const gradeSubjectNames = Object.keys(st.grades || {});
+  const allDisplaySubjects = Array.from(new Set([...stageSubjectNames, ...recordedSubjectNames, ...gradeSubjectNames]));
+
+  if (allDisplaySubjects.length === 0) {
+    allDisplaySubjects.push('التربية الإسلامية', 'اللغة العربية', 'اللغة الإنكليزية', 'الاجتماعيات', 'الرياضيات', 'الأحياء', 'الكيمياء', 'الفيزياء', 'الحاسوب');
+  }
+
+  let rowsHtml = '';
+  let grandTotal = 0;
+  let failedD1 = [];
+  let failedD2 = [];
+
+  allDisplaySubjects.forEach(subName => {
+    const rec = (st.detailed_grades && st.detailed_grades[subName]) ? st.detailed_grades[subName] : {};
+    const calc = computeIraqiSubjectRecord(rec);
+    const fallbackGrade = (st.grades && st.grades[subName] !== undefined) ? Number(st.grades[subName]) : 0;
+
+    const finalD1 = calc.final_grade || fallbackGrade;
+    const afterIkmal = calc.after_ikmal || '';
+    const effective = afterIkmal ? Number(afterIkmal) : finalD1;
+
+    if (effective > 0) grandTotal += effective;
+    if (finalD1 > 0 && finalD1 < 50) failedD1.push(subName);
+    if (effective > 0 && effective < 50) failedD2.push(subName);
+
+    rowsHtml += `
+      <tr>
+        <td style="font-weight:bold; background:#fef9c3;">${subName}</td>
+        <td>${calc.term1_avg || '-'}</td>
+        <td>${calc.midyear || '-'}</td>
+        <td>${calc.term2_avg || '-'}</td>
+        <td style="font-weight:bold;">${calc.saee || '-'}</td>
+        <td>${calc.final_exam || '-'}</td>
+        <td style="font-weight:bold; color:#1d4ed8;">${finalD1 || '-'}</td>
+        <td>${calc.ikmal_exam || '-'}</td>
+        <td style="font-weight:bold; color:#15803d;">${afterIkmal || '-'}</td>
+      </tr>
+    `;
+  });
+
+  const d1ResultText = failedD1.length === 0 ? 'ناجح' : (failedD1.length <= 2 ? `مكمل بـ (${failedD1.join('، ')})` : 'راسب');
+  const d2ResultText = failedD2.length === 0 ? 'ناجح' : 'راسب';
+
+  const container = document.getElementById('official-report-card-container');
+  document.getElementById('results-list-wrapper').style.display = 'none';
+  container.style.display = 'block';
+
+  container.innerHTML = `
+    <div class="no-print" style="margin-bottom: 10px; display: flex; gap: 8px;">
+      <button type="button" class="btn btn-dark" onclick="closeOfficialReportCard()">🔙 العودة لقائمة النتائج</button>
+      <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ طباعة بطاقة الدرجات الرسمية</button>
+    </div>
+
+    <div class="iraqi-card">
+      <div style="text-align:center; background:#1e3a8a; color:white; padding:8px; border-radius:6px; margin-bottom:12px;">
+        <h2 style="margin:0;">بطاقة الدرجات النهائية للعام الدراسي (${currentYear - 1} - ${currentYear})</h2>
+      </div>
+
+      <div class="iraqi-card-header">
+        <div>
+          <p style="margin:4px 0;"><strong>اسم الطالب:</strong> ${st.full_name}</p>
+          <p style="margin:4px 0;"><strong>صفه وشعبته:</strong> ${st.stage} — شعبة (${st.section})</p>
+          <p style="margin:4px 0;"><strong>رقمه في سجل القيد العام:</strong> ${st.reg_number || 'غير مسجل'}</p>
+        </div>
+        <div style="text-align:center;">
+          <div style="font-size:28px;">🇮🇶</div>
+          <strong style="color:#1e3a8a;">وزارة التربية العراقية</strong>
+        </div>
+        <div style="text-align:left;">
+          <p style="margin:4px 0;"><strong>إدارة المدرسة:</strong></p>
+          <p style="margin:4px 0; color:#1e3a8a; font-weight:bold;">${schoolName}</p>
+        </div>
+      </div>
+
+      <table class="iraqi-table" style="width:100%;">
+        <thead>
+          <tr>
+            <th>الدروس</th>
+            <th>معدل الفصل الأول</th>
+            <th>درجة نصف السنة</th>
+            <th>معدل الفصل الثاني</th>
+            <th>درجة السعي السنوي</th>
+            <th>درجة الامتحان النهائي</th>
+            <th>الدرجة النهائية</th>
+            <th>درجة الإكمال</th>
+            <th>الدرجة النهائية بعد الإكمال</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+          <tr style="background:#fef08a; font-weight:bold;">
+            <td>المجموع الكلي</td>
+            <td colspan="8" style="font-size:16px; color:#1e3a8a;">${grandTotal}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-top:14px; border:1px solid #1e3a8a; padding:10px; border-radius:6px; background:#ffffff;">
+        <div><strong>نتيجة الدور الأول:</strong> <span style="color:#1d4ed8; font-weight:bold;">${d1ResultText}</span></div>
+        <div><strong>نتيجة الدور الثاني:</strong> <span style="color:#15803d; font-weight:bold;">${d2ResultText}</span></div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; margin-top:24px; padding-top:10px; font-weight:bold;">
+        <span>توقيع ولي الأمر (ف1): ...................</span>
+        <span>توقيع ولي الأمر (نصف السنة): ...................</span>
+        <span>مدير المدرسة: ${principalName}</span>
+      </div>
+    </div>
+  `;
+}
+
+function closeOfficialReportCard() {
+  document.getElementById('official-report-card-container').style.display = 'none';
+  document.getElementById('results-list-wrapper').style.display = 'block';
+}
+
+// ========================================================
+// 10. التصدير (PDF / Word / Excel) والطباعة بالخصوصية
 // ========================================================
 function getActiveTableElement() {
   if (currentActiveTab === 'students-tab') return document.getElementById('students-table');
@@ -1350,7 +1703,12 @@ function getActiveTableElement() {
   }
   if (currentActiveTab === 'teacher-field-tab') {
     const visibleTf = Array.from(document.querySelectorAll('.tf-subview')).find(el => el.style.display !== 'none');
-    return visibleTf ? visibleTf.querySelector('table') : document.getElementById('tf-results-table');
+    return visibleTf ? visibleTf.querySelector('table') : document.getElementById('tf-gradebook-container');
+  }
+  if (currentActiveTab === 'results-tab') {
+    const cardContainer = document.getElementById('official-report-card-container');
+    if (cardContainer && cardContainer.style.display !== 'none') return cardContainer;
+    return document.getElementById('final-results-table');
   }
   return document.getElementById('teachers-cards-container');
 }
