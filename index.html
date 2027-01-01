@@ -15,15 +15,15 @@
           <h1 id="school-name-display">🏫 منظومة إدارة المدرسة الذكية</h1>
           <button type="button" class="btn btn-warning" style="padding: 3px 10px; font-size: 12px;" onclick="editSchoolName()">✏️ تعديل اسم المدرسة</button>
         </div>
-        <span id="school-details-display">الإدارة المدرسية • البطاقة المدرسية • إدارة الشعب والمراحل • الكادر التدريسي • المواد الدراسية • حقل المدرس</span>
+        <span id="school-details-display">البطاقة المدرسية للطالب • الملاك والمدرسين • إدارة الشعب والمراحل • المواد الدراسية • حقل المدرس</span>
       </div>
     </div>
 
     <nav class="nav-tabs">
-      <button type="button" class="nav-btn active" onclick="switchTab('students-tab', this)">1. البطاقة المدرسية (الطلاب)</button>
-      <button type="button" class="nav-btn" onclick="switchTab('sections-tab', this)">2. إدارة الشعب والمراحل</button>
-      <button type="button" class="nav-btn" onclick="switchTab('teachers-tab', this)">3. المدرسين والملاك</button>
-      <button type="button" class="nav-btn" onclick="switchTab('subjects-tab', this)">4. المواد الدراسية والدرجات</button>
+      <button type="button" class="nav-btn active" onclick="switchTab('students-tab', this)">1. البطاقة المدرسية للطالب</button>
+      <button type="button" class="nav-btn" onclick="switchTab('teachers-tab', this)">2. الملاك والمدرسين</button>
+      <button type="button" class="nav-btn" onclick="switchTab('sections-tab', this)">3. إدارة الشعب والمراحل</button>
+      <button type="button" class="nav-btn" onclick="switchTab('subjects-tab', this)">4. المواد الدراسية</button>
       <button type="button" class="nav-btn" onclick="switchTab('teacher-field-tab', this)">5. حقل المدرس</button>
     </nav>
   </header>
@@ -46,7 +46,7 @@
         </div>
       </div>
 
-      <!-- [أ] أوامر نافذة البطاقة المدرسية -->
+      <!-- [1] أوامر نافذة البطاقة المدرسية للطالب -->
       <div id="right-students-tab" class="tab-section active">
         <div class="card-box">
           <h3 style="margin-bottom: 10px;">🔍 بحث وحذف قيد طالب</h3>
@@ -57,7 +57,7 @@
         </div>
 
         <div class="card-box">
-          <h3 style="margin-bottom: 10px;">🪪 البطاقة المدرسية (إضافة / تعديل طالب)</h3>
+          <h3 style="margin-bottom: 10px;">🪪 البطاقة المدرسية للطالب (إضافة / تعديل)</h3>
           <input type="hidden" id="student-id">
           
           <div style="text-align: center; margin-bottom: 12px;">
@@ -108,9 +108,37 @@
                 <option value="د">شعبة د</option>
               </select>
             </div>
+            <div class="form-group">
+              <label>حالة الطالب:</label>
+              <select id="student-status">
+                <option value="مستمر بالدراسة">مستمر بالدراسة</option>
+                <option value="تسجيل جديد">تسجيل جديد</option>
+                <option value="منقطع">منقطع</option>
+                <option value="مفصول">مفصول</option>
+                <option value="نقل من مدرسة">نقل من مدرسة</option>
+                <option value="أخرى">أخرى</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>سلوك الطالب (تقييم المدرس):</label>
+              <select id="student-behavior">
+                <option value="لم يُقيّم بعد">لم يُقيّم بعد</option>
+                <option value="ممتاز">ممتاز</option>
+                <option value="جيد جداً">جيد جداً</option>
+                <option value="جيد">جيد</option>
+                <option value="وسط">وسط</option>
+                <option value="مقبول">مقبول</option>
+                <option value="سيء">سيء</option>
+                <option value="أخرى">أخرى</option>
+              </select>
+            </div>
             <div class="form-group full">
               <label>السكن ورقم هاتف ولي الأمر:</label>
               <input type="text" id="student-phone" placeholder="العنوان / الهاتف">
+            </div>
+            <div class="form-group full">
+              <label>ملاحظات (مثل: نقل من مدرسة أو تفاصيل أخرى):</label>
+              <input type="text" id="student-notes" placeholder="اكتب أي ملاحظات تخص الطالب...">
             </div>
           </div>
 
@@ -121,42 +149,7 @@
         </div>
       </div>
 
-      <!-- [ب] أوامر نافذة إدارة الشعب والمراحل -->
-      <div id="right-sections-tab" class="tab-section">
-        <div class="card-box">
-          <h3>📊 الجرد الفردي وجرد الشعب والمراحل</h3>
-          <div class="form-group" style="margin-top: 10px;">
-            <label>جرد فردي (بحث بالاسم):</label>
-            <input type="text" id="audit-student-name" placeholder="اكتب اسم الطالب..." onkeyup="renderAuditTable()">
-          </div>
-          <div class="form-grid" style="margin-top: 10px;">
-            <div class="form-group">
-              <label>تصفية حسب المرحلة:</label>
-              <select id="audit-stage-filter" onchange="renderAuditTable()">
-                <option value="all">كل المراحل</option>
-                <option value="الأول">الأول</option>
-                <option value="الثاني">الثاني</option>
-                <option value="الثالث">الثالث</option>
-                <option value="الرابع">الرابع</option>
-                <option value="الخامس">الخامس</option>
-                <option value="السادس">السادس</option>
-              </select>
-            </div>
-            <div class="form-group">
-              <label>تصفية حسب الشعبة:</label>
-              <select id="audit-section-filter" onchange="renderAuditTable()">
-                <option value="all">كل الشعب</option>
-                <option value="أ">شعبة أ</option>
-                <option value="ب">شعبة ب</option>
-                <option value="ج">شعبة ج</option>
-                <option value="د">شعبة د</option>
-              </select>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- [ج] أوامر نافذة المدرسين والملاك -->
+      <!-- [2] أوامر نافذة الملاك والمدرسين -->
       <div id="right-teachers-tab" class="tab-section">
         <div class="card-box">
           <h3>🔍 بحث وحذف قيد أستاذ</h3>
@@ -213,6 +206,11 @@
 
             <div class="form-group full">
               <label style="font-weight: bold;">المراحل والشعب (اختر مرحلة لتظهر الشعب):</label>
+              <div style="background: #e0f2fe; padding: 6px 10px; border-radius: 6px; border: 1px solid #7dd3fc; margin-bottom: 6px;">
+                <label style="font-weight: bold; color: #0369a1; cursor: pointer;">
+                  <input type="checkbox" id="select-all-stages" onchange="toggleAllStages(this)"> تحديد جميع المراحل
+                </label>
+              </div>
               <div id="stages-checkboxes" style="display: flex; flex-wrap: wrap; gap: 8px; background: #f8fafc; padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1;">
                 <label><input type="checkbox" class="stage-cb" value="الأول" onchange="toggleSections()"> الأول</label>
                 <label><input type="checkbox" class="stage-cb" value="الثاني" onchange="toggleSections()"> الثاني</label>
@@ -222,12 +220,17 @@
                 <label><input type="checkbox" class="stage-cb" value="السادس" onchange="toggleSections()"> السادس</label>
               </div>
               <div id="sections-container" style="display: none; margin-top: 8px; background: #eff6ff; padding: 8px; border-radius: 6px; border: 1px solid #93c5fd;">
-                <span style="font-size: 12px; font-weight: bold; color: #1d4ed8; display: block; margin-bottom: 4px;">حدد الشعب:</span>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                  <span style="font-size: 12px; font-weight: bold; color: #1d4ed8;">حدد الشعب:</span>
+                  <label style="font-size: 12px; font-weight: bold; color: #1d4ed8; cursor: pointer;">
+                    <input type="checkbox" id="select-all-sections" onchange="toggleAllSections(this)"> جميع الشعب
+                  </label>
+                </div>
                 <div style="display: flex; gap: 12px;">
-                  <label><input type="checkbox" class="section-cb" value="أ"> شعبة أ</label>
-                  <label><input type="checkbox" class="section-cb" value="ب"> شعبة ب</label>
-                  <label><input type="checkbox" class="section-cb" value="ج"> شعبة ج</label>
-                  <label><input type="checkbox" class="section-cb" value="د"> شعبة د</label>
+                  <label><input type="checkbox" class="section-cb" value="أ" onchange="syncAllSectionsCheckbox()"> شعبة أ</label>
+                  <label><input type="checkbox" class="section-cb" value="ب" onchange="syncAllSectionsCheckbox()"> شعبة ب</label>
+                  <label><input type="checkbox" class="section-cb" value="ج" onchange="syncAllSectionsCheckbox()"> شعبة ج</label>
+                  <label><input type="checkbox" class="section-cb" value="د" onchange="syncAllSectionsCheckbox()"> شعبة د</label>
                 </div>
               </div>
             </div>
@@ -240,7 +243,43 @@
         </div>
       </div>
 
-      <!-- [د] أوامر نافذة المواد الدراسية والدرجات -->
+      <!-- [3] أوامر نافذة إدارة الشعب والمراحل -->
+      <div id="right-sections-tab" class="tab-section">
+        <div class="card-box">
+          <h3>📊 الجرد الفردي وجرد الشعب والمراحل</h3>
+          <div class="form-group" style="margin-top: 10px;">
+            <label>جرد فردي (بحث بالاسم):</label>
+            <input type="text" id="audit-student-name" placeholder="اكتب اسم الطالب..." onkeyup="renderAuditTable()">
+          </div>
+          <div class="form-grid" style="margin-top: 10px;">
+            <div class="form-group">
+              <label>تصفية حسب المرحلة:</label>
+              <select id="audit-stage-filter" onchange="renderAuditTable()">
+                <option value="all">كل المراحل</option>
+                <option value="الأول">الأول</option>
+                <option value="الثاني">الثاني</option>
+                <option value="الثالث">الثالث</option>
+                <option value="الرابع">الرابع</option>
+                <option value="الخامس">الخامس</option>
+                <option value="السادس">السادس</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>تصفية حسب الشعبة:</label>
+              <select id="audit-section-filter" onchange="renderAuditTable()">
+                <option value="all">كل الشعب</option>
+                <option value="أ">شعبة أ</option>
+                <option value="ب">شعبة ب</option>
+                <option value="ج">شعبة ج</option>
+                <option value="د">شعبة د</option>
+              </select>
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary" style="width: 100%; margin-top: 12px; justify-content: center;" onclick="resetStudentForm(); switchTab('students-tab', document.querySelectorAll('.nav-btn')[0]);">➕ إضافة طالب جديد</button>
+        </div>
+      </div>
+
+      <!-- [4] أوامر نافذة المواد الدراسية -->
       <div id="right-subjects-tab" class="tab-section">
         <div id="admin-subject-manager" class="card-box">
           <h3>📚 إضافة مادة دراسية جديدة وربطها بأستاذ</h3>
@@ -301,7 +340,7 @@
         </div>
       </div>
 
-      <!-- [هـ] أوامر نافذة حقل المدرس الجديدة -->
+      <!-- [5] أوامر نافذة حقل المدرس -->
       <div id="right-teacher-field-tab" class="tab-section">
         <div class="card-box">
           <h3>👨‍🏫 حقل المدرس — تحديد النطاق والصلاحية</h3>
@@ -375,7 +414,7 @@
         </div>
       </div>
 
-      <!-- [أ] جدول البطاقة المدرسية (الطلاب) -->
+      <!-- [1] جدول البطاقة المدرسية للطالب -->
       <div id="left-students-tab" class="tab-section active">
         <div class="table-wrapper" id="printable-students">
           <table id="students-table">
@@ -383,11 +422,12 @@
               <tr>
                 <th>الصورة</th>
                 <th>اسم الطالب (اضغط للفتح)</th>
-                <th>الجنس</th>
-                <th>المرحلة</th>
-                <th>الشعبة</th>
-                <th>الحضور اليومي</th>
-                <th class="grade-col">المعدل / الدرجات</th>
+                <th>المرحلة / الشعبة</th>
+                <th>حالة الطالب</th>
+                <th>سلوك الطالب</th>
+                <th>الحضور</th>
+                <th class="grade-col">الدرجات</th>
+                <th>ملاحظات</th>
                 <th class="no-print">إجراءات</th>
               </tr>
             </thead>
@@ -396,18 +436,25 @@
         </div>
       </div>
 
-      <!-- [ب] شاشة إدارة الشعب والمراحل -->
+      <!-- [2] شاشة الملاك والمدرسين -->
+      <div id="left-teachers-tab" class="tab-section">
+        <div id="teachers-cards-container" class="teachers-grid"></div>
+      </div>
+
+      <!-- [3] شاشة إدارة الشعب والمراحل -->
       <div id="left-sections-tab" class="tab-section">
         <div id="sections-stats-bar" class="stats-bar"></div>
         <div class="table-wrapper" id="printable-sections">
           <table id="audit-table">
             <thead>
               <tr>
-                <th>اسم الطالب (اضغط لفتح القيد)</th>
-                <th>المرحلة</th>
-                <th>الشعبة</th>
-                <th>سجل الحضور اليومي</th>
-                <th class="grade-col">تفاصيل الدرجات</th>
+                <th>اسم الطالب (اضغط للتفاصيل / التعديل)</th>
+                <th>المرحلة / الشعبة</th>
+                <th class="grade-col">الدرجات لكل المواد</th>
+                <th class="grade-col">التقدير العام</th>
+                <th>حالة وسلوك الطالب</th>
+                <th>الملاحظات</th>
+                <th class="no-print">إجراءات</th>
               </tr>
             </thead>
             <tbody id="audit-tbody"></tbody>
@@ -415,12 +462,7 @@
         </div>
       </div>
 
-      <!-- [ج] شاشة المدرسين والملاك -->
-      <div id="left-teachers-tab" class="tab-section">
-        <div id="teachers-cards-container" class="teachers-grid"></div>
-      </div>
-
-      <!-- [د] شاشة المواد الدراسية والدرجات -->
+      <!-- [4] شاشة المواد الدراسية -->
       <div id="left-subjects-tab" class="tab-section">
         <div class="table-wrapper" id="printable-subjects">
           <table id="grades-table">
@@ -438,7 +480,7 @@
         </div>
       </div>
 
-      <!-- [هـ] شاشة نتائج حقل المدرس -->
+      <!-- [5] شاشة نتائج حقل المدرس -->
       <div id="left-teacher-field-tab" class="tab-section">
         <div id="tf-header-info" class="stats-bar" style="justify-content: space-between; align-items: center;"></div>
         <div class="table-wrapper" id="printable-teacher-field">
@@ -450,6 +492,7 @@
                 <th>المرحلة</th>
                 <th>الشعبة</th>
                 <th class="grade-col" id="tf-grades-col-header">الدرجات</th>
+                <th>سلوك الطالب (تقييم المدرس)</th>
               </tr>
             </thead>
             <tbody id="tf-results-tbody"></tbody>
@@ -460,7 +503,7 @@
     </main>
   </div>
 
-  <!-- تحميل المكتبات الخارجية بروابطها الصحيحة ثم ملف app.js -->
+  <!-- تحميل المكتبات الخارجية ثم ملف app.js -->
   <script src="https://jsdelivr.net"></script>
   <script src="https://cloudflare.com"></script>
   <script src="https://cloudflare.com"></script>
