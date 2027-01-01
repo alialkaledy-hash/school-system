@@ -5,7 +5,28 @@
   <title>منظومة إدارة المدرسة الذكية — وزارة التربية العراقية</title>
   <link rel="stylesheet" href="style.css">
   <style>
-    /* تنسيقات إضافية لسجل المدرس وبطاقة الدرجات العراقية الرسمية */
+    /* فاصل السحب المرن بين الشاشتين */
+    .resizer-bar {
+      width: 8px;
+      background: #cbd5e1;
+      cursor: col-resize;
+      transition: background 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+    }
+    .resizer-bar:hover, .resizer-bar.active {
+      background: #2563eb;
+    }
+    .resizer-bar::after {
+      content: "⋮";
+      color: #475569;
+      font-weight: bold;
+      font-size: 16px;
+    }
+
+    /* تنسيقات بطاقة الدرجات وسجل المدرس العراقي */
     .iraqi-card {
       background: #fffbeb;
       border: 3px double #1e3a8a;
@@ -27,35 +48,43 @@
       color: #1e3a8a !important;
       border: 1px solid #1e3a8a !important;
       text-align: center;
-      font-size: 13px;
+      font-size: 12px;
+      padding: 5px 4px;
     }
     .iraqi-table td {
       border: 1px solid #94a3b8 !important;
       text-align: center;
-      padding: 6px;
+      padding: 5px 4px;
     }
     .grade-mini-input {
-      width: 46px !important;
-      padding: 3px !important;
+      width: 44px !important;
+      padding: 3px 2px !important;
       text-align: center;
       font-size: 12px !important;
       border: 1px solid #cbd5e1;
       border-radius: 4px;
     }
+    .grade-mini-input:focus {
+      outline: 2px solid #2563eb;
+      background: #eff6ff;
+      font-weight: bold;
+    }
     .calc-cell {
       background: #eff6ff;
       font-weight: bold;
       color: #1d4ed8;
+      font-size: 13px;
     }
     .final-month-cell {
       background: #dcfce7;
       font-weight: bold;
       color: #15803d;
+      font-size: 13px;
     }
     @media print {
-      .no-print, .main-header, .right-panel { display: none !important; }
+      .no-print, .main-header, .right-panel, .resizer-bar { display: none !important; }
       .workspace { display: block !important; }
-      .left-panel { width: 100% !important; padding: 0 !important; }
+      .left-panel { width: 100% !important; max-width: 100% !important; padding: 0 !important; }
     }
   </style>
 </head>
@@ -63,14 +92,21 @@
 
   <!-- ================= 1. الهيدر العلوي الثابت ================= -->
   <header class="main-header">
-    <div class="header-top">
+    <div class="header-top" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
       <div class="school-title">
-        <div style="display: flex; align-items: center; gap: 10px;">
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
           <h1 id="school-name-display">🏫 منظومة إدارة المدرسة الذكية</h1>
           <button type="button" class="btn btn-warning" style="padding: 3px 10px; font-size: 12px;" onclick="editSchoolName()">✏️ تعديل اسم المدرسة</button>
           <button type="button" class="btn btn-blue" style="padding: 3px 10px; font-size: 12px;" onclick="editPrincipalName()">👤 اسم المدير</button>
         </div>
         <span id="school-details-display">البطاقة المدرسية • الملاك والمدرسين • الشعب والمراحل • المواد والجدول الأسبوعي • حقل المدرس • النتائج</span>
+      </div>
+
+      <!-- أزرار التحكم بحجم الشاشتين -->
+      <div class="no-print" style="display: flex; gap: 6px; background: rgba(255,255,255,0.12); padding: 5px 8px; border-radius: 8px;">
+        <button type="button" class="btn btn-dark" style="padding: 4px 10px; font-size: 12px;" onclick="setLayoutMode('split')" title="تقسيم متوازن للشاشة">◧ نصف شاشة</button>
+        <button type="button" class="btn btn-primary" style="padding: 4px 10px; font-size: 12px;" onclick="setLayoutMode('full-left')" title="تكبير شاشة الجداول والنتائج بالكامل">⬜ تكبير النتائج</button>
+        <button type="button" class="btn btn-blue" style="padding: 4px 10px; font-size: 12px;" onclick="setLayoutMode('full-right')" title="تكبير شاشة الإدخال بالكامل">⬛ تكبير الإدخال</button>
       </div>
     </div>
 
@@ -88,10 +124,10 @@
   <div id="db-status-bar" style="background: #fef3c7; color: #92400e; padding: 6px 20px; font-size: 13px; text-align: center; border-bottom: 1px solid #f59e0b; display: none;"></div>
 
   <!-- ================= 2. مساحة العمل المقسمة ================= -->
-  <div class="workspace">
+  <div class="workspace" id="main-workspace">
 
     <!-- ########## القسم الأيمن: الإدخال والأوامر ########## -->
-    <aside class="right-panel">
+    <aside class="right-panel" id="right-panel-box">
 
       <!-- [1] أوامر نافذة البطاقة المدرسية للطالب -->
       <div id="right-students-tab" class="tab-section active">
@@ -441,11 +477,13 @@
             <div class="form-group full">
               <label>الفصل الدراسي في سجل الدرجات:</label>
               <select id="tf-term-selector" onchange="renderTeacherField()">
-                <option value="term1">الفصل الأول (الشهر الأول + الشهر الثاني + نصف السنة)</option>
-                <option value="term2">الفصل الثاني + السعي السنوي + الامتحان النهائي والإكمال</option>
+                <option value="term1">الفصل الأول (ما قبل نصف السنة + نصف السنة)</option>
+                <option value="term2">الفصل الثاني (ما بعد نصف السنة — الشهر الأول والثاني)</option>
+                <option value="final_summary">خلاصة السعي السنوي + آخر السنة + الإكمال والمجموع</option>
               </select>
             </div>
           </div>
+          <button type="button" class="btn btn-warning" style="width: 100%; margin-top: 10px; justify-content: center;" onclick="customizeSubjectRubric()">⚙️ تخصيص مفردات ودرجات النشاط (المجموع 100)</button>
         </div>
 
         <div class="card-box">
@@ -520,7 +558,6 @@
           </div>
         </div>
 
-        <!-- ملخص إحصائي للنتائج -->
         <div class="card-box" id="results-summary-box" style="background: #f8fafc; border: 2px solid #93c5fd;">
           <h3 style="color: #1e3a8a; margin-bottom: 10px;">📊 ملخص إحصائيات النجاح والإكمال</h3>
           <div id="results-summary-content"></div>
@@ -529,18 +566,23 @@
 
     </aside>
 
-    <!-- ########## القسم الأيسر: الجداول والنتائج والتصدير ########## -->
-    <main class="left-panel">
+    <!-- مقبض السحب لتغيير عرض اللوحتين -->
+    <div class="resizer-bar no-print" id="panel-resizer" title="اسحب يميناً أو يساراً لتغيير عرض الشاشتين"></div>
 
-      <div class="card-box no-print" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
-        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-          <button type="button" class="btn btn-danger" onclick="exportCurrentTable('pdf')">📄 ترحيل PDF</button>
-          <button type="button" class="btn btn-blue" onclick="exportCurrentTable('word')">📝 ترحيل Word</button>
-          <button type="button" class="btn btn-primary" onclick="exportCurrentTable('excel')">📊 ترحيل Excel</button>
+    <!-- ########## القسم الأيسر: الجداول والنتائج والتصدير ########## -->
+    <main class="left-panel" id="left-panel-box">
+
+      <!-- شريط الترحيل والطباعة الذكي الخاص بالنتائج المعروضة في التبويب الحالي -->
+      <div class="card-box no-print" id="contextual-export-bar" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; background: #f8fafc;">
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <span id="export-context-title" style="font-weight: bold; color: #1e3a8a; font-size: 13px;">📄 تصدير وطباعة: قائمة الطلاب</span>
+          <button type="button" class="btn btn-danger" onclick="exportCurrentTable('pdf')">📄 PDF</button>
+          <button type="button" class="btn btn-blue" onclick="exportCurrentTable('word')">📝 Word</button>
+          <button type="button" class="btn btn-primary" onclick="exportCurrentTable('excel')">📊 Excel</button>
         </div>
         <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-          <button type="button" class="btn btn-dark" onclick="printTable(true)">🖨️ طباعة مع الدرجات</button>
-          <button type="button" class="btn btn-warning" onclick="printTable(false)">🔒 طباعة بدون درجات (للخصوصية)</button>
+          <button type="button" class="btn btn-dark" id="btn-print-normal" onclick="printTable(true)">🖨️ طباعة النتائج المعروضة</button>
+          <button type="button" class="btn btn-warning" id="btn-print-no-grades" onclick="printTable(false)">🔒 طباعة بدون درجات (للخصوصية)</button>
         </div>
       </div>
 
@@ -657,7 +699,7 @@
 
         <div id="tf-header-info" class="stats-bar" style="justify-content: space-between; align-items: center;"></div>
 
-        <!-- أ. سجل الدرجات الرسمي للمدرس (مطابق لنموذج وزارة التربية العراقية) -->
+        <!-- أ. سجل الدرجات الرسمي للمدرس -->
         <div id="tf-subview-grades-book" class="tf-subview">
           <div class="table-wrapper" id="tf-gradebook-container"></div>
         </div>
@@ -719,7 +761,6 @@
           </table>
         </div>
 
-        <!-- عرض بطاقة الدرجات الرسمية للطالب المختار -->
         <div id="official-report-card-container" style="display: none;"></div>
       </div>
 
