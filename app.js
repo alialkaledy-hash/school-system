@@ -1,8 +1,8 @@
 // ========================================================
 // 1. إعدادات الاتصال وحالة الجلسة والصلاحيات
 // ========================================================
-const SUPABASE_URL = 'https://supabase.co';
-const SUPABASE_KEY = 'ضع_مفتاح_ANON_KEY_هنا';
+const SUPABASE_URL = 'https://mjaqbngehvxmvidqjawu.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1qYXFibmdlaHZ4bXZsZHFqYXd1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc2ODMxNDYsImV4cCI6MjExMzI1OTE0Nn0.jURW6EFaStXxs5F8gUtNAs6-XA_NuSWmllTrSshhQ4M';
 const STUDENTS_TABLE = 'students';
 const TEACHERS_TABLE = 'teachers';
 const SUBJECTS_TABLE = 'subjects';
