@@ -1,364 +1,168 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <title>منظومة إدارة المدرسة الذكية — وزارة التربية العراقية</title>
-  <link rel="stylesheet" href="style.css">
-  <style>
-    /* بوابة تسجيل الدخول الغنية بصرياً والمعزولة لكل فئة */
-    .portal-shell {
-      position: fixed;
-      inset: 0;
-      background: #0f172a;
-      z-index: 9999;
-      display: flex;
-      overflow-y: auto;
-    }
-    .portal-showcase {
-      flex: 1.25;
-      background: linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(30, 58, 138, 0.85)),
-                  url('https://unsplash.com') center/cover no-repeat;
-      color: #ffffff;
-      padding: 40px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      position: relative;
-    }
-    .showcase-banner {
-      background: rgba(255, 255, 255, 0.12);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      border-right: 5px solid #f59e0b;
-      border-radius: 12px;
-      padding: 18px 22px;
-      margin-top: 20px;
-    }
-    .showcase-gallery {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-      margin-top: 20px;
-    }
-    .showcase-gallery img {
-      width: 100%;
-      height: 115px;
-      object-fit: cover;
-      border-radius: 10px;
-      border: 2px solid rgba(255, 255, 255, 0.35);
-      transition: transform 0.25s;
-    }
-    .showcase-gallery img:hover {
-      transform: scale(1.04);
-      border-color: #f59e0b;
-    }
-    .portal-auth-side {
-      flex: 0.85;
-      background: #f8fafc;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 30px;
-      min-width: 380px;
-    }
-    .login-card {
-      background: #ffffff;
-      border-radius: 16px;
-      padding: 30px;
-      width: 100%;
-      max-width: 430px;
-      box-shadow: 0 15px 35px rgba(15, 23, 42, 0.12);
-      border-top: 6px solid #1e3a8a;
-    }
-    .role-tabs {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin: 14px 0;
-    }
-    .role-btn {
-      padding: 10px 6px;
-      border: 1px solid #cbd5e1;
-      background: #f8fafc;
-      border-radius: 8px;
-      cursor: pointer;
-      font-weight: bold;
-      font-size: 13px;
-      color: #334155;
-      transition: 0.2s;
-    }
-    .role-btn.active {
-      background: #1e3a8a;
-      color: #ffffff;
-      border-color: #1e3a8a;
-    }
-
-    @media (max-width: 860px) {
-      .portal-shell { flex-direction: column; }
-      .portal-auth-side { min-width: 100%; }
-    }
-
-    /* فاصل السحب المرن بين الشاشتين */
-    .resizer-bar {
-      width: 8px;
-      background: #cbd5e1;
-      cursor: col-resize;
-      transition: background 0.2s;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      user-select: none;
-    }
-    .resizer-bar:hover, .resizer-bar.active { background: #2563eb; }
-    .resizer-bar::after { content: "⋮"; color: #475569; font-weight: bold; font-size: 16px; }
-
-    /* تنسيقات بطاقة الدرجات وسجل المدرس العراقي */
-    .iraqi-card {
-      background: #fffbeb;
-      border: 3px double #1e3a8a;
-      border-radius: 10px;
-      padding: 20px;
-      margin-top: 12px;
-      color: #0f172a;
-    }
-    .iraqi-card-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      border-bottom: 2px solid #1e3a8a;
-      padding-bottom: 12px;
-      margin-bottom: 14px;
-    }
-    .iraqi-table th {
-      background: #fef08a !important;
-      color: #1e3a8a !important;
-      border: 1px solid #1e3a8a !important;
-      text-align: center;
-      font-size: 12px;
-      padding: 5px 4px;
-    }
-    .iraqi-table td {
-      border: 1px solid #94a3b8 !important;
-      text-align: center;
-      padding: 5px 4px;
-    }
-    .grade-mini-input {
-      width: 42px !important;
-      padding: 3px 2px !important;
-      text-align: center;
-      font-size: 12px !important;
-      border: 1px solid #cbd5e1;
-      border-radius: 4px;
-    }
-    .grade-mini-input:focus {
-      outline: 2px solid #2563eb;
-      background: #eff6ff;
-      font-weight: bold;
-    }
-    .calc-cell { background: #eff6ff; font-weight: bold; color: #1d4ed8; font-size: 13px; }
-    .final-month-cell { background: #dcfce7; font-weight: bold; color: #15803d; font-size: 13px; }
-    .lock-banner {
-      background: #fee2e2;
-      border: 1px solid #ef4444;
-      color: #991b1b;
-      padding: 8px 12px;
-      border-radius: 8px;
-      font-weight: bold;
-      font-size: 13px;
-      margin-bottom: 10px;
-    }
-    .unlock-banner {
-      background: #dcfce7;
-      border: 1px solid #22c55e;
-      color: #166534;
-      padding: 8px 12px;
-      border-radius: 8px;
-      font-weight: bold;
-      font-size: 13px;
-      margin-bottom: 10px;
-    }
-    @media print {
-      .no-print, .main-header, .right-panel, .resizer-bar, .portal-shell { display: none !important; }
-      .workspace { display: block !important; }
-      .left-panel { width: 100% !important; max-width: 100% !important; padding: 0 !important; }
-    }
-  </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام الإدارة المدرسية والدرجات العراقي</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://jsdelivr.net"></script>
+  <script src="https://cloudflare.com"></script>
+  <script src="https://cloudflare.com"></script>
 </head>
 <body>
 
-  <!-- ================= بوابة الدخول المعزولة والغنية بالصور والإعلانات ================= -->
-  <div id="login-gate-overlay" class="portal-shell">
-    <div class="portal-showcase" id="portal-showcase-bg">
-      <div>
-        <div style="display: flex; align-items: center; gap: 12px;">
-          <span style="font-size: 42px;">🇮🇶</span>
-          <div>
-            <span style="background: #f59e0b; color: #0f172a; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: bold;">وزارة التربية العراقية</span>
-            <h1 id="login-school-title" style="margin: 6px 0 0; font-size: 28px;">منظومة إدارة المدرسة الذكية</h1>
-          </div>
+  <!-- بوابات الدخول المعزولة -->
+  <div id="login-gate-overlay" class="login-overlay">
+    <div class="login-shell">
+      <div class="login-showcase">
+        <div>
+          <span class="showcase-badge" id="portal-mode-indicator">بوابة المدرسة الإلكترونية</span>
+          <h2 id="login-school-title" style="font-size: 24px; margin: 10px 0 6px 0; color: #ffffff;">مدرسة المستقبل النموذجية</h2>
+          <p style="font-size: 13px; color: #cbd5e1;">وزارة التربية العراقية — منظومة الإدارة المدرسية والنتائج المعتمدة</p>
         </div>
 
-        <div class="showcase-banner">
-          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
-            <span style="font-size: 20px;">📢</span>
-            <strong id="portal-ad-title" style="color: #fde047; font-size: 16px;">لوحة الإعلانات والتبليغات المدرسية</strong>
+        <div class="showcase-ad-box">
+          <h4 id="portal-ad-title">لوحة الإعلانات والتبليغات المدرسية</h4>
+          <p id="portal-ad-text">أهلاً بكم في البوابة الإلكترونية الرسمية للمدرسة. نرجو من طلبتنا الأعزاء الالتزام بالدوام الرسمي والمثابرة، كما نرحب بمتابعة أولياء الأمور الكرام لمستوى أبنائهم العلمي.</p>
+        </div>
+
+        <div>
+          <small style="color: #93c5fd; display: block; margin-bottom: 6px;">📸 لقطات من البيئة المدرسية والأنشطة (اضغط للتكبير والتصفح):</small>
+          <div class="showcase-gallery" id="portal-gallery-grid">
+            <img id="gallery-img-1" onclick="openGalleryLightbox(0)" style="cursor:pointer;" title="اضغط للتكبير والتصفح" src="https://unsplash.com" alt="صورة المدرسة 1">
+            <img id="gallery-img-2" onclick="openGalleryLightbox(1)" style="cursor:pointer;" title="اضغط للتكبير والتصفح" src="https://unsplash.com" alt="صورة المدرسة 2">
+            <img id="gallery-img-3" onclick="openGalleryLightbox(2)" style="cursor:pointer;" title="اضغط للتكبير والتصفح" src="https://unsplash.com" alt="صورة المدرسة 3">
           </div>
-          <p id="portal-ad-text" style="margin: 0; line-height: 1.7; font-size: 14px; color: #f1f5f9;">
-            أهلاً بكم في البوابة الإلكترونية الرسمية للمدرسة. نرجو من طلبتنا الأعزاء الالتزام بالدوام الرسمي والمثابرة، كما نرحب بمتابعة أولياء الأمور الكرام لمستوى أبنائهم العلمي.
-          </p>
         </div>
       </div>
 
-      <div>
-        <div style="font-size: 13px; color: #cbd5e1; margin-bottom: 6px; font-weight: bold;">📸 من أروقة ونشاطات مدرستنا:</div>
-        <div class="showcase-gallery" id="portal-gallery-grid">
-          <img id="gallery-img-1" src="https://unsplash.com" alt="صورة المدرسة 1">
-          <img id="gallery-img-2" src="https://unsplash.com" alt="صورة المدرسة 2">
-          <img id="gallery-img-3" src="https://unsplash.com" alt="صورة المدرسة 3">
-        </div>
-        <div style="margin-top: 14px; font-size: 12px; color: #94a3b8; display: flex; justify-content: space-between;">
-          <span>✨ التعليم الذكي نحو مستقبل مشرق</span>
-          <span id="portal-mode-indicator">بوابة الكادر المدرسي</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="portal-auth-side">
-      <div class="login-card" id="login-card-box">
+      <div class="login-box">
         <div style="text-align: center; margin-bottom: 14px;">
-          <div id="login-portal-icon" style="font-size: 38px;">🏫</div>
-          <h2 id="login-portal-heading" style="color: #1e3a8a; margin: 4px 0;">بوابة الكادر المدرسي</h2>
-          <p id="login-portal-sub" style="color: #64748b; font-size: 13px;">تسجيل دخول مدير المدرسة والهيئة التدريسية</p>
+          <div id="login-portal-icon" style="font-size: 36px; margin-bottom: 4px;">🏫</div>
+          <h2 id="login-portal-heading" style="color: #1e3a8a; font-size: 20px;">بوابة الكادر المدرسي</h2>
+          <p id="login-portal-sub" style="color: #64748b; font-size: 12.5px; margin-top: 3px;">يرجى تسجيل الدخول للمتابعة</p>
         </div>
 
-        <div class="role-tabs" id="school-staff-tabs">
-          <button type="button" class="role-btn active" onclick="selectLoginRole('teacher', this)">👨‍🏫 بوابة المدرس</button>
-          <button type="button" class="role-btn" onclick="selectLoginRole('principal', this)">👔 مدير المدرسة</button>
+        <div id="school-staff-tabs" class="role-selector-grid">
+          <button type="button" class="role-btn active" onclick="selectLoginRole('teacher', this)">👨‍🏫 دخول المدرس</button>
+          <button type="button" class="role-btn" onclick="selectLoginRole('principal', this)">👔 دخول المدير</button>
         </div>
 
-        <!-- 1. دخول المدرس -->
+        <div id="login-form-admin" class="login-role-form" style="display:none;">
+          <div class="form-group" style="margin-bottom: 10px;">
+            <label>اسم مستخدم الآدمن:</label>
+            <input type="text" id="login-admin-user" placeholder="admin" />
+          </div>
+          <div class="form-group" style="margin-bottom: 14px;">
+            <label>كلمة مرور الآدمن:</label>
+            <input type="password" id="login-admin-pass" placeholder="••••••" />
+          </div>
+          <button type="button" class="btn btn-dark" style="width: 100%; justify-content: center; padding: 10px;" onclick="performLogin('admin')">🛡️ دخول الآدمن</button>
+        </div>
+
+        <div id="login-form-principal" class="login-role-form" style="display:none;">
+          <div class="form-group" style="margin-bottom: 10px;">
+            <label>اسم مستخدم المدير:</label>
+            <input type="text" id="login-principal-user" placeholder="manager" />
+          </div>
+          <div class="form-group" style="margin-bottom: 14px;">
+            <label>كلمة مرور المدير:</label>
+            <input type="password" id="login-principal-pass" placeholder="••••••" />
+          </div>
+          <button type="button" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 10px;" onclick="performLogin('principal')">👔 دخول مدير المدرسة</button>
+        </div>
+
+        <div id="login-form-supervisor" class="login-role-form" style="display:none;">
+          <div class="form-group" style="margin-bottom: 10px;">
+            <label>صفة المشرف التربوي:</label>
+            <select id="login-supervisor-select"></select>
+          </div>
+          <div class="form-group" style="margin-bottom: 10px;">
+            <label>اسم مستخدم الإشراف:</label>
+            <input type="text" id="login-supervisor-user" placeholder="supervisor" />
+          </div>
+          <div class="form-group" style="margin-bottom: 14px;">
+            <label>كلمة مرور الإشراف:</label>
+            <input type="password" id="login-supervisor-pass" placeholder="••••••" />
+          </div>
+          <button type="button" class="btn btn-warning" style="width: 100%; justify-content: center; padding: 10px;" onclick="performLogin('supervisor')">📋 دخول بوابة الإشراف</button>
+        </div>
+
         <div id="login-form-teacher" class="login-role-form">
-          <div class="form-group">
+          <div class="form-group" style="margin-bottom: 10px;">
             <label>اختر اسم المدرس:</label>
             <select id="login-teacher-select"></select>
           </div>
-          <div class="form-group" style="margin-top: 8px;">
-            <label>كلمة المرور الخاصة بالمدرس:</label>
-            <input type="password" id="login-teacher-pass" placeholder="أدخل كلمة المرور...">
+          <div class="form-group" style="margin-bottom: 14px;">
+            <label>كلمة مرور المدرس:</label>
+            <input type="password" id="login-teacher-pass" placeholder="الافتراضية: 1111" />
           </div>
-          <button type="button" class="btn btn-primary" style="width: 100%; justify-content: center; margin-top: 14px; padding: 11px;" onclick="performLogin('teacher')">دخول سجل درجاتي وحقولي</button>
+          <button type="button" class="btn btn-blue" style="width: 100%; justify-content: center; padding: 10px;" onclick="performLogin('teacher')">👨‍🏫 دخول سجل المدرس</button>
         </div>
 
-        <!-- 2. دخول مدير المدرسة -->
-        <div id="login-form-principal" class="login-role-form" style="display: none;">
-          <div class="form-group">
-            <label>اسم مستخدم المدير:</label>
-            <input type="text" id="login-principal-user" placeholder="أدخل اسم المستخدم...">
+        <div id="login-form-parent" class="login-role-form" style="display:none;">
+          <div class="form-group" style="margin-bottom: 12px;">
+            <label>أدخل رقم القيد العام للطالب أو اسمه الثلاثي:</label>
+            <input type="text" id="login-parent-query" placeholder="مثال: 1045 أو اسم الطالب..." />
           </div>
-          <div class="form-group" style="margin-top: 8px;">
-            <label>كلمة مرور المدير:</label>
-            <input type="password" id="login-principal-pass" placeholder="أدخل كلمة المرور...">
-          </div>
-          <button type="button" class="btn btn-blue" style="width: 100%; justify-content: center; margin-top: 14px; padding: 11px;" onclick="performLogin('principal')">دخول لوحة مدير المدرسة</button>
-        </div>
-
-        <!-- 3. دخول المشرف التربوي (?portal=supervisor) -->
-        <div id="login-form-supervisor" class="login-role-form" style="display: none;">
-          <div class="form-group">
-            <label>نطاق الإشراف التربوي:</label>
-            <select id="login-supervisor-scope"></select>
-          </div>
-          <div class="form-group" style="margin-top: 8px;">
-            <label>اسم مستخدم المشرف:</label>
-            <input type="text" id="login-supervisor-user" placeholder="أدخل اسم المستخدم...">
-          </div>
-          <div class="form-group" style="margin-top: 8px;">
-            <label>كلمة المرور الإشرافية:</label>
-            <input type="password" id="login-supervisor-pass" placeholder="أدخل كلمة المرور...">
-          </div>
-          <button type="button" class="btn btn-warning" style="width: 100%; justify-content: center; margin-top: 14px; padding: 11px;" onclick="performLogin('supervisor')">دخول بوابة الإشراف التربوي</button>
-        </div>
-
-        <!-- 4. دخول ولي الأمر (?portal=parent) -->
-        <div id="login-form-parent" class="login-role-form" style="display: none;">
-          <div class="form-group">
-            <label>رقم القيد العام للطالب أو اسمه الكامل:</label>
-            <input type="text" id="login-parent-query" placeholder="مثلاً: 1452 أو اسم الطالب الرباعي...">
-          </div>
-          <button type="button" class="btn btn-primary" style="width: 100%; justify-content: center; margin-top: 14px; padding: 11px;" onclick="performLogin('parent')">عرض بطاقة الدرجات وسجل الحضور</button>
-        </div>
-
-        <!-- 5. دخول الآدمن السري (?portal=admin) -->
-        <div id="login-form-admin" class="login-role-form" style="display: none;">
-          <div class="form-group">
-            <label>اسم مستخدم الآدمن:</label>
-            <input type="text" id="login-admin-user" placeholder="admin">
-          </div>
-          <div class="form-group" style="margin-top: 8px;">
-            <label>كلمة مرور الآدمن:</label>
-            <input type="password" id="login-admin-pass" placeholder="••••••••">
-          </div>
-          <button type="button" class="btn btn-danger" style="width: 100%; justify-content: center; margin-top: 14px; padding: 11px;" onclick="performLogin('admin')">دخول لوحة التحكم الرئيسية (Admin)</button>
+          <button type="button" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 10px;" onclick="performLogin('parent')">🔍 عرض بطاقة درجات وحضور الطالب</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ================= واجهة ولي الأمر المستقلة (درجات وحضور فقط بدون ملاحظات داخلية) ================= -->
-  <div id="parent-portal-view" style="display: none; min-height: 100vh; background: #f1f5f9;">
-    <div style="background: linear-gradient(135deg, #0f172a, #1e3a8a); color: white; padding: 20px 30px;" class="no-print">
-      <div style="max-width: 1100px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
+  <!-- عارض الصور بملء الشاشة (Lightbox) -->
+  <div id="gallery-lightbox-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.92); z-index:10000; align-items:center; justify-content:center; flex-direction:column; padding:20px;">
+    <button type="button" onclick="closeGalleryLightbox()" style="position:absolute; top:20px; left:24px; background:#dc2626; color:white; border:none; border-radius:8px; padding:8px 14px; font-weight:bold; cursor:pointer; font-size:14px;">✖ إغلاق (Esc)</button>
+    <div style="display:flex; align-items:center; gap:16px; max-width:92vw;">
+      <button type="button" onclick="navigateGalleryLightbox(-1)" style="background:rgba(255,255,255,0.2); color:white; border:none; border-radius:50%; width:48px; height:48px; font-size:22px; cursor:pointer;">❯</button>
+      <img id="lightbox-active-img" src="" style="max-width:80vw; max-height:78vh; border-radius:12px; border:3px solid #f59e0b; object-fit:contain;">
+      <button type="button" onclick="navigateGalleryLightbox(1)" style="background:rgba(255,255,255,0.2); color:white; border:none; border-radius:50%; width:48px; height:48px; font-size:22px; cursor:pointer;">❮</button>
+    </div>
+    <div id="lightbox-counter" style="color:#fde047; margin-top:12px; font-weight:bold; font-size:14px;"></div>
+  </div>
+
+  <!-- واجهة ولي الأمر المعزولة -->
+  <div id="parent-portal-view" style="display:none; min-height:100vh; background:#f1f5f9; padding:20px;">
+    <div style="max-width: 980px; margin: 0 auto;">
+      <div class="card-box no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; background:#1e3a8a; color:white;">
         <div>
-          <h2 style="margin: 0;">👨‍👩‍👦 بوابة متابعة ولي الأمر والطالب</h2>
-          <small id="parent-portal-school-name" style="color: #fde047;">وزارة التربية العراقية</small>
+          <h2 style="margin:0; font-size:18px;">👨‍👩‍👦 بوابة متابعة ولي الأمر والطالب</h2>
+          <small id="parent-portal-school-name" style="color:#bfdbfe;">وزارة التربية العراقية</small>
         </div>
-        <div style="display: flex; gap: 8px;">
-          <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ طباعة بطاقة الدرجات</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-primary" onclick="window.print()">🖨️ طباعة البطاقة</button>
           <button type="button" class="btn btn-danger" onclick="logoutPortal()">🚪 خروج</button>
         </div>
       </div>
-    </div>
 
-    <div style="max-width: 1100px; margin: 20px auto; padding: 0 16px;">
-      <div class="card-box no-print" style="background: #fffbeb; border-right: 5px solid #f59e0b; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;">
-        <div style="flex: 1; min-width: 250px;">
-          <strong id="parent-ad-title" style="color: #1e3a8a; font-size: 15px;">📢 تبليغات الإدارة لأولياء الأمور:</strong>
-          <p id="parent-ad-text" style="margin: 4px 0 0; font-size: 13px; color: #334155;"></p>
+      <div class="card-box no-print" style="display:grid; grid-template-columns: 1.3fr 0.7fr; gap:12px; align-items:center; background:#eff6ff; border-color:#93c5fd;">
+        <div>
+          <h4 id="parent-ad-title" style="color:#1e3a8a; margin-bottom:4px;">📢 إعلانات المدرسة</h4>
+          <p id="parent-ad-text" style="font-size:13px; color:#334155;"></p>
         </div>
-        <div style="display: flex; gap: 8px;">
-          <img id="parent-gal-1" src="" style="width: 75px; height: 55px; object-fit: cover; border-radius: 8px; border: 1px solid #cbd5e1;">
-          <img id="parent-gal-2" src="" style="width: 75px; height: 55px; object-fit: cover; border-radius: 8px; border: 1px solid #cbd5e1;">
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:6px;">
+          <img id="parent-gal-1" onclick="openGalleryLightbox(0)" style="width:100%; height:70px; object-fit:cover; border-radius:6px; cursor:pointer;" src="" alt="صورة 1">
+          <img id="parent-gal-2" onclick="openGalleryLightbox(1)" style="width:100%; height:70px; object-fit:cover; border-radius:6px; cursor:pointer;" src="" alt="صورة 2">
         </div>
       </div>
+
       <div id="parent-portal-content"></div>
     </div>
   </div>
 
-  <!-- ================= التطبيق الرئيسي بالتسلسل الإداري الصحيح ================= -->
-  <div id="main-app-wrapper" style="display: none;">
-
-    <header class="main-header" ondblclick="toggleHeaderExpand()" title="اضغط مرتين (دبل كليك) لتكبير أو تصغير شاشة العرض">
-      <div class="header-top" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-        <div class="school-title">
-          <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-            <h1 id="school-name-display">🏫 منظومة إدارة المدرسة الذكية</h1>
-            <span id="active-user-badge" class="stat-badge" style="background: #f59e0b; color: #0f172a;">🛡️ وضع الآدمن</span>
-            <button type="button" class="btn btn-warning admin-only-el" style="padding: 3px 10px; font-size: 12px;" onclick="editSchoolName()">✏️ اسم المدرسة</button>
-            <button type="button" class="btn btn-blue admin-only-el" style="padding: 3px 10px; font-size: 12px;" onclick="editPrincipalName()">👤 اسم المدير</button>
-          </div>
-          <span id="school-details-display">دبل كليك على الرأس للتكبير/التصغير • زر Esc للرجوع</span>
+  <!-- الواجهة الرئيسية للمنظومة -->
+  <div id="main-app-wrapper" style="display:none;">
+    <header class="top-header no-print">
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div class="school-title" id="school-name-display" onclick="editSchoolName()" title="اضغط لتعديل اسم المدرسة">
+          🏫 مدرسة المستقبل النموذجية
         </div>
-
-        <div class="no-print" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
-          <button type="button" class="btn btn-dark" style="padding: 4px 10px; font-size: 12px;" onclick="setLayoutMode('split')">◧ نصف شاشة</button>
-          <button type="button" class="btn btn-primary" style="padding: 4px 10px; font-size: 12px;" onclick="setLayoutMode('full-left')">⬜ تكبير النتائج</button>
-          <button type="button" class="btn btn-danger" style="padding: 4px 12px; font-size: 12px;" onclick="logoutPortal()">🚪 خروج</button>
-        </div>
+        <span id="active-user-badge" style="background:rgba(255,255,255,0.2); padding:4px 10px; border-radius:20px; font-size:12px; font-weight:bold;"></span>
       </div>
 
-      <!-- التسلسل الجديد: المدير (6) والمشرف (7) قبل النتائج (8) ثم الضبط (9) -->
       <nav class="nav-tabs" id="main-nav-tabs">
-        <button type="button" class="nav-btn active" data-tab="students-tab" onclick="switchTab('students-tab', this)">1. البطاقة المدرسية</button>
+        <button type="button" class="nav-btn active" data-tab="students-tab" onclick="switchTab('students-tab', this)">1. الطلاب والبطاقة</button>
         <button type="button" class="nav-btn" data-tab="teachers-tab" onclick="switchTab('teachers-tab', this)">2. الملاك والمدرسين</button>
         <button type="button" class="nav-btn" data-tab="sections-tab" onclick="switchTab('sections-tab', this)">3. الشعب والمراحل</button>
         <button type="button" class="nav-btn" data-tab="subjects-tab" onclick="switchTab('subjects-tab', this)">4. المواد والجدول</button>
@@ -366,60 +170,77 @@
         <button type="button" class="nav-btn" data-tab="principal-tab" onclick="switchTab('principal-tab', this)">6. نافذة المدير</button>
         <button type="button" class="nav-btn" data-tab="supervisor-tab" onclick="switchTab('supervisor-tab', this)">7. حقل الإشراف</button>
         <button type="button" class="nav-btn" data-tab="results-tab" onclick="switchTab('results-tab', this)">8. النتائج المعتمدة</button>
-        <button type="button" class="nav-btn admin-only-el" data-tab="settings-tab" onclick="switchTab('settings-tab', this)" style="background: #b91c1c; color: white;">9. الضبط والصلاحيات</button>
+        <button type="button" class="nav-btn admin-only-el" data-tab="settings-tab" onclick="switchTab('settings-tab', this)" style="background:#f59e0b; color:#0f172a;">9. الضبط والصلاحيات</button>
       </nav>
+
+      <button type="button" class="btn btn-danger" onclick="logoutPortal()">🚪 خروج</button>
     </header>
 
-    <div id="db-status-bar" style="background: #fef3c7; color: #92400e; padding: 6px 20px; font-size: 13px; text-align: center; border-bottom: 1px solid #f59e0b; display: none;"></div>
-    <!-- 2. مساحة العمل المقسمة -->
-    <div class="workspace" id="main-workspace">
+    <div id="db-status-bar" class="status-banner no-print"></div>
 
-      <!-- ########## القسم الأيمن: الإدخال والأوامر ########## -->
-      <aside class="right-panel" id="right-panel-box">
+    <div class="toolbar-bar no-print">
+      <div class="toolbar-group">
+        <span style="font-size: 13px; font-weight: bold; color: #475569;">عرض الشاشة:</span>
+        <button type="button" class="btn btn-outline" onclick="setLayoutMode('split')">◫ تقسيم</button>
+        <button type="button" class="btn btn-outline" onclick="setLayoutMode('full-left')">⬜ تكبير الجدول</button>
+        <button type="button" class="btn btn-outline" onclick="setLayoutMode('full-right')">📝 تكبير الإدخال</button>
+        <small style="color:#64748b; font-size:11px;">(دبل كليك على رأس أي جدول للتكبير، و Esc للعودة)</small>
+      </div>
+      <div class="toolbar-group" id="contextual-export-bar">
+        <span id="export-context-title" style="font-size: 13px; font-weight: bold; color: #1e3a8a;">📄 تصدير وطباعة:</span>
+        <button type="button" class="btn btn-primary" onclick="exportCurrentTable('excel')">📊 Excel</button>
+        <button type="button" class="btn btn-blue" onclick="exportCurrentTable('word')">📝 Word</button>
+        <button type="button" class="btn btn-danger" onclick="exportCurrentTable('pdf')">📕 PDF</button>
+        <button type="button" class="btn btn-dark" id="btn-print-main" onclick="printTable(true)">🖨️ طباعة</button>
+        <button type="button" class="btn btn-warning" id="btn-print-no-grades" onclick="printTable(false)">🖨️ طباعة بدون درجات</button>
+      </div>
+    </div>
 
-        <!-- [1] أوامر البطاقة المدرسية -->
+    <main class="workspace" id="main-workspace">
+
+      <!-- العمود الأيمن: نماذج الإدخال -->
+      <section class="panel-right no-print" id="right-panel-box">
+
+        <!-- 1. إدخال طالب -->
         <div id="right-students-tab" class="tab-section active">
           <div class="card-box">
-            <h3>🔍 بحث سريع عن طالب</h3>
-            <input type="text" id="search-student-input" placeholder="ابحث باسم الطالب أو رقم القيد..." onkeyup="filterStudentsTable()" style="width: 100%; margin-top: 8px;">
-          </div>
+            <h3>📝 بطاقة قيد طالب جديد / تعديل</h3>
+            <input type="hidden" id="student-id" />
 
-          <div class="card-box">
-            <h3>🪪 البطاقة المدرسية للطالب (إضافة / تعديل)</h3>
-            <input type="hidden" id="student-id">
-            <div style="text-align: center; margin: 10px 0;">
-              <div class="photo-upload-box" onclick="document.getElementById('student-photo-file').click()">
-                <img id="student-photo-preview" src="" alt="صورة الطالب">
+            <div class="photo-upload-box" style="margin-bottom: 10px;">
+              <img id="student-photo-preview" class="avatar-preview" src="" alt="صورة الطالب" />
+              <div>
+                <label>صورة الطالب (تتغير تلقائياً حسب الجنس أو ارفع صورة):</label>
+                <input type="file" id="student-photo-file" accept="image/*" onchange="previewImage(this, 'student-photo-preview')" />
               </div>
-              <input type="file" id="student-photo-file" accept="image/*" capture="environment" style="display: none;" onchange="previewImage(this, 'student-photo-preview')">
             </div>
 
             <div class="form-grid">
               <div class="form-group full">
-                <label>اسم الطالب الكامل:</label>
-                <input type="text" id="student-name" placeholder="الاسم الرباعي واللقب">
+                <label>اسم الطالب الثلاثي واللقب:</label>
+                <input type="text" id="student-name" placeholder="مثال: علي حسن كريم" />
               </div>
               <div class="form-group">
                 <label>رقم القيد العام:</label>
-                <input type="text" id="student-reg-number" placeholder="مثلاً: 1452">
+                <input type="text" id="student-reg-number" dir="ltr" placeholder="مثال: 1045" />
               </div>
               <div class="form-group">
                 <label>الجنس:</label>
                 <select id="student-gender" onchange="updateDefaultAvatar('student')">
-                  <option value="ذكر">ذكر (طالب)</option>
-                  <option value="أنثى">أنثى (طالبة)</option>
+                  <option value="ذكر">ذكر</option>
+                  <option value="أنثى">أنثى</option>
                 </select>
               </div>
               <div class="form-group">
                 <label>التولد (سنة الميلاد):</label>
-                <input type="number" id="student-birth-year" min="1995" max="2025" placeholder="2012" oninput="calculateAgeFromBirthYear()">
+                <input type="number" id="student-birth-year" dir="ltr" placeholder="مثال: 2012" oninput="calculateAgeFromBirthYear()" />
               </div>
               <div class="form-group">
-                <label>العمر (تلقائي):</label>
-                <input type="text" id="student-age" readonly style="background: #f1f5f9; font-weight: bold; color: #1d4ed8;">
+                <label>العمر الحالي (تلقائي):</label>
+                <input type="text" id="student-age" readonly style="background:#f1f5f9; font-weight:bold; color:#1d4ed8;" placeholder="يُحسب تلقائياً" />
               </div>
               <div class="form-group">
-                <label>الصف / المرحلة:</label>
+                <label>المرحلة الدراسية:</label>
                 <select id="student-stage" class="dynamic-stage-select"></select>
               </div>
               <div class="form-group">
@@ -427,17 +248,19 @@
                 <select id="student-section" class="dynamic-section-select"></select>
               </div>
               <div class="form-group">
-                <label>حالة الطالب:</label>
+                <label>حالة القيد والدوام:</label>
                 <select id="student-status">
                   <option value="مستمر بالدراسة">مستمر بالدراسة</option>
-                  <option value="تسجيل جديد">تسجيل جديد</option>
-                  <option value="نقل من مدرسة">نقل من مدرسة</option>
+                  <option value="منقول">منقول</option>
                   <option value="منقطع">منقطع</option>
                   <option value="مفصول">مفصول</option>
+                  <option value="ناجح">ناجح</option>
+                  <option value="مكمل">مكمل</option>
+                  <option value="راسب">راسب</option>
                 </select>
               </div>
               <div class="form-group">
-                <label>سلوك الطالب:</label>
+                <label>تقييم السلوك العام:</label>
                 <select id="student-behavior">
                   <option value="لم يُقيّم بعد">لم يُقيّم بعد</option>
                   <option value="ممتاز">ممتاز</option>
@@ -446,188 +269,179 @@
                   <option value="وسط">وسط</option>
                   <option value="مقبول">مقبول</option>
                   <option value="سيء">سيء</option>
+                  <option value="أخرى">أخرى</option>
                 </select>
               </div>
               <div class="form-group full">
-                <label>السكن ورقم هاتف ولي الأمر:</label>
-                <input type="text" id="student-phone" placeholder="العنوان / الهاتف">
+                <label>هاتف ولي الأمر والسكن:</label>
+                <input type="text" id="student-phone" placeholder="0770xxxxxxx - بغداد" />
               </div>
               <div class="form-group full">
-                <label>ملاحظات داخلية (لا تظهر لولي الأمر):</label>
-                <input type="text" id="student-notes" placeholder="اكتب أي ملاحظات...">
+                <label>ملاحظات إدارية خاصة بالطالب:</label>
+                <textarea id="student-notes" rows="2" placeholder="أي ملاحظات صحية أو إدارية..."></textarea>
               </div>
             </div>
 
             <div style="margin-top: 12px; display: flex; gap: 8px;">
-              <button type="button" class="btn btn-primary" style="flex: 1; justify-content: center;" onclick="saveStudent()">💾 حفظ وقيد جديد</button>
-              <button type="button" class="btn btn-dark" onclick="resetStudentForm()">جديد</button>
+              <button type="button" class="btn btn-primary" onclick="saveStudent()">💾 حفظ قيد الطالب</button>
+              <button type="button" class="btn btn-outline" onclick="resetStudentForm()">➕ قيد جديد</button>
             </div>
           </div>
         </div>
 
-        <!-- [2] أوامر الملاك والمدرسين -->
+        <!-- 2. إدخال مدرس -->
         <div id="right-teachers-tab" class="tab-section">
           <div class="card-box">
-            <h3>🔍 بحث سريع عن مدرس</h3>
-            <input type="text" id="search-teacher-input" placeholder="ابحث بالاسم أو المادة..." onkeyup="filterTeachersList()" style="width: 100%; margin-top: 8px;">
-          </div>
+            <h3>👨‍🏫 إضافة / تعديل بيانات مدرس</h3>
+            <input type="hidden" id="teacher-id" />
 
-          <div class="card-box">
-            <h3>👨‍🏫 إضافة / تعديل مدرس</h3>
-            <input type="hidden" id="teacher-id">
-            <div style="text-align: center; margin: 10px 0;">
-              <div class="photo-upload-box" onclick="document.getElementById('teacher-photo-file').click()">
-                <img id="teacher-photo-preview" src="" alt="صورة المدرس">
+            <div class="photo-upload-box" style="margin-bottom: 10px;">
+              <img id="teacher-photo-preview" class="avatar-preview" src="" alt="صورة المدرس" />
+              <div>
+                <label>صورة المدرس:</label>
+                <input type="file" id="teacher-photo-file" accept="image/*" onchange="previewImage(this, 'teacher-photo-preview')" />
               </div>
-              <input type="file" id="teacher-photo-file" accept="image/*" capture="environment" style="display: none;" onchange="previewImage(this, 'teacher-photo-preview')">
             </div>
 
             <div class="form-grid">
-              <div class="form-group full">
-                <label>اسم المدرس الكامل:</label>
-                <input type="text" id="teacher-name">
+              <div class="form-group">
+                <label>الاسم الكامل للمدرس:</label>
+                <input type="text" id="teacher-name" placeholder="أ. محمد جاسم" />
               </div>
               <div class="form-group">
                 <label>الجنس:</label>
                 <select id="teacher-gender" onchange="updateDefaultAvatar('teacher')">
-                  <option value="ذكر">ذكر (مدرس)</option>
-                  <option value="أنثى">أنثى (مدرسة)</option>
+                  <option value="ذكر">ذكر</option>
+                  <option value="أنثى">أنثى</option>
                 </select>
               </div>
               <div class="form-group">
-                <label>الاختصاص العلمي:</label>
-                <input type="text" id="teacher-specialty">
+                <label>الاختصاص الدقيق:</label>
+                <input type="text" id="teacher-specialty" placeholder="فيزياء / رياضيات" />
               </div>
               <div class="form-group">
-                <label>المادة التي يدرسها:</label>
-                <input type="text" id="teacher-subject" placeholder="مثلاً: الفيزياء">
+                <label>المادة التي يدرّسها:</label>
+                <input type="text" id="teacher-subject" placeholder="الفيزياء" />
               </div>
               <div class="form-group">
-                <label>نصاب الحصص:</label>
-                <input type="number" id="teacher-lessons" value="0">
+                <label>عدد الحصص الأسبوعية:</label>
+                <input type="number" id="teacher-lessons" value="18" />
               </div>
               <div class="form-group">
-                <label>التحصيل الدراسي:</label>
-                <input type="text" id="teacher-degree" value="بكالوريوس">
+                <label>الدرجة الوظيفية / العنوان:</label>
+                <input type="text" id="teacher-degree" placeholder="مدرس أول / مدرس" />
               </div>
               <div class="form-group">
-                <label>رمز الدخول (User):</label>
-                <input type="text" id="teacher-user">
+                <label>اسم مستخدم الدخول:</label>
+                <input type="text" id="teacher-user" placeholder="mohammed_ph" />
               </div>
-              <div class="form-group full">
-                <label>كلمة المرور الخاصة بالمدرس:</label>
-                <input type="text" id="teacher-password" placeholder="مثلاً: 1122">
+              <div class="form-group">
+                <label>كلمة مرور المدرس:</label>
+                <input type="text" id="teacher-password" placeholder="الافتراضية: 1111" />
               </div>
 
               <div class="form-group full">
-                <label style="font-weight: bold;">المراحل والشعب:</label>
-                <div style="background: #e0f2fe; padding: 6px 10px; border-radius: 6px; margin-bottom: 6px;">
-                  <label style="font-weight: bold; color: #0369a1; cursor: pointer;">
-                    <input type="checkbox" id="select-all-stages" onchange="toggleAllStages(this)"> تحديد جميع المراحل
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <label>الصفوف (المراحل) التي يدرّسها:</label>
+                  <label style="color:#1d4ed8; cursor:pointer; font-size:12px;">
+                    <input type="checkbox" id="select-all-stages" onchange="toggleAllStages(this)"> تحديد الكل
                   </label>
                 </div>
-                <div id="stages-checkboxes" style="display: flex; flex-wrap: wrap; gap: 8px; background: #f8fafc; padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1;"></div>
-                <div id="sections-container" style="display: none; margin-top: 8px; background: #eff6ff; padding: 8px; border-radius: 6px; border: 1px solid #93c5fd;">
-                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                    <span style="font-size: 12px; font-weight: bold; color: #1d4ed8;">حدد الشعب:</span>
-                    <label style="font-size: 12px; font-weight: bold; color: #1d4ed8; cursor: pointer;">
-                      <input type="checkbox" id="select-all-sections" onchange="toggleAllSections(this)"> جميع الشعب
-                    </label>
-                  </div>
-                  <div id="sections-checkboxes-list" style="display: flex; flex-wrap: wrap; gap: 12px;"></div>
+                <div class="checkbox-grid" id="stages-checkboxes"></div>
+              </div>
+
+              <div class="form-group full" id="sections-container" style="display: none;">
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                  <label>الشعب الدراسية التابعة للمراحل المختارة:</label>
+                  <label style="color:#16a34a; cursor:pointer; font-size:12px;">
+                    <input type="checkbox" id="select-all-sections" onchange="toggleAllSections(this)"> تحديد جميع الشعب
+                  </label>
                 </div>
+                <div class="checkbox-grid" id="sections-checkboxes-list" style="grid-template-columns: repeat(4, 1fr);"></div>
               </div>
             </div>
 
             <div style="margin-top: 12px; display: flex; gap: 8px;">
-              <button type="button" class="btn btn-primary" style="flex: 1; justify-content: center;" onclick="saveTeacher()">💾 حفظ وقيد جديد</button>
-              <button type="button" class="btn btn-dark" onclick="resetTeacherForm()">جديد</button>
+              <button type="button" class="btn btn-primary" onclick="saveTeacher()">💾 حفظ بيانات المدرس</button>
+              <button type="button" class="btn btn-outline" onclick="resetTeacherForm()">➕ مدرس جديد</button>
             </div>
           </div>
         </div>
 
-        <!-- [3] أوامر الشعب والمراحل -->
+        <!-- 3. الشعب والمراحل -->
         <div id="right-sections-tab" class="tab-section">
           <div class="card-box">
-            <h3>🏫 إدارة المراحل الدراسية</h3>
-            <div style="display: flex; gap: 6px; margin-top: 8px;">
-              <input type="text" id="new-stage-name-input" placeholder="مثلاً: الرابع العلمي" style="flex: 1;">
-              <button type="button" class="btn btn-primary" onclick="addNewStage()">➕ إضافة</button>
+            <h3>➕ إدارة المراحل الدراسية</h3>
+            <div style="display:flex; gap:6px;">
+              <input type="text" id="new-stage-name-input" placeholder="مثال: الأول ابتدائي أو السابع..." style="flex:1;" />
+              <button type="button" class="btn btn-primary" onclick="addNewStage()">إضافة مرحلة</button>
             </div>
           </div>
 
           <div class="card-box">
-            <h3>🏷️ إدارة الشعب الدراسية</h3>
-            <div style="display: flex; gap: 6px; margin-top: 8px;">
-              <input type="text" id="new-section-name-input" placeholder="مثلاً: هـ أو و" style="flex: 1;">
-              <button type="button" class="btn btn-blue" onclick="addNewSection()">➕ إضافة</button>
+            <h3>➕ إدارة الشعب الدراسية</h3>
+            <div style="display:flex; gap:6px; margin-bottom:10px;">
+              <input type="text" id="new-section-name-input" placeholder="مثال: هـ أو و..." style="flex:1;" />
+              <button type="button" class="btn btn-blue" onclick="addNewSection()">إضافة شعبة</button>
             </div>
-            <div id="manage-sections-tags" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;"></div>
+            <div id="manage-sections-tags" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
           </div>
 
           <div class="card-box">
-            <h3>🔍 جرد وبحث سريع بالاسم</h3>
-            <input type="text" id="audit-student-name" placeholder="اكتب اسم الطالب..." onkeyup="searchInAuditView()" style="width: 100%; margin-top: 8px;">
-            <button type="button" class="btn btn-dark" style="width: 100%; justify-content: center; margin-top: 8px;" onclick="showStagesOverview()">🏠 عرض مربعات المراحل (Esc)</button>
+            <h3>🔍 بحث سريع عن طالب</h3>
+            <div class="form-group">
+              <label>ابحث بالاسم:</label>
+              <input type="text" id="audit-student-name" placeholder="اكتب اسم الطالب للبحث..." oninput="searchInAuditView()" />
+            </div>
+            <div style="margin-top: 10px;">
+              <button type="button" class="btn btn-blue" style="width:100%; justify-content:center;" onclick="showStagesOverview()">🏠 عرض جميع المراحل</button>
+            </div>
           </div>
         </div>
 
-        <!-- [4] أوامر المواد والجدول الأسبوعي -->
+        <!-- 4. المواد والجدول -->
         <div id="right-subjects-tab" class="tab-section">
           <div class="card-box">
-            <h3>📚 إضافة مادة دراسية</h3>
-            <div class="form-grid" style="margin-top: 8px;">
-              <div class="form-group">
+            <h3>📚 إضافة مادة دراسية جديدة</h3>
+            <div class="form-grid">
+              <div class="form-group full">
                 <label>اسم المادة:</label>
-                <input type="text" id="new-subject-name" placeholder="مثلاً: الفيزياء">
+                <input type="text" id="new-subject-name" placeholder="مثال: الاجتماعيات" />
               </div>
               <div class="form-group">
-                <label>الصف / المرحلة:</label>
+                <label>المرحلة:</label>
                 <select id="new-subject-stage" class="dynamic-stage-select"></select>
               </div>
               <div class="form-group">
-                <label>الحصص الأسبوعية:</label>
-                <input type="number" id="new-subject-weekly-lessons" min="1" max="15" value="3">
+                <label>عدد الحصص بالجدول:</label>
+                <input type="number" id="new-subject-weekly-lessons" value="3" min="1" max="10" />
               </div>
-              <div class="form-group">
+              <div class="form-group full">
                 <label>المدرس المسؤول:</label>
                 <select id="new-subject-teacher"></select>
               </div>
             </div>
-            <button type="button" class="btn btn-primary" style="width: 100%; margin-top: 10px; justify-content: center;" onclick="addSubject()">➕ إضافة المادة</button>
+            <button type="button" class="btn btn-primary" style="margin-top: 10px; width: 100%; justify-content: center;" onclick="addSubject()">➕ إضافة المادة</button>
           </div>
 
           <div class="card-box">
-            <h3>📅 تحديد أيام العطل الرسمية</h3>
-            <div class="form-grid" style="margin-top: 8px;">
-              <div class="form-group">
-                <label>تاريخ العطلة:</label>
-                <input type="date" id="holiday-date" dir="ltr" style="text-align: right;">
-              </div>
-              <div class="form-group">
-                <label>المناسبة:</label>
-                <input type="text" id="holiday-name" placeholder="مثلاً: عيد نوروز">
-              </div>
+            <h3>🗓️ توليد الجدول الأسبوعي</h3>
+            <div class="form-group">
+              <label>اختر المرحلة:</label>
+              <select id="sched-stage" class="dynamic-stage-select"></select>
             </div>
-            <button type="button" class="btn btn-warning" style="width: 100%; margin-top: 8px; justify-content: center;" onclick="addHoliday()">📌 تثبيت العطلة</button>
-            <div id="holidays-list-tags" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;"></div>
+            <button type="button" class="btn btn-blue" style="margin-top: 10px; width: 100%; justify-content: center;" onclick="generateWeeklySchedule()">⚡ توليد جدول كافة الشعب</button>
           </div>
 
           <div class="card-box">
-            <h3>🗓️ تكوين الجدول الأسبوعي</h3>
-            <select id="sched-stage" class="dynamic-stage-select" style="width: 100%; margin-top: 8px;"></select>
-            <button type="button" class="btn btn-blue" style="width: 100%; margin-top: 8px; justify-content: center;" onclick="generateWeeklySchedule()">⚡ توليد جدول جميع شعب الصف</button>
-          </div>
-
-          <div class="card-box">
-            <h3>📝 تكوين جدول الامتحانات</h3>
-            <div class="form-grid" style="margin-top: 8px;">
+            <h3>📝 جدول الامتحانات والعطل</h3>
+            <div class="form-grid">
               <div class="form-group">
                 <label>نوع الامتحان:</label>
                 <select id="exam-type">
-                  <option value="الامتحانات الشهرية">الامتحانات الشهرية</option>
-                  <option value="امتحانات نصف السنة">امتحانات نصف السنة</option>
-                  <option value="الامتحانات النهائية">الامتحانات النهائية</option>
+                  <option value="امتحانات نصف السنة">نصف السنة</option>
+                  <option value="امتحانات أخير السنة (الدور الأول)">أخير السنة (د1)</option>
+                  <option value="امتحانات الدور الثاني">الدور الثاني</option>
                 </select>
               </div>
               <div class="form-group">
@@ -635,405 +449,478 @@
                 <select id="exam-stage" class="dynamic-stage-select"></select>
               </div>
               <div class="form-group full">
-                <label>تاريخ البدء:</label>
-                <input type="date" id="exam-start-date" dir="ltr" style="text-align: right;">
+                <label>تاريخ بدء الامتحانات:</label>
+                <input type="date" id="exam-start-date" />
               </div>
             </div>
-            <button type="button" class="btn btn-dark" style="width: 100%; margin-top: 8px; justify-content: center;" onclick="generateExamSchedule()">📋 توليد جدول الامتحانات</button>
+
+            <div style="margin-top: 10px; padding: 8px; background: #f8fafc; border-radius: 6px; border: 1px solid #cbd5e1;">
+              <label style="color: #dc2626;">📅 إضافة عطلة رسمية (لتخطيها تلقائياً):</label>
+              <div style="display: flex; gap: 5px; margin-top: 5px;">
+                <input type="date" id="holiday-date" style="flex: 1;" />
+                <input type="text" id="holiday-name" placeholder="اسم العطلة" style="flex: 1;" />
+                <button type="button" class="btn btn-warning" onclick="addHoliday()">+</button>
+              </div>
+              <div id="holidays-list-tags" style="margin-top: 6px; display: flex; flex-wrap: wrap; gap: 5px;"></div>
+            </div>
+
+            <button type="button" class="btn btn-dark" style="margin-top: 10px; width: 100%; justify-content: center;" onclick="generateExamSchedule()">📅 توليد جدول الامتحانات</button>
           </div>
         </div>
 
-        <!-- [5] أوامر حقل المدرس -->
+        <!-- 5. حقل المدرس -->
         <div id="right-teacher-field-tab" class="tab-section">
           <div class="card-box">
-            <h3>👨‍🏫 حقل المدرس — النطاق والمادة</h3>
-            <div class="form-grid" style="margin-top: 8px;">
+            <h3>👨‍🏫 إعدادات سجل المدرس</h3>
+            <div class="form-grid">
               <div class="form-group full" id="tf-role-selector-box">
-                <label>المدرس (أو الإدارة):</label>
-                <select id="tf-viewer-role" onchange="handleTfRoleChange()">
-                  <option value="admin">مدير المدرسة / الآدمن (صلاحية كاملة)</option>
-                </select>
+                <label>عرض بصلاحية:</label>
+                <select id="tf-viewer-role" onchange="handleTfRoleChange()"></select>
               </div>
               <div class="form-group full" id="tf-admin-subject-box">
-                <label>المادة الدراسية لسجل الدرجات:</label>
+                <label>المادة الدراسية النشطة:</label>
                 <select id="tf-selected-subject" onchange="renderTeacherField()"></select>
               </div>
+              <div class="form-group full">
+                <label>الفترة الدراسية:</label>
+                <select id="tf-term-selector" onchange="renderTeacherField()">
+                  <option value="full_year">الجدول السنوي الموحد (الفصل الأول + نصف السنة + الفصل الثاني)</option>
+                  <option value="term1">الفصل الأول ونصف السنة فقط</option>
+                  <option value="term2">الفصل الثاني وأخير السنة فقط</option>
+                </select>
+              </div>
               <div class="form-group">
-                <label>الصف / المرحلة:</label>
+                <label>تحديد المرحلة:</label>
                 <select id="tf-stage-filter" class="dynamic-stage-select-with-all" onchange="renderTeacherField()"></select>
               </div>
               <div class="form-group">
-                <label>الشعبة:</label>
+                <label>تحديد الشعبة:</label>
                 <select id="tf-section-filter" class="dynamic-section-select-with-all" onchange="renderTeacherField()"></select>
               </div>
               <div class="form-group full">
-                <label>نطاق عرض سجل الدرجات:</label>
-                <select id="tf-term-selector" onchange="renderTeacherField()">
-                  <option value="full_year">الجدول السنوي الموحد (ف1 + نصف السنة + ف2 + أخير السنة)</option>
-                  <option value="term1">التركيز على الفصل الأول ونصف السنة</option>
-                  <option value="term2">التركيز على الفصل الثاني وأخير السنة</option>
-                </select>
+                <label>بحث عن طالب:</label>
+                <input type="text" id="tf-student-search" placeholder="اكتب اسم الطالب..." oninput="renderTeacherField()" />
               </div>
             </div>
-            <button type="button" class="btn btn-warning" style="width: 100%; margin-top: 10px; justify-content: center;" onclick="customizeSubjectRubric()">⚙️ تخصيص مفردات ودرجات النشاط (100)</button>
           </div>
 
           <div class="card-box">
-            <h3>📅 تاريخ سجل الحضور اليومي للطلاب</h3>
-            <input type="date" id="tf-attendance-date" dir="ltr" style="text-align: right; width: 100%; margin-top: 6px;" onchange="renderTeacherField()">
-            <small id="tf-day-status-note" style="display:block; margin-top:6px; font-weight:bold;"></small>
-          </div>
-
-          <div class="card-box">
-            <h3>📋 قائمة طلاب النطاق المحدد</h3>
-            <div style="max-height: 160px; overflow-y: auto; border: 1px solid #cbd5e1; border-radius: 6px; margin: 8px 0;">
-              <table style="min-width: 100%;">
-                <thead><tr><th style="padding: 5px;">اسم الطالب</th><th style="padding: 5px;">الصف</th></tr></thead>
+            <h3>📋 أسماء طلاب النطاق المحدد</h3>
+            <div class="table-wrapper" style="max-height: 250px; overflow-y: auto;">
+              <table>
+                <thead>
+                  <tr><th>اسم الطالب</th><th>الصف والشعبة</th></tr>
+                </thead>
                 <tbody id="tf-mini-students-tbody"></tbody>
               </table>
             </div>
-            <input type="text" id="tf-student-search" placeholder="🔍 بحث عن اسم طالب..." onkeyup="renderTeacherField()" style="width: 100%;">
           </div>
         </div>
-
-        <!-- [6] أوامر نافذة المدير (الاطلاع على الدرجات + الترحيل للنتائج + حضور الموظفين) -->
+        <!-- 6. نافذة المدير -->
         <div id="right-principal-tab" class="tab-section">
-          <div class="card-box" style="border: 2px solid #2563eb;">
-            <h3 style="color: #1e3a8a;">📊 تدقيق الدرجات وترحيلها لسجل النتائج</h3>
-            <div class="form-grid" style="margin-top: 8px;">
+          <div class="card-box">
+            <h3>👔 تدقيق درجات الطلاب وترحيلها للنتائج</h3>
+            <div class="form-grid">
               <div class="form-group">
-                <label>حسب المرحلة:</label>
+                <label>فلتر المرحلة:</label>
                 <select id="prin-stage-filter" class="dynamic-stage-select-with-all" onchange="renderPrincipalDashboard()"></select>
               </div>
               <div class="form-group">
-                <label>حسب الشعبة:</label>
+                <label>فلتر الشعبة:</label>
                 <select id="prin-section-filter" class="dynamic-section-select-with-all" onchange="renderPrincipalDashboard()"></select>
               </div>
               <div class="form-group full">
-                <label>بحث عن طالب محدد:</label>
-                <input type="text" id="prin-student-search" placeholder="اكتب اسم الطالب أو رقم القيد..." onkeyup="renderPrincipalDashboard()">
-              </div>
-              <div class="form-group full">
-                <label>المادة الدراسية للترحيل أو التفويض:</label>
-                <select id="principal-auth-subject"></select>
+                <label>بحث عن طالب (بالاسم أو رقم القيد):</label>
+                <input type="text" id="prin-student-search" placeholder="اكتب اسم الطالب أو رقم قيده..." oninput="renderPrincipalDashboard()" />
               </div>
             </div>
-            <button type="button" class="btn btn-primary" style="width: 100%; margin-top: 10px; justify-content: center;" onclick="principalCertifyAndPublishResults()">✅ مصادقة المدير وترحيلها لسجل النتائج والمشرف</button>
-            <button type="button" class="btn btn-warning" style="width: 100%; margin-top: 8px; justify-content: center;" onclick="grantTeacherModificationPermit()">🔓 منح تصريح تعديل لمدرس المادة</button>
+
+            <hr style="margin: 12px 0; border-color: #e2e8f0;" />
+
+            <div class="form-group" style="margin-bottom: 10px;">
+              <label>اختر المادة الدراسية لاتخاذ القرار الإداري:</label>
+              <select id="principal-auth-subject"></select>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <button type="button" class="btn btn-warning" style="justify-content: center;" onclick="grantTeacherModificationPermit()">
+                🔓 منح المدرس تصريح تعديل (3 أيام)
+              </button>
+              <button type="button" class="btn btn-primary" style="justify-content: center;" onclick="principalCertifyAndPublishResults()">
+                ✅ مصادقة المدير وترحيل الدرجات للنتائج والمشرف
+              </button>
+            </div>
           </div>
 
           <div class="card-box">
-            <h3>📅 سجل حضور المدرسين والموظفين</h3>
-            <div class="form-group" style="margin-top: 8px;">
-              <label>تاريخ الدوام اليومي للكادر:</label>
-              <input type="date" id="staff-attendance-date" dir="ltr" style="text-align: right;" onchange="renderPrincipalDashboard()">
+            <h3>🕒 سجل الدوام اليومي للمدرسين والموظفين</h3>
+            <div class="form-group">
+              <label>تاريخ اليوم الدراسي:</label>
+              <input type="date" id="staff-attendance-date" onchange="renderPrincipalDashboard()" />
             </div>
-            <button type="button" class="btn btn-blue" style="width: 100%; margin-top: 8px; justify-content: center;" onclick="switchPrincipalSubView('staff-attendance')">📋 فتح سجل حضور الملاك</button>
           </div>
         </div>
 
-        <!-- [7] أوامر حقل الإشراف التربوي -->
+        <!-- 7. حقل الإشراف -->
         <div id="right-supervisor-tab" class="tab-section">
           <div class="card-box">
-            <h3>📋 تسجيل زيارة وملاحظات المشرف التربوي</h3>
-            <div class="form-grid" style="margin-top: 8px;">
+            <h3>📋 تسجيل زيارة إشرافية</h3>
+            <div class="form-grid">
               <div class="form-group full">
                 <label>اسم المشرف التربوي:</label>
-                <input type="text" id="sup-name" placeholder="الاسم الكامل للمشرف">
+                <input type="text" id="sup-name" placeholder="أ. عبد الله محمود" />
               </div>
               <div class="form-group">
-                <label>نوع الإشراف:</label>
+                <label>صفة الإشراف:</label>
                 <select id="sup-type" onchange="toggleSupervisorSubjectInput()">
-                  <option value="إداري عام">مشرف إداري عام (كل المدرسة)</option>
-                  <option value="اختصاص مادة">مشرف اختصاص مادة محددة</option>
+                  <option value="إداري عام">مشرف إداري عام</option>
+                  <option value="اختصاص مادة">مشرف اختصاص مادة</option>
                 </select>
               </div>
-              <div class="form-group" id="sup-subject-box" style="display: none;">
-                <label>المادة الدراسية:</label>
-                <input type="text" id="sup-subject" placeholder="مثلاً: الفيزياء">
+              <div class="form-group" id="sup-subject-box" style="display:none;">
+                <label>المادة المختص بها:</label>
+                <input type="text" id="sup-subject" placeholder="مثال: الفيزياء" />
               </div>
               <div class="form-group full">
                 <label>تاريخ الزيارة:</label>
-                <input type="date" id="sup-visit-date" dir="ltr" style="text-align: right;">
+                <input type="date" id="sup-visit-date" />
               </div>
               <div class="form-group full">
-                <label>ملاحظات وتوصيات الزيارة الإشرافية:</label>
-                <input type="text" id="sup-notes" placeholder="اكتب ملاحظات وتقييم المشرف...">
+                <label>توجيهات وملاحظات المشرف:</label>
+                <textarea id="sup-notes" rows="2" placeholder="اكتب التوجيهات التربوية والإدارية..."></textarea>
               </div>
             </div>
-            <button type="button" class="btn btn-primary" style="width: 100%; margin-top: 10px; justify-content: center;" onclick="saveSupervisorVisit()">💾 حفظ زيارة المشرف</button>
+            <button type="button" class="btn btn-primary" style="width: 100%; margin-top: 10px; justify-content: center;" onclick="saveSupervisorVisit()">💾 حفظ سجل الزيارة</button>
           </div>
 
-          <div class="card-box" style="border: 2px solid #f59e0b;">
-            <h3 style="color: #92400e;">🛡️ الموافقة على فك الترحيل وتفويض التعديل</h3>
-            <p style="font-size: 12px; color: #475569; margin: 6px 0;">بعد ترحيل المدير للدرجات إلى سجل النتائج، لا يمكن التراجع أو التعديل إلا بموافقة المشرف (3 أيام للمدير) ثم تفويض المدير للمدرس المختص (يوم واحد).</p>
-            <div class="form-group">
-              <label>المادة المطلوب فك ترحيلها للتعديل:</label>
+          <div class="card-box">
+            <h3>🔑 فك ترحيل مادة (موافقة المشرف 3 أيام للمدير)</h3>
+            <div class="form-group" style="margin-bottom: 10px;">
+              <label>اختر المادة المُرحّلة المطلوب تعديلها:</label>
               <select id="sup-auth-subject"></select>
             </div>
-            <button type="button" class="btn btn-warning" style="width: 100%; margin-top: 8px; justify-content: center;" onclick="supervisorGrantPrincipalPermit()">🔑 موافقة المشرف وتفويض المدير (3 أيام)</button>
+            <button type="button" class="btn btn-danger" style="width: 100%; justify-content: center;" onclick="supervisorGrantPrincipalPermit()">
+              🔓 موافقة المشرف وتفويض المدير (3 أيام)
+            </button>
           </div>
         </div>
 
-        <!-- [8] أوامر النتائج المعتمدة -->
+        <!-- 8. النتائج المعتمدة -->
         <div id="right-results-tab" class="tab-section">
           <div class="card-box">
-            <h3>🏆 البحث في سجل النتائج المعتمدة</h3>
-            <div class="form-grid" style="margin-top: 8px;">
+            <h3>🏆 فلترة النتائج النهائية المعتمدة</h3>
+            <div class="form-grid">
               <div class="form-group full">
-                <label>بحث حسب اسم الطالب أو رقم القيد:</label>
-                <input type="text" id="res-search-name" placeholder="اكتب اسم الطالب..." onkeyup="renderResultsTab()">
+                <label>بحث بالاسم أو رقم القيد:</label>
+                <input type="text" id="res-search-name" placeholder="اسم الطالب أو رقم قيده..." oninput="renderResultsTab()" />
               </div>
               <div class="form-group">
-                <label>حسب المرحلة:</label>
+                <label>المرحلة:</label>
                 <select id="res-stage-filter" class="dynamic-stage-select-with-all" onchange="renderResultsTab()"></select>
               </div>
               <div class="form-group">
-                <label>حسب الشعبة:</label>
+                <label>الشعبة:</label>
                 <select id="res-section-filter" class="dynamic-section-select-with-all" onchange="renderResultsTab()"></select>
               </div>
               <div class="form-group full">
-                <label>تصفية حسب النتيجة:</label>
+                <label>حالة النتيجة:</label>
                 <select id="res-status-filter" onchange="renderResultsTab()">
-                  <option value="all">عرض جميع النتائج</option>
-                  <option value="ناجح">الناجحون (الدور الأول)</option>
+                  <option value="all">جميع الحالات</option>
+                  <option value="ناجح">الناجحون فقط (الدور الأول)</option>
                   <option value="مكمل">المكملون فقط</option>
                   <option value="راسب">الراسبون فقط</option>
                 </select>
               </div>
             </div>
+            <div style="margin-top: 10px;">
+              <button type="button" class="btn btn-outline" style="width:100%; justify-content:center;" onclick="editPrincipalName()">✍️ تعديل اسم مدير المدرسة في البطاقة</button>
+            </div>
           </div>
 
-          <div class="card-box" id="results-summary-box" style="background: #f8fafc; border: 2px solid #93c5fd;">
-            <h3 style="color: #1e3a8a; margin-bottom: 10px;">📊 ملخص إحصائيات النجاح</h3>
-            <div id="results-summary-content"></div>
+          <div class="card-box" id="results-summary-box">
+            <h3>📊 ملخص نسب النجاح</h3>
+            <div id="results-summary-content" style="font-size: 13px; line-height: 1.9;"></div>
           </div>
         </div>
 
-        <!-- [9] أوامر تبويب الضبط وإدارة الصلاحيات (خاص بالآدمن فقط) -->
+        <!-- 9. الضبط والصلاحيات -->
         <div id="right-settings-tab" class="tab-section">
-          <div class="card-box" style="border: 2px solid #dc2626;">
-            <h3 style="color: #b91c1c;">🔐 تغيير حسابات الدخول (اليوزر والباسورد)</h3>
-            <div class="form-grid" style="margin-top: 8px;">
+          <div class="card-box">
+            <h3>🔐 كلمات المرور وأسماء المستخدمين</h3>
+            <div class="form-grid">
               <div class="form-group">
-                <label>يوزر الآدمن:</label>
-                <input type="text" id="set-admin-user">
+                <label>مستخدم الآدمن:</label>
+                <input type="text" id="set-admin-user" />
               </div>
               <div class="form-group">
                 <label>باسورد الآدمن:</label>
-                <input type="text" id="set-admin-pass">
+                <input type="text" id="set-admin-pass" />
               </div>
               <div class="form-group">
-                <label>يوزر مدير المدرسة:</label>
-                <input type="text" id="set-principal-user">
+                <label>مستخدم المدير:</label>
+                <input type="text" id="set-principal-user" />
               </div>
               <div class="form-group">
-                <label>باسورد مدير المدرسة:</label>
-                <input type="text" id="set-principal-pass">
+                <label>باسورد المدير:</label>
+                <input type="text" id="set-principal-pass" />
               </div>
               <div class="form-group">
-                <label>يوزر المشرف التربوي:</label>
-                <input type="text" id="set-supervisor-user">
+                <label>مستخدم الإشراف:</label>
+                <input type="text" id="set-supervisor-user" />
               </div>
               <div class="form-group">
-                <label>باسورد المشرف التربوي:</label>
-                <input type="text" id="set-supervisor-pass">
+                <label>باسورد الإشراف:</label>
+                <input type="text" id="set-supervisor-pass" />
               </div>
             </div>
-            <button type="button" class="btn btn-danger" style="width: 100%; margin-top: 10px; justify-content: center;" onclick="saveCredentialsSettings()">💾 حفظ بيانات الدخول الجديدة</button>
+            <button type="button" class="btn btn-primary" style="width: 100%; margin-top: 10px; justify-content: center;" onclick="saveCredentialsSettings()">💾 حفظ بيانات الدخول</button>
           </div>
 
           <div class="card-box">
-            <h3>🖼️ تخصيص صور المدرسة ولوحة الإعلانات</h3>
+            <h3>🖼️ صور المدرسة ولوحة الإعلانات (اضغط على مربع الصورة لاختيارها)</h3>
             <div class="form-grid" style="margin-top: 8px;">
               <div class="form-group full">
                 <label>عنوان لوحة الإعلانات:</label>
-                <input type="text" id="set-ad-title">
+                <input type="text" id="set-ad-title" />
               </div>
               <div class="form-group full">
                 <label>نص الإعلان / التبليغ المدرسي:</label>
-                <input type="text" id="set-ad-text">
+                <input type="text" id="set-ad-text" />
               </div>
               <div class="form-group full">
-                <label>صورة المدرسة 1 (رابط أو رفع من الجهاز):</label>
-                <input type="text" id="set-img-1" placeholder="رابط الصورة...">
-                <input type="file" accept="image/*" style="margin-top:4px; font-size:11px;" onchange="uploadGalleryFile(this, 'set-img-1')">
-              </div>
-              <div class="form-group full">
-                <label>صورة المدرسة 2 (رابط أو رفع من الجهاز):</label>
-                <input type="text" id="set-img-2" placeholder="رابط الصورة...">
-                <input type="file" accept="image/*" style="margin-top:4px; font-size:11px;" onchange="uploadGalleryFile(this, 'set-img-2')">
-              </div>
-              <div class="form-group full">
-                <label>صورة المدرسة 3 (رابط أو رفع من الجهاز):</label>
-                <input type="text" id="set-img-3" placeholder="رابط الصورة...">
-                <input type="file" accept="image/*" style="margin-top:4px; font-size:11px;" onchange="uploadGalleryFile(this, 'set-img-3')">
+                <label>اضغط على أي مربع أدناه لتغيير الصورة مباشرة:</label>
+                <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px;">
+                  <div onclick="document.getElementById('file-img-1').click()" style="cursor:pointer; border:2px dashed #2563eb; border-radius:8px; overflow:hidden; height:80px;" title="اضغط لاختيار الصورة 1">
+                    <img id="preview-set-img-1" src="" style="width:100%; height:100%; object-fit:cover;">
+                    <input type="file" id="file-img-1" accept="image/*" style="display:none;" onchange="handleDirectGalleryPick(this, 1)">
+                  </div>
+                  <div onclick="document.getElementById('file-img-2').click()" style="cursor:pointer; border:2px dashed #2563eb; border-radius:8px; overflow:hidden; height:80px;" title="اضغط لاختيار الصورة 2">
+                    <img id="preview-set-img-2" src="" style="width:100%; height:100%; object-fit:cover;">
+                    <input type="file" id="file-img-2" accept="image/*" style="display:none;" onchange="handleDirectGalleryPick(this, 2)">
+                  </div>
+                  <div onclick="document.getElementById('file-img-3').click()" style="cursor:pointer; border:2px dashed #2563eb; border-radius:8px; overflow:hidden; height:80px;" title="اضغط لاختيار الصورة 3">
+                    <img id="preview-set-img-3" src="" style="width:100%; height:100%; object-fit:cover;">
+                    <input type="file" id="file-img-3" accept="image/*" style="display:none;" onchange="handleDirectGalleryPick(this, 3)">
+                  </div>
+                </div>
               </div>
             </div>
             <button type="button" class="btn btn-blue" style="width: 100%; margin-top: 10px; justify-content: center;" onclick="savePortalBrandingSettings()">🎨 حفظ وتحديث واجهات الدخول</button>
           </div>
         </div>
 
-      </aside>
+      </section>
 
-      <!-- مقبض السحب لتغيير عرض اللوحتين -->
-      <div class="resizer-bar no-print" id="panel-resizer" title="اسحب لتغيير عرض الشاشتين"></div>
+      <!-- فاصل السحب لتغيير عرض الأعمدة -->
+      <div class="resizer-handle no-print" id="panel-resizer" title="اسحب لتغيير عرض العمودين"></div>
 
-      <!-- ########## القسم الأيسر: الجداول والنتائج والتصدير ########## -->
-      <main class="left-panel" id="left-panel-box">
+      <!-- العمود الأيسر: الجداول والسجلات -->
+      <section class="panel-left" id="left-panel-box">
 
-        <!-- شريط الترحيل والطباعة الذكي -->
-        <div class="card-box no-print" id="contextual-export-bar" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; background: #f8fafc;">
-          <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-            <span id="export-context-title" style="font-weight: bold; color: #1e3a8a; font-size: 13px;">📄 تصدير وطباعة</span>
-            <button type="button" class="btn btn-danger" onclick="exportCurrentTable('pdf')">📄 PDF</button>
-            <button type="button" class="btn btn-blue" onclick="exportCurrentTable('word')">📝 Word</button>
-            <button type="button" class="btn btn-primary" onclick="exportCurrentTable('excel')">📊 Excel</button>
-          </div>
-          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-            <button type="button" class="btn btn-dark" onclick="printTable(true)">🖨️ طباعة النتائج المعروضة</button>
-            <button type="button" class="btn btn-warning" id="btn-print-no-grades" onclick="printTable(false)">🔒 طباعة بدون درجات</button>
-          </div>
-        </div>
-
-        <!-- [1] جدول البطاقة المدرسية -->
+        <!-- 1. جدول الطلاب -->
         <div id="left-students-tab" class="tab-section active">
-          <div class="table-wrapper" id="printable-students">
-            <table id="students-table">
-              <thead>
-                <tr>
-                  <th>الصورة</th>
-                  <th>رقم القيد</th>
-                  <th>اسم الطالب</th>
-                  <th>التولد / العمر</th>
-                  <th>الصف / الشعبة</th>
-                  <th>حالة الطالب</th>
-                  <th>سلوك الطالب</th>
-                  <th class="grade-col">الدرجات النهائية</th>
-                  <th class="no-print">إجراءات</th>
-                </tr>
-              </thead>
-              <tbody id="students-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- [2] شاشة الملاك والمدرسين -->
-        <div id="left-teachers-tab" class="tab-section">
-          <div id="teachers-cards-container" class="teachers-grid"></div>
-        </div>
-
-        <!-- [3] شاشة إدارة الشعب والمراحل -->
-        <div id="left-sections-tab" class="tab-section">
-          <div id="sections-breadcrumb" class="stats-bar" style="justify-content: space-between; align-items: center;"></div>
-          <div id="stages-cards-grid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px;"></div>
-          <div id="stage-sections-grid" style="display: none; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px;"></div>
-          <div id="section-students-view" style="display: none;">
-            <div class="table-wrapper" id="printable-sections">
-              <table id="audit-table">
-                <thead>
+          <div class="card-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+              <h3>📋 سجل الطلاب العام</h3>
+              <input type="text" id="search-student-input" class="no-print" placeholder="🔍 بحث بالاسم أو رقم القيد..." oninput="filterStudentsTable()" style="width: 240px;" />
+            </div>
+            <div class="table-wrapper">
+              <table id="students-table">
+                <thead ondblclick="toggleHeaderExpand()" title="دبل كليك لتكبير الجدول">
                   <tr>
-                    <th>اسم الطالب</th>
-                    <th>الصف / الشعبة</th>
+                    <th>الصورة</th>
+                    <th>رقم القيد</th>
+                    <th>الاسم الكامل</th>
+                    <th>التولد والعمر</th>
+                    <th>المرحلة والشعبة</th>
+                    <th>الحالة</th>
+                    <th>السلوك</th>
                     <th class="grade-col">الدرجات النهائية</th>
-                    <th class="grade-col">التقدير العام</th>
-                    <th>حالة وسلوك الطالب</th>
-                    <th class="no-print">نقل لشعبة</th>
+                    <th class="no-print">إجراءات</th>
                   </tr>
                 </thead>
-                <tbody id="audit-tbody"></tbody>
+                <tbody id="students-tbody"></tbody>
               </table>
             </div>
           </div>
         </div>
 
-        <!-- [4] شاشة المواد والجدول الأسبوعي -->
-        <div id="left-subjects-tab" class="tab-section">
-          <div class="card-box no-print" style="display: flex; gap: 8px; flex-wrap: wrap; background: #e0f2fe;">
-            <button type="button" class="btn btn-primary" onclick="switchSubjectSubView('subjects-list')">📚 المواد والشعب</button>
-            <button type="button" class="btn btn-blue" onclick="switchSubjectSubView('weekly-schedule')">🗓️ الجدول الأسبوعي</button>
-            <button type="button" class="btn btn-dark" onclick="switchSubjectSubView('exam-schedule')">📝 جدول الامتحانات</button>
+        <!-- 2. جدول المدرسين -->
+        <div id="left-teachers-tab" class="tab-section">
+          <div class="card-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+              <h3 ondblclick="toggleHeaderExpand()" style="cursor:pointer;">👨‍🏫 كادر المدرسة والمدرسين</h3>
+              <input type="text" id="search-teacher-input" class="no-print" placeholder="🔍 بحث عن مدرس أو مادة..." oninput="filterTeachersList()" style="width: 220px;" />
+            </div>
+            <div id="teachers-cards-container" class="teachers-grid"></div>
           </div>
-          <div id="subview-subjects-list" class="subject-subview">
-            <div id="subjects-stats-bar" class="stats-bar"></div>
+        </div>
+
+        <!-- 3. جدول الشعب والمراحل -->
+        <div id="left-sections-tab" class="tab-section">
+          <div class="card-box">
+            <div id="sections-breadcrumb" style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 12px; flex-wrap:wrap; gap:8px;"></div>
+            <div id="stages-cards-grid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap:12px;"></div>
+            <div id="stage-sections-grid" style="display:none; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap:12px;"></div>
+            <div id="section-students-view" style="display:none;">
+              <div class="table-wrapper">
+                <table id="audit-table">
+                  <thead ondblclick="toggleHeaderExpand()">
+                    <tr>
+                      <th>اسم الطالب</th>
+                      <th>الصف والشعبة</th>
+                      <th class="grade-col">الدرجات النهائية</th>
+                      <th class="grade-col">المعدل والنتيجة</th>
+                      <th>الحالة والسلوك</th>
+                      <th class="no-print">نقل لشعبة أخرى</th>
+                    </tr>
+                  </thead>
+                  <tbody id="audit-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. جدول المواد والجداول -->
+        <div id="left-subjects-tab" class="tab-section">
+          <div class="card-box no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div id="subjects-stats-bar" style="display:flex; gap:8px;"></div>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn btn-blue" onclick="switchSubjectSubView('subjects-list')">📚 المواد الدراسية</button>
+              <button type="button" class="btn btn-primary" onclick="switchSubjectSubView('weekly-schedule')">🗓️ الجدول الأسبوعي</button>
+              <button type="button" class="btn btn-dark" onclick="switchSubjectSubView('exam-schedule')">📝 جدول الامتحانات</button>
+            </div>
+          </div>
+
+          <div id="subview-subjects-list" class="card-box subject-subview">
+            <h3>📚 المواد الدراسية الموزعة</h3>
             <div class="table-wrapper">
               <table id="subjects-summary-table">
-                <thead><tr><th>المادة</th><th>الصف</th><th>المدرس</th><th>الحصص</th><th>الشعب</th><th class="no-print">إجراءات</th></tr></thead>
+                <thead ondblclick="toggleHeaderExpand()">
+                  <tr>
+                    <th>المادة</th>
+                    <th>المرحلة</th>
+                    <th>المدرس</th>
+                    <th>الحصص</th>
+                    <th>الشعب</th>
+                    <th class="no-print">حذف</th>
+                  </tr>
+                </thead>
                 <tbody id="subjects-summary-tbody"></tbody>
               </table>
             </div>
           </div>
-          <div id="subview-weekly-schedule" class="subject-subview" style="display: none;">
-            <div id="weekly-schedule-header" class="stats-bar"></div>
+
+          <div id="subview-weekly-schedule" class="subject-subview" style="display:none;">
+            <div id="weekly-schedule-header" style="margin-bottom: 10px;"></div>
             <div id="weekly-schedules-multi-container"></div>
           </div>
-          <div id="subview-exam-schedule" class="subject-subview" style="display: none;">
-            <div id="exam-schedule-header" class="stats-bar"></div>
+
+          <div id="subview-exam-schedule" class="card-box subject-subview" style="display:none;">
+            <div id="exam-schedule-header" style="margin-bottom: 10px;"></div>
             <div class="table-wrapper">
               <table id="exam-schedule-table">
-                <thead><tr><th>ت</th><th>اليوم</th><th>التاريخ</th><th>المادة</th><th>الصف</th><th>ملاحظات</th></tr></thead>
+                <thead ondblclick="toggleHeaderExpand()">
+                  <tr>
+                    <th>ت</th>
+                    <th>اليوم</th>
+                    <th>التاريخ</th>
+                    <th>المادة</th>
+                    <th>الصف</th>
+                    <th>ملاحظات</th>
+                  </tr>
+                </thead>
                 <tbody id="exam-schedule-tbody"></tbody>
               </table>
             </div>
           </div>
         </div>
 
-        <!-- [5] شاشة حقل المدرس -->
+        <!-- 5. سجل المدرس -->
         <div id="left-teacher-field-tab" class="tab-section">
-          <div class="card-box no-print" style="display: flex; gap: 8px; flex-wrap: wrap; background: #e0f2fe;">
-            <button type="button" class="btn btn-primary" onclick="switchTfSubView('grades-book')">📊 سجل الدرجات السنوي الموحد</button>
-            <button type="button" class="btn btn-blue" onclick="switchTfSubView('overview')">👥 سلوك الطلاب والدرجات</button>
-            <button type="button" class="btn btn-warning" onclick="switchTfSubView('attendance-book')">📅 سجل الحضور اليومي</button>
+          <div class="card-box no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div id="tf-header-info" style="display:flex; gap:8px; flex-wrap:wrap;"></div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" onclick="switchTfSubView('gradebook')">📝 سجل الدرجات السنوي</button>
+              <button type="button" class="btn btn-dark" onclick="switchTfSubView('attendance')">📅 سجل الحضور والغياب اليومي</button>
+              <button type="button" class="btn btn-blue" onclick="switchTfSubView('overview')">📊 الملخص والسلوك</button>
+              <button type="button" class="btn btn-warning" onclick="customizeSubjectRubric()">⚙️ تخصيص مفردات النشاط</button>
+            </div>
           </div>
 
-          <div id="tf-header-info" class="stats-bar" style="justify-content: space-between; align-items: center;"></div>
-          <div id="tf-lock-status-banner"></div>
-
-          <div id="tf-subview-grades-book" class="tf-subview">
-            <div class="table-wrapper" id="tf-gradebook-container"></div>
+          <div id="tf-subview-gradebook" class="card-box tf-subview">
+            <div id="tf-lock-status-banner"></div>
+            <div id="tf-gradebook-container" class="table-wrapper" ondblclick="toggleHeaderExpand()"></div>
           </div>
 
-          <div id="tf-subview-overview" class="tf-subview" style="display: none;">
+          <div id="tf-subview-attendance" class="card-box tf-subview" style="display:none;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+              <h3>📅 سجل الحضور والغياب اليومي للطلاب</h3>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <label>اختر التاريخ:</label>
+                <input type="date" id="tf-attendance-date" onchange="renderTeacherField()" />
+              </div>
+            </div>
+            <div id="tf-day-status-note" style="margin-bottom: 8px; font-weight: bold; font-size: 13px;"></div>
             <div class="table-wrapper">
-              <table id="tf-results-table">
-                <thead><tr><th>الصورة</th><th>اسم الطالب</th><th>الصف</th><th>الشعبة</th><th class="grade-col" id="tf-grades-col-header">الدرجات</th><th>السلوك</th></tr></thead>
-                <tbody id="tf-results-tbody"></tbody>
+              <table id="tf-attendance-table">
+                <thead ondblclick="toggleHeaderExpand()">
+                  <tr>
+                    <th>اسم الطالب</th>
+                    <th>الصف والشعبة</th>
+                    <th>التاريخ</th>
+                    <th>حالة الدوام</th>
+                    <th>ملاحظات الطالب في هذا اليوم</th>
+                  </tr>
+                </thead>
+                <tbody id="tf-attendance-tbody"></tbody>
               </table>
             </div>
           </div>
 
-          <div id="tf-subview-attendance-book" class="tf-subview" style="display: none;">
+          <div id="tf-subview-overview" class="card-box tf-subview" style="display:none;">
+            <h3>📊 ملخص الدرجات النهائية وتقييم السلوك</h3>
             <div class="table-wrapper">
-              <table id="tf-attendance-table">
-                <thead><tr><th>اسم الطالب</th><th>الصف / الشعبة</th><th>التاريخ</th><th>الحضور</th><th>ملاحظات اليوم (داخلية)</th></tr></thead>
-                <tbody id="tf-attendance-tbody"></tbody>
+              <table id="tf-results-table">
+                <thead ondblclick="toggleHeaderExpand()">
+                  <tr>
+                    <th>الصورة</th>
+                    <th>اسم الطالب</th>
+                    <th>المرحلة</th>
+                    <th>الشعبة</th>
+                    <th class="grade-col" id="tf-grades-col-header">الدرجة النهائية</th>
+                    <th>تقييم السلوك</th>
+                  </tr>
+                </thead>
+                <tbody id="tf-results-tbody"></tbody>
               </table>
             </div>
           </div>
         </div>
 
-        <!-- [6] شاشة نافذة المدير (الاطلاع على سجل الدرجات والترحيل + حضور الملاك + التفويضات) -->
+        <!-- 6. نافذة المدير -->
         <div id="left-principal-tab" class="tab-section">
-          <div class="card-box no-print" style="display: flex; gap: 8px; flex-wrap: wrap; background: #e0f2fe;">
-            <button type="button" class="btn btn-primary" onclick="switchPrincipalSubView('grades-audit')">📊 سجل تدقيق الدرجات قبل الترحيل</button>
-            <button type="button" class="btn btn-blue" onclick="switchPrincipalSubView('staff-attendance')">📅 سجل حضور المدرسين والموظفين</button>
-            <button type="button" class="btn btn-warning" onclick="switchPrincipalSubView('governance-log')">🔐 حالة الترحيل والتفويضات</button>
+          <div class="card-box no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div id="principal-stats-bar" style="display:flex; gap:8px;"></div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary" onclick="switchPrincipalSubView('grades-audit')">📊 تدقيق درجات الطلاب</button>
+              <button type="button" class="btn btn-blue" onclick="switchPrincipalSubView('staff-attendance')">🕒 حضور وانصراف الملاك</button>
+              <button type="button" class="btn btn-dark" onclick="switchPrincipalSubView('governance-log')">🔒 موقف ترحيل المواد</button>
+            </div>
           </div>
 
-          <div id="principal-stats-bar" class="stats-bar"></div>
-
-          <!-- أ. سجل تدقيق الدرجات قبل ترحيلها للنتائج -->
-          <div id="principal-subview-grades-audit">
+          <div id="principal-subview-grades-audit" class="card-box">
+            <h3>📊 سجل تدقيق الدرجات قبل الترحيل إلى النتائج والمشرف</h3>
             <div class="table-wrapper">
               <table id="principal-grades-audit-table">
-                <thead>
+                <thead ondblclick="toggleHeaderExpand()">
                   <tr>
                     <th>رقم القيد</th>
                     <th>اسم الطالب</th>
-                    <th>الصف / الشعبة</th>
-                    <th class="grade-col">درجات المواد المسجلة</th>
-                    <th class="grade-col">المعدل التقديري</th>
-                    <th>حالة الترحيل لسجل النتائج</th>
+                    <th>المرحلة والشعبة</th>
+                    <th class="grade-col">درجات المواد المدخلة</th>
+                    <th class="grade-col">المعدل</th>
+                    <th>موقف الترحيل</th>
                   </tr>
                 </thead>
                 <tbody id="principal-grades-audit-tbody"></tbody>
@@ -1041,17 +928,17 @@
             </div>
           </div>
 
-          <!-- ب. سجل حضور المدرسين والموظفين -->
-          <div id="principal-subview-staff-attendance" style="display: none;">
+          <div id="principal-subview-staff-attendance" class="card-box" style="display:none;">
+            <h3>🕒 سجل حضور وإجازات المدرسين والموظفين</h3>
             <div class="table-wrapper">
               <table id="staff-attendance-table">
-                <thead>
+                <thead ondblclick="toggleHeaderExpand()">
                   <tr>
                     <th>الاسم الكامل</th>
                     <th>الاختصاص / المادة</th>
                     <th>التاريخ</th>
-                    <th>حالة الحضور</th>
-                    <th>ملاحظات الإدارة</th>
+                    <th>حالة الدوام</th>
+                    <th>ملاحظات إدارية</th>
                   </tr>
                 </thead>
                 <tbody id="staff-attendance-tbody"></tbody>
@@ -1059,16 +946,16 @@
             </div>
           </div>
 
-          <!-- ج. حالة الترحيل والتفويضات -->
-          <div id="principal-subview-governance-log" style="display: none;">
+          <div id="principal-subview-governance-log" class="card-box" style="display:none;">
+            <h3>🔒 موقف صلاحيات التعديل والترحيل للمواد الدراسية</h3>
             <div class="table-wrapper">
               <table id="governance-status-table">
-                <thead>
+                <thead ondblclick="toggleHeaderExpand()">
                   <tr>
                     <th>المادة الدراسية</th>
-                    <th>حالة التعديل للمدرس</th>
-                    <th>حالة الترحيل للنتائج والمشرف</th>
-                    <th>تاريخ انتهاء التفويض</th>
+                    <th>حالة القفل / المهلة</th>
+                    <th>موقف الترحيل للنتائج</th>
+                    <th>انتهاء التفويض المؤقت</th>
                   </tr>
                 </thead>
                 <tbody id="governance-status-tbody"></tbody>
@@ -1077,25 +964,28 @@
           </div>
         </div>
 
-        <!-- [7] شاشة حقل الإشراف التربوي -->
+        <!-- 7. حقل الإشراف -->
         <div id="left-supervisor-tab" class="tab-section">
-          <div class="card-box no-print" style="display: flex; gap: 8px; flex-wrap: wrap; background: #fef3c7;">
-            <button type="button" class="btn btn-primary" onclick="switchSupervisorSubView('visits-log')">📋 سجل زيارات وملاحظات المشرفين</button>
-            <button type="button" class="btn btn-blue" onclick="switchSupervisorSubView('teachers-overview')">👨‍🏫 الاطلاع على المدرسين واختصاصاتهم</button>
+          <div class="card-box no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+            <div id="supervisor-stats-bar" style="display:flex; gap:8px;"></div>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn btn-primary" onclick="switchSupervisorSubView('visits-log')">📋 سجل الزيارات والتوجيهات</button>
+              <button type="button" class="btn btn-blue" onclick="switchSupervisorSubView('teachers-overview')">👨‍🏫 كشف المدرسين والاختصاصات</button>
+            </div>
           </div>
 
-          <div id="supervisor-subview-visits-log">
-            <div id="supervisor-stats-bar" class="stats-bar"></div>
+          <div id="supervisor-subview-visits-log" class="card-box">
+            <h3>📋 سجل الزيارات الإشرافية للمدرسة</h3>
             <div class="table-wrapper">
               <table id="supervisor-visits-table">
-                <thead>
+                <thead ondblclick="toggleHeaderExpand()">
                   <tr>
                     <th>اسم المشرف</th>
-                    <th>نوع الإشراف / المادة</th>
+                    <th>الصفة / الاختصاص</th>
                     <th>تاريخ الزيارة</th>
-                    <th>عدد الزيارات المسجلة</th>
-                    <th>ملاحظات وتوصيات المشرف</th>
-                    <th class="no-print">إجراءات</th>
+                    <th>عدد الزيارات</th>
+                    <th>التوجيهات والملاحظات</th>
+                    <th class="no-print">حذف</th>
                   </tr>
                 </thead>
                 <tbody id="supervisor-visits-tbody"></tbody>
@@ -1103,17 +993,18 @@
             </div>
           </div>
 
-          <div id="supervisor-subview-teachers-overview" style="display: none;">
+          <div id="supervisor-subview-teachers-overview" class="card-box" style="display:none;">
+            <h3>👨‍🏫 كشف الملاك التدريسي حسب الاختصاص</h3>
             <div class="table-wrapper">
-              <table id="supervisor-teachers-table">
-                <thead>
+              <table>
+                <thead ondblclick="toggleHeaderExpand()">
                   <tr>
                     <th>اسم المدرس</th>
-                    <th>التحصيل الدراسي</th>
-                    <th>الاختصاص العلمي</th>
-                    <th>المادة الدراسية</th>
-                    <th>نصاب الحصص</th>
-                    <th>الصفوف والشعب</th>
+                    <th>الدرجة الوظيفية</th>
+                    <th>الاختصاص</th>
+                    <th>المادة</th>
+                    <th>الحصص</th>
+                    <th>المراحل والشعب</th>
                   </tr>
                 </thead>
                 <tbody id="supervisor-teachers-tbody"></tbody>
@@ -1122,40 +1013,46 @@
           </div>
         </div>
 
-        <!-- [8] شاشة النتائج المعتمدة (لا تُعتمد إلا بعد مصادقة وترحيل المدير) -->
+        <!-- 8. النتائج المعتمدة -->
         <div id="left-results-tab" class="tab-section">
-          <div id="results-certification-notice" class="card-box" style="background: #eff6ff; border-right: 5px solid #1e3a8a; font-size: 13px; color: #1e3a8a; font-weight: bold;"></div>
-          <div class="table-wrapper" id="results-list-wrapper">
-            <table id="final-results-table">
-              <thead>
-                <tr>
-                  <th>رقم القيد</th>
-                  <th>اسم الطالب</th>
-                  <th>الصف / الشعبة</th>
-                  <th class="grade-col">المجموع الكلي</th>
-                  <th class="grade-col">المعدل العام</th>
-                  <th>النتيجة النهائية المعتمدة</th>
-                  <th class="no-print">بطاقة الدرجات الرسمية</th>
-                </tr>
-              </thead>
-              <tbody id="final-results-tbody"></tbody>
-            </table>
+          <div class="card-box" id="results-list-wrapper">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+              <h3>🏆 سجل النتائج النهائية المعتمدة</h3>
+              <span id="results-certification-notice" style="font-size: 12px; font-weight: bold; color: #16a34a;"></span>
+            </div>
+            <div class="table-wrapper">
+              <table id="final-results-table">
+                <thead ondblclick="toggleHeaderExpand()">
+                  <tr>
+                    <th>رقم القيد</th>
+                    <th>اسم الطالب</th>
+                    <th>الصف والشعبة</th>
+                    <th class="grade-col">المجموع</th>
+                    <th class="grade-col">المعدل</th>
+                    <th>النتيجة النهائية</th>
+                    <th class="no-print">بطاقة الدرجات</th>
+                  </tr>
+                </thead>
+                <tbody id="final-results-tbody"></tbody>
+              </table>
+            </div>
           </div>
-          <div id="official-report-card-container" style="display: none;"></div>
+
+          <div id="official-report-card-container" style="display:none;"></div>
         </div>
 
-        <!-- [9] شاشة الضبط وإدارة الحسابات والصلاحيات (للآدمن فقط) -->
+        <!-- 9. الضبط والصلاحيات -->
         <div id="left-settings-tab" class="tab-section">
           <div class="card-box">
-            <h3 style="color: #1e3a8a; margin-bottom: 10px;">🔗 روابط البوابات المعزولة للمشاركة (انسخ الرابط المناسب لكل فئة)</h3>
+            <h3>🔗 الروابط المباشرة للبوابات المعزولة (انسخ الرابط وأرسله للفئة المختصة)</h3>
             <div class="table-wrapper">
               <table>
                 <thead>
                   <tr>
-                    <th>البوابة</th>
-                    <th>الوصف والصلاحية</th>
+                    <th>اسم البوابة</th>
+                    <th>الفئة المستهدفة</th>
                     <th>الرابط المباشر</th>
-                    <th>إجراء</th>
+                    <th>نسخ</th>
                   </tr>
                 </thead>
                 <tbody id="portal-links-tbody"></tbody>
@@ -1164,38 +1061,38 @@
           </div>
 
           <div class="card-box">
-            <h3 style="color: #1e3a8a; margin-bottom: 10px;">🛡️ مصفوفة الصلاحيات لكل دور (حدد التبويبات المسموحة لكل فئة)</h3>
+            <h3>🛡️ مصفوفة صلاحيات الوصول للتبويبات لكل فئة</h3>
             <div class="table-wrapper">
               <table>
                 <thead>
                   <tr>
-                    <th>الدور الوظيفي</th>
-                    <th>البطاقة</th>
-                    <th>الملاك</th>
-                    <th>الشعب</th>
-                    <th>المواد</th>
-                    <th>حقل المدرس</th>
-                    <th>نافذة المدير</th>
-                    <th>حقل الإشراف</th>
-                    <th>النتائج</th>
+                    <th>الفئة / الدور</th>
+                    <th>1. الطلاب</th>
+                    <th>2. الملاك</th>
+                    <th>3. الشعب</th>
+                    <th>4. المواد</th>
+                    <th>5. المدرس</th>
+                    <th>6. المدير</th>
+                    <th>7. الإشراف</th>
+                    <th>8. النتائج</th>
                   </tr>
                 </thead>
                 <tbody id="role-permissions-tbody"></tbody>
               </table>
             </div>
-            <button type="button" class="btn btn-primary" style="margin-top: 10px;" onclick="savePermissionsMatrix()">💾 حفظ مصفوفة الصلاحيات</button>
+            <button type="button" class="btn btn-primary" style="margin-top: 10px;" onclick="savePermissionsMatrix()">💾 حفظ وتطبيق الصلاحيات</button>
           </div>
 
           <div class="card-box">
-            <h3 style="color: #1e3a8a; margin-bottom: 10px;">👨‍🏫 إدارة كلمات المرور الخاصة بالمدرسين</h3>
+            <h3>👨‍🏫 إدارة كلمات مرور المدرسين</h3>
             <div class="table-wrapper">
               <table>
                 <thead>
                   <tr>
                     <th>اسم المدرس</th>
                     <th>المادة</th>
-                    <th>رمز الدخول (User)</th>
-                    <th>كلمة المرور الخاصة بالمدرس</th>
+                    <th>اسم المستخدم</th>
+                    <th>كلمة المرور</th>
                   </tr>
                 </thead>
                 <tbody id="teachers-passwords-tbody"></tbody>
@@ -1204,14 +1101,10 @@
           </div>
         </div>
 
-      </main>
-    </div>
+      </section>
+    </main>
   </div>
 
-  <!-- تحميل المكتبات الخارجية ثم ملف app.js -->
-  <script src="https://jsdelivr.net"></script>
-  <script src="https://cloudflare.com"></script>
-  <script src="https://cloudflare.com"></script>
   <script src="app.js"></script>
 </body>
 </html>
