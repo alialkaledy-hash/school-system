@@ -82,6 +82,23 @@ function previewImage(input, previewId) {
   }
 }
 
+function calculateStudentGradeEvaluation(gradesObj) {
+  if (!gradesObj || Object.keys(gradesObj).length === 0) return 'لا توجد درجات';
+  const values = Object.values(gradesObj).map(Number).filter(n => !isNaN(n));
+  if (values.length === 0) return 'لا توجد درجات';
+
+  const hasFail = values.some(v => v < 50);
+  const avg = values.reduce((a, b) => a + b, 0) / values.length;
+  const avgText = `(${avg.toFixed(1)}%)`;
+
+  if (hasFail) return `<span style="color:#dc2626; font-weight:bold;">مكمل / راسب ${avgText}</span>`;
+  if (avg >= 90) return `<span style="color:#16a34a; font-weight:bold;">امتياز ${avgText}</span>`;
+  if (avg >= 80) return `<span style="color:#0284c7; font-weight:bold;">جيد جداً ${avgText}</span>`;
+  if (avg >= 70) return `<span style="color:#2563eb; font-weight:bold;">جيد ${avgText}</span>`;
+  if (avg >= 60) return `<span style="color:#d97706; font-weight:bold;">متوسط ${avgText}</span>`;
+  return `<span style="color:#475569; font-weight:bold;">مقبول ${avgText}</span>`;
+}
+
 // ========================================================
 // 3. التهيئة وتحميل البيانات عند فتح الصفحة
 // ========================================================
@@ -144,7 +161,10 @@ async function refreshAllData() {
       full_name: s.full_name || s.name || s.student_name || 'بدون اسم',
       stage: s.stage || s.grade_level || 'الأول',
       section: s.section || s.class_section || 'أ',
-      gender: s.gender || 'ذكر'
+      gender: s.gender || 'ذكر',
+      status: s.status || 'مستمر بالدراسة',
+      behavior: s.behavior || 'لم يُقيّم بعد',
+      notes: s.notes || ''
     }));
 
     allTeachers = (tcRes.data || []).map(t => ({
@@ -218,7 +238,7 @@ async function redoAction() {
 }
 
 // ========================================================
-// 5. إدارة الطلاب + الانتقال التلقائي لقيد جديد بعد الحفظ
+// 5. إدارة الطلاب + الحالة + السلوك + الملاحظات
 // ========================================================
 async function saveStudent() {
   const id = document.getElementById('student-id').value;
@@ -229,7 +249,10 @@ async function saveStudent() {
     attendance: document.getElementById('student-attendance').value,
     stage: document.getElementById('student-stage').value,
     section: document.getElementById('student-section').value,
+    status: document.getElementById('student-status').value,
+    behavior: document.getElementById('student-behavior').value,
     phone_address: document.getElementById('student-phone').value.trim(),
+    notes: document.getElementById('student-notes').value.trim(),
     photo_url: preview.src
   };
 
@@ -272,17 +295,24 @@ function editStudentById(id) {
   document.getElementById('student-attendance').value = st.attendance || 'حاضر';
   document.getElementById('student-stage').value = st.stage;
   document.getElementById('student-section').value = st.section;
+  document.getElementById('student-status').value = st.status || 'مستمر بالدراسة';
+  document.getElementById('student-behavior').value = st.behavior || 'لم يُقيّم بعد';
   document.getElementById('student-phone').value = st.phone_address || '';
+  document.getElementById('student-notes').value = st.notes || '';
 
   const preview = document.getElementById('student-photo-preview');
-  preview.src = st.photo_url || (st.gender === 'أنثى' ? AVATAR_GIRL : AVATAR_BOY);
-  preview.dataset.customImage = st.photo_url ? "true" : "";
+  const hasCustom = st.photo_url && !st.photo_url.startsWith('data:image/svg+xml');
+  preview.src = hasCustom ? st.photo_url : (st.gender === 'أنثى' ? AVATAR_GIRL : AVATAR_BOY);
+  preview.dataset.customImage = hasCustom ? "true" : "";
 }
 
 function resetStudentForm() {
   document.getElementById('student-id').value = '';
   document.getElementById('student-name').value = '';
+  document.getElementById('student-status').value = 'مستمر بالدراسة';
+  document.getElementById('student-behavior').value = 'لم يُقيّم بعد';
   document.getElementById('student-phone').value = '';
+  document.getElementById('student-notes').value = '';
   document.getElementById('student-photo-file').value = '';
   const preview = document.getElementById('student-photo-preview');
   delete preview.dataset.customImage;
@@ -321,17 +351,25 @@ function renderStudentsTable() {
 
   const filtered = allStudents.filter(s => s.full_name.includes(q));
   filtered.forEach(st => {
-    const avatar = st.photo_url || (st.gender === 'أنثى' ? AVATAR_GIRL : AVATAR_BOY);
-    const gradesSummary = st.grades ? Object.entries(st.grades).map(([k, v]) => `${k}: ${v}`).join(' | ') : 'لا توجد درجات';
+    const hasCustom = st.photo_url && !st.photo_url.startsWith('data:image/svg+xml');
+    const avatar = hasCustom ? st.photo_url : (st.gender === 'أنثى' ? AVATAR_GIRL : AVATAR_BOY);
+    const gradesSummary = st.grades && Object.keys(st.grades).length > 0
+      ? Object.entries(st.grades).map(([k, v]) => `${k}: ${v}`).join(' | ')
+      : 'لا توجد درجات';
+    const statusBadge = (st.status === 'منقطع' || st.status === 'مفصول')
+      ? `<span style="color:#dc2626; font-weight:bold;">${st.status}</span>`
+      : `<span style="color:#16a34a; font-weight:bold;">${st.status || 'مستمر بالدراسة'}</span>`;
+
     tbody.innerHTML += `
       <tr>
         <td><img src="${avatar}" style="width:40px; height:40px; border-radius:50%; object-fit:cover;"></td>
         <td><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
-        <td>${st.gender || 'ذكر'}</td>
-        <td>${st.stage}</td>
-        <td>${st.section}</td>
+        <td>${st.stage} (${st.section})</td>
+        <td>${statusBadge}</td>
+        <td><strong>${st.behavior || 'لم يُقيّم بعد'}</strong></td>
         <td>${st.attendance || 'حاضر'}</td>
         <td class="grade-col">${gradesSummary}</td>
+        <td>${st.notes || '-'}</td>
         <td class="no-print">
           <button type="button" class="btn btn-blue" onclick="editStudentById(${st.id})">تعديل</button>
           <button type="button" class="btn btn-danger" onclick="deleteStudent(${st.id})">حذف</button>
@@ -344,7 +382,7 @@ function renderStudentsTable() {
 function filterStudentsTable() { renderStudentsTable(); }
 
 // ========================================================
-// 6. إدارة الشعب والمراحل والجرودات
+// 6. إدارة الشعب والمراحل (الدرجات لكل المواد + التقديرات + الملاحظات)
 // ========================================================
 function renderAuditTable() {
   const nameFilter = document.getElementById('audit-student-name').value.trim();
@@ -374,47 +412,109 @@ function renderAuditTable() {
   });
 
   filtered.forEach(st => {
-    const gradesText = st.grades ? Object.entries(st.grades).map(([k, v]) => `${k}: ${v}`).join(' ، ') : '-';
+    const gradesText = st.grades && Object.keys(st.grades).length > 0
+      ? Object.entries(st.grades).map(([k, v]) => `<strong>${k}:</strong> ${v}`).join(' | ')
+      : 'لا توجد درجات';
+    const evaluationHtml = calculateStudentGradeEvaluation(st.grades);
+
     tbody.innerHTML += `
       <tr>
-        <td><span class="clickable-name" onclick="editStudentById(${st.id})">${st.full_name}</span></td>
-        <td>${st.stage}</td>
-        <td>${st.section}</td>
-        <td>${st.attendance || 'حاضر'}</td>
+        <td><span class="clickable-name" onclick="editStudentById(${st.id})" title="اضغط لعرض التفاصيل أو التعديل">${st.full_name}</span></td>
+        <td>${st.stage} - شعبة ${st.section}</td>
         <td class="grade-col">${gradesText}</td>
+        <td class="grade-col">${evaluationHtml}</td>
+        <td>${st.status || 'مستمر بالدراسة'} <br><small style="color:#475569;">السلوك: ${st.behavior || 'لم يُقيّم'}</small></td>
+        <td>${st.notes || '-'}</td>
+        <td class="no-print">
+          <button type="button" class="btn btn-blue" onclick="editStudentById(${st.id})">تفاصيل / تعديل</button>
+        </td>
       </tr>
     `;
   });
 }
 
 // ========================================================
-// 7. إدارة المدرسين + الانتقال التلقائي لقيد جديد بعد الحفظ
+// 7. إدارة الملاك والمدرسين + تحديد جميع المراحل وجميع الشعب
 // ========================================================
+function toggleAllStages(masterCb) {
+  document.querySelectorAll('.stage-cb').forEach(cb => {
+    cb.checked = masterCb.checked;
+  });
+  toggleSections();
+}
+
+function toggleAllSections(masterCb) {
+  document.querySelectorAll('.section-cb').forEach(cb => {
+    cb.checked = masterCb.checked;
+  });
+}
+
+function syncAllSectionsCheckbox() {
+  const allSecCbs = Array.from(document.querySelectorAll('.section-cb'));
+  const allSecMaster = document.getElementById('select-all-sections');
+  if (allSecMaster) {
+    allSecMaster.checked = allSecCbs.length > 0 && allSecCbs.every(c => c.checked);
+  }
+}
+
 function toggleSections() {
-  const checked = document.querySelectorAll('.stage-cb:checked');
+  const allStageCbs = Array.from(document.querySelectorAll('.stage-cb'));
+  const checked = allStageCbs.filter(c => c.checked);
+  const allStagesMaster = document.getElementById('select-all-stages');
+  if (allStagesMaster) {
+    allStagesMaster.checked = allStageCbs.length > 0 && checked.length === allStageCbs.length;
+  }
+
   const container = document.getElementById('sections-container');
   container.style.display = checked.length > 0 ? 'block' : 'none';
-  if (checked.length === 0) document.querySelectorAll('.section-cb').forEach(c => c.checked = false);
+  if (checked.length === 0) {
+    document.querySelectorAll('.section-cb').forEach(c => c.checked = false);
+    const allSecMaster = document.getElementById('select-all-sections');
+    if (allSecMaster) allSecMaster.checked = false;
+  }
 }
 
 function getSelectedStagesAndSections() {
-  const stages = Array.from(document.querySelectorAll('.stage-cb:checked')).map(c => c.value);
-  const sections = Array.from(document.querySelectorAll('.section-cb:checked')).map(c => c.value);
+  const allStageCbs = Array.from(document.querySelectorAll('.stage-cb'));
+  const allSecCbs = Array.from(document.querySelectorAll('.section-cb'));
+  const stages = allStageCbs.filter(c => c.checked).map(c => c.value);
+  const sections = allSecCbs.filter(c => c.checked).map(c => c.value);
+
   if (stages.length === 0) return 'غير محدد';
-  return `${stages.join('، ')}${sections.length ? ' / شعبة (' + sections.join('، ') + ')' : ''}`;
+  const stageText = (stages.length === allStageCbs.length) ? 'جميع المراحل' : stages.join('، ');
+  let secText = '';
+  if (sections.length > 0) {
+    secText = (sections.length === allSecCbs.length) ? ' / شعبة (جميع الشعب)' : ` / شعبة (${sections.join('، ')})`;
+  }
+  return `${stageText}${secText}`;
 }
 
 function setCheckboxesFromSavedText(text) {
   document.querySelectorAll('.stage-cb, .section-cb').forEach(c => c.checked = false);
+  const allStagesMaster = document.getElementById('select-all-stages');
+  const allSecMaster = document.getElementById('select-all-sections');
+  if (allStagesMaster) allStagesMaster.checked = false;
+  if (allSecMaster) allSecMaster.checked = false;
+
   if (!text || text === 'غير محدد') return toggleSections();
 
   const [stagesPart, secPart] = text.split(' / شعبة ');
-  const savedStages = (stagesPart || '').split('، ').map(s => s.trim());
-  const savedSecs = (secPart || '').replace(/[()]/g, '').split('، ').map(s => s.trim());
+  if (stagesPart && stagesPart.includes('جميع المراحل')) {
+    document.querySelectorAll('.stage-cb').forEach(c => c.checked = true);
+  } else {
+    const savedStages = (stagesPart || '').split('، ').map(s => s.trim());
+    document.querySelectorAll('.stage-cb').forEach(c => { if (savedStages.includes(c.value)) c.checked = true; });
+  }
 
-  document.querySelectorAll('.stage-cb').forEach(c => { if (savedStages.includes(c.value)) c.checked = true; });
   toggleSections();
-  document.querySelectorAll('.section-cb').forEach(c => { if (savedSecs.includes(c.value)) c.checked = true; });
+
+  if (secPart && secPart.includes('جميع الشعب')) {
+    document.querySelectorAll('.section-cb').forEach(c => c.checked = true);
+  } else {
+    const savedSecs = (secPart || '').replace(/[()]/g, '').split('، ').map(s => s.trim());
+    document.querySelectorAll('.section-cb').forEach(c => { if (savedSecs.includes(c.value)) c.checked = true; });
+  }
+  syncAllSectionsCheckbox();
 }
 
 async function saveTeacher() {
@@ -473,8 +573,9 @@ function editTeacher(id) {
   setCheckboxesFromSavedText(t.stage_section);
 
   const preview = document.getElementById('teacher-photo-preview');
-  preview.src = t.photo_url || (t.gender === 'أنثى' ? AVATAR_GIRL : AVATAR_BOY);
-  preview.dataset.customImage = t.photo_url ? "true" : "";
+  const hasCustom = t.photo_url && !t.photo_url.startsWith('data:image/svg+xml');
+  preview.src = hasCustom ? t.photo_url : (t.gender === 'أنثى' ? AVATAR_GIRL : AVATAR_BOY);
+  preview.dataset.customImage = hasCustom ? "true" : "";
 }
 
 function resetTeacherForm() {
@@ -522,7 +623,8 @@ function renderTeachersList() {
   container.innerHTML = '';
 
   allTeachers.filter(t => t.name.includes(q) || (t.subject || '').includes(q)).forEach(t => {
-    const avatar = t.photo_url || (t.gender === 'أنثى' ? AVATAR_GIRL : AVATAR_BOY);
+    const hasCustom = t.photo_url && !t.photo_url.startsWith('data:image/svg+xml');
+    const avatar = hasCustom ? t.photo_url : (t.gender === 'أنثى' ? AVATAR_GIRL : AVATAR_BOY);
     container.innerHTML += `
       <div class="teacher-card">
         <div style="display:flex; align-items:center; gap:10px;">
@@ -638,11 +740,27 @@ async function updateStudentGrade(studentId, subjectName, newGrade) {
   } else {
     saveToLocalFallback();
   }
+  renderStudentsTable();
+  renderAuditTable();
+  renderTeacherField();
 }
 
 // ========================================================
-// 9. تبويب حقل المدرس (البحث بالنطاق + صلاحية عرض الدرجات)
+// 9. تبويب حقل المدرس (البحث بالنطاق + صلاحية عرض الدرجات + تقييم السلوك)
 // ========================================================
+async function updateStudentBehavior(studentId, newBehavior) {
+  const st = allStudents.find(s => s.id == studentId);
+  if (!st) return;
+  st.behavior = newBehavior;
+  if (supabaseClient) {
+    await supabaseClient.from(STUDENTS_TABLE).update({ behavior: newBehavior }).eq('id', studentId);
+  } else {
+    saveToLocalFallback();
+  }
+  renderStudentsTable();
+  renderAuditTable();
+}
+
 function renderTeacherField() {
   const viewerRoleEl = document.getElementById('tf-viewer-role');
   const stageFilterEl = document.getElementById('tf-stage-filter');
@@ -663,7 +781,6 @@ function renderTeacherField() {
     teacherSubject = teacherObj ? (teacherObj.subject || '') : '';
   }
 
-  // 1. طلاب النطاق (المرحلة والشعبة المحددة) للجدول المصغر على اليمين
   const scopeStudents = allStudents.filter(st => {
     const matchStage = stageFilter === 'all' || st.stage === stageFilter;
     const matchSec = sectionFilter === 'all' || st.section === sectionFilter;
@@ -683,7 +800,6 @@ function renderTeacherField() {
     `;
   });
 
-  // 2. نتائج البحث التفصيلية على اليسار (مع فلترة اسم الطالب)
   const resultStudents = scopeStudents.filter(st => !searchQuery || st.full_name.includes(searchQuery));
 
   const headerInfo = document.getElementById('tf-header-info');
@@ -700,8 +816,11 @@ function renderTeacherField() {
   const resultsTbody = document.getElementById('tf-results-tbody');
   resultsTbody.innerHTML = '';
 
+  const behaviors = ['لم يُقيّم بعد', 'ممتاز', 'جيد جداً', 'جيد', 'وسط', 'مقبول', 'سيء', 'أخرى'];
+
   resultStudents.forEach(st => {
-    const avatar = st.photo_url || (st.gender === 'أنثى' ? AVATAR_GIRL : AVATAR_BOY);
+    const hasCustom = st.photo_url && !st.photo_url.startsWith('data:image/svg+xml');
+    const avatar = hasCustom ? st.photo_url : (st.gender === 'أنثى' ? AVATAR_GIRL : AVATAR_BOY);
     let gradesDisplay = '';
 
     if (viewerRole === 'admin') {
@@ -716,6 +835,9 @@ function renderTeacherField() {
       }
     }
 
+    const currentBehavior = st.behavior || 'لم يُقيّم بعد';
+    const behaviorOptions = behaviors.map(b => `<option value="${b}" ${currentBehavior === b ? 'selected' : ''}>${b}</option>`).join('');
+
     resultsTbody.innerHTML += `
       <tr>
         <td><img src="${avatar}" style="width:40px; height:40px; border-radius:50%; object-fit:cover;"></td>
@@ -723,6 +845,11 @@ function renderTeacherField() {
         <td>${st.stage}</td>
         <td>${st.section}</td>
         <td class="grade-col">${gradesDisplay}</td>
+        <td>
+          <select onchange="updateStudentBehavior(${st.id}, this.value)" style="padding: 4px 8px; font-weight: bold;">
+            ${behaviorOptions}
+          </select>
+        </td>
       </tr>
     `;
   });
