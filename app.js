@@ -8,9 +8,9 @@ const TEACHERS_TABLE = 'teachers';
 const SUBJECTS_TABLE = 'subjects';
 
 let supabaseClient = null;
-let allStudents = [];
-let allTeachers = [];
-let allSubjects = [];
+let allStudents = JSON.parse(localStorage.getItem('school_students_cache') || '[]');
+let allTeachers = JSON.parse(localStorage.getItem('school_teachers_cache') || '[]');
+let allSubjects = JSON.parse(localStorage.getItem('school_subjects_cache') || '[]');
 
 let schoolStages = JSON.parse(localStorage.getItem('school_stages') || '["الأول متوسط","الثاني متوسط","الثالث متوسط","الرابع","الخامس","السادس"]');
 let schoolSections = JSON.parse(localStorage.getItem('school_sections') || '["أ","ب","ج","د"]');
@@ -62,7 +62,185 @@ const AVATAR_BOY = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<sv
 const AVATAR_GIRL = "data:image/svg+xml;charset=utf-8," + encodeURIComponent("<svg xmlns='http://w3.org' viewBox='0 0 100 100'><rect width='100' height='100' fill='#fce7f3'/><circle cx='50' cy='38' r='18' fill='#db2777'/><path d='M20 88 C20 65, 80 65, 80 88' fill='#db2777'/></svg>");
 
 // ========================================================
-// 2. إدارة البوابات المعزولة والهوية البصرية وعارض الصور
+// 2. دوال مساعدة (الأرقام، الحسابات العراقية، الصور، الحفظ المزدوج)
+// ========================================================
+function toEnDigits(str) {
+  if (str === null || str === undefined) return '';
+  return String(str).replace(/[٠-٩]/g, function(d) {
+    return '٠١٢٣٤٥٦٧٨٩'.indexOf(d);
+  }).replace(/[۰-۹]/g, function(d) {
+    return '۰۱۲۳۴۵۶۷۸۹'.indexOf(d);
+  });
+}
+
+function saveToLocalFallback() {
+  try {
+    localStorage.setItem('school_students_cache', JSON.stringify(allStudents));
+    localStorage.setItem('school_teachers_cache', JSON.stringify(allTeachers));
+    localStorage.setItem('school_subjects_cache', JSON.stringify(allSubjects));
+  } catch (e) {
+    console.warn('تعذر الحفظ في localStorage بسبب حجم الصور الكبير:', e);
+  }
+}
+
+function getRubricForSubject(subjectName) {
+  return subjectRubrics[subjectName] || DEFAULT_RUBRIC;
+}
+
+function customizeSubjectRubric() {
+  const sub = getActiveSubjectForTeacherField();
+  const current = getRubricForSubject(sub);
+  const c1 = prompt('اسم الفقرة الأولى (الافتراضي: ' + current[0].label + '):', current[0].label) || current[0].label;
+  const m1 = parseInt(toEnDigits(prompt('الدرجة القصوى لـ (' + c1 + '):', current[0].max))) || current[0].max;
+  const c2 = prompt('اسم الفقرة الثانية (الافتراضي: ' + current[1].label + '):', current[1].label) || current[1].label;
+  const m2 = parseInt(toEnDigits(prompt('الدرجة القصوى لـ (' + c2 + '):', current[1].max))) || current[1].max;
+  const c3 = prompt('اسم الفقرة الثالثة (الافتراضي: ' + current[2].label + '):', current[2].label) || current[2].label;
+  const m3 = parseInt(toEnDigits(prompt('الدرجة القصوى لـ (' + c3 + '):', current[2].max))) || current[2].max;
+
+  subjectRubrics[sub] = [
+    { key: 'c1', label: c1, max: m1 },
+    { key: 'ext', label: c2, max: m2 },
+    { key: 'beh', label: c3, max: m3 }
+  ];
+  localStorage.setItem('subject_rubrics', JSON.stringify(subjectRubrics));
+  renderTeacherField();
+}
+
+function computeIraqiSubjectRecord(rec) {
+  rec = rec || {};
+  const n = function(v) { return (v !== '' && v !== undefined && v !== null && !isNaN(Number(v))) ? Number(v) : null; };
+
+  const m1_act_sum = (n(rec.m1_c1) || 0) + (n(rec.m1_ext) || 0) + (n(rec.m1_beh) || 0);
+  const m1_has = n(rec.m1_c1) !== null || n(rec.m1_ext) !== null || n(rec.m1_beh) !== null || n(rec.m1_writ) !== null;
+  const m1_final = m1_has ? Math.round((m1_act_sum + (n(rec.m1_writ) || 0)) / 2) : '';
+
+  const m2_act_sum = (n(rec.m2_c1) || 0) + (n(rec.m2_ext) || 0) + (n(rec.m2_beh) || 0);
+  const m2_has = n(rec.m2_c1) !== null || n(rec.m2_ext) !== null || n(rec.m2_beh) !== null || n(rec.m2_writ) !== null;
+  const m2_final = m2_has ? Math.round((m2_act_sum + (n(rec.m2_writ) || 0)) / 2) : '';
+
+  const term1_avg = (m1_final !== '' && m2_final !== '') ? Math.round((m1_final + m2_final) / 2) : (m1_final !== '' ? m1_final : (m2_final !== '' ? m2_final : ''));
+
+  const t2_m1_act_sum = (n(rec.t2_m1_c1) || 0) + (n(rec.t2_m1_ext) || 0) + (n(rec.t2_m1_beh) || 0);
+  const t2_m1_has = n(rec.t2_m1_c1) !== null || n(rec.t2_m1_ext) !== null || n(rec.t2_m1_beh) !== null || n(rec.t2_m1_writ) !== null;
+  const t2_m1_final = t2_m1_has ? Math.round((t2_m1_act_sum + (n(rec.t2_m1_writ) || 0)) / 2) : '';
+
+  const t2_m2_act_sum = (n(rec.t2_m2_c1) || 0) + (n(rec.t2_m2_ext) || 0) + (n(rec.t2_m2_beh) || 0);
+  const t2_m2_has = n(rec.t2_m2_c1) !== null || n(rec.t2_m2_ext) !== null || n(rec.t2_m2_beh) !== null || n(rec.t2_m2_writ) !== null;
+  const t2_m2_final = t2_m2_has ? Math.round((t2_m2_act_sum + (n(rec.t2_m2_writ) || 0)) / 2) : '';
+
+  const term2_avg = (t2_m1_final !== '' && t2_m2_final !== '') ? Math.round((t2_m1_final + t2_m2_final) / 2) : (t2_m1_final !== '' ? t2_m1_final : (t2_m2_final !== '' ? t2_m2_final : ''));
+
+  const mid = n(rec.midyear);
+  const saeeParts = [term1_avg, mid, term2_avg].filter(function(x) { return x !== '' && x !== null; });
+  const saee = saeeParts.length > 0 ? Math.round(saeeParts.reduce(function(a, b) { return a + b; }, 0) / saeeParts.length) : '';
+
+  const finEx = n(rec.final_exam);
+  const total_sum = (saee !== '' && finEx !== null) ? (saee + finEx) : '';
+  const final_grade = total_sum !== '' ? Math.round(total_sum / 2) : (saee !== '' ? saee : '');
+
+  const needs_ikmal = (final_grade !== '' && final_grade < 50);
+  const ikmalEx = n(rec.ikmal_exam);
+  const after_ikmal = (needs_ikmal && saee !== '' && ikmalEx !== null) ? Math.round((saee + ikmalEx) / 2) : '';
+  const effective_grade = (after_ikmal !== '') ? after_ikmal : (final_grade !== '' ? final_grade : 0);
+
+  return {
+    m1_act_sum: m1_has ? m1_act_sum : '',
+    m1_final: m1_final,
+    m2_act_sum: m2_has ? m2_act_sum : '',
+    m2_final: m2_final,
+    term1_avg: term1_avg,
+    midyear: mid !== null ? mid : '',
+    t2_m1_act_sum: t2_m1_has ? t2_m1_act_sum : '',
+    t2_m1_final: t2_m1_final,
+    t2_m2_act_sum: t2_m2_has ? t2_m2_act_sum : '',
+    t2_m2_final: t2_m2_final,
+    term2_avg: term2_avg,
+    saee: saee,
+    final_exam: finEx !== null ? finEx : '',
+    total_sum: total_sum,
+    final_grade: final_grade,
+    needs_ikmal: needs_ikmal,
+    ikmal_exam: ikmalEx !== null ? ikmalEx : '',
+    after_ikmal: after_ikmal,
+    effective_grade: effective_grade
+  };
+}
+
+function getStudentOverallResult(st) {
+  const gradesObj = st.grades || {};
+  const entries = Object.entries(gradesObj).filter(function(item) { return item[1] !== '' && item[1] !== null && !isNaN(Number(item[1])); });
+  if (entries.length === 0) {
+    return { total: 0, avg: 0, statusText: 'قيد الدراسة', badgeColor: '#64748b' };
+  }
+  let total = 0;
+  let failed = [];
+  entries.forEach(function(item) {
+    const val = Number(toEnDigits(item[1]));
+    total += val;
+    if (val < 50) failed.push(item[0]);
+  });
+  const avg = Math.round((total / entries.length) * 10) / 10;
+  if (failed.length === 0) return { total: total, avg: avg, statusText: 'ناجح', badgeColor: '#16a34a' };
+  if (failed.length <= 2) return { total: total, avg: avg, statusText: 'مكمل (' + failed.join('، ') + ')', badgeColor: '#d97706' };
+  return { total: total, avg: avg, statusText: 'راسب', badgeColor: '#dc2626' };
+}
+
+function updateDefaultAvatar(type) {
+  const genderEl = document.getElementById(type + '-gender');
+  const previewEl = document.getElementById(type + '-photo-preview');
+  if (!genderEl || !previewEl) return;
+  if (previewEl.dataset.customImage === "true") return;
+  previewEl.src = genderEl.value === 'أنثى' ? AVATAR_GIRL : AVATAR_BOY;
+}
+
+function previewImage(input, previewId) {
+  const preview = document.getElementById(previewId);
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      preview.src = e.target.result;
+      preview.dataset.customImage = "true";
+    };
+    reader.readAsDataURL(input.files[0]);
+  }
+}
+
+function calculateAgeFromBirthYear() {
+  const byInput = document.getElementById('student-birth-year');
+  const ageInput = document.getElementById('student-age');
+  if (!byInput || !ageInput) return;
+  const year = parseInt(toEnDigits(byInput.value));
+  const currentYear = new Date().getFullYear();
+  if (year && year > 1950 && year <= currentYear) {
+    ageInput.value = (currentYear - year) + ' سنة';
+  } else {
+    ageInput.value = '';
+  }
+}
+
+function editSchoolName() {
+  const current = (document.getElementById('school-name-display').innerText || '').replace('🏫 ', '').trim();
+  const next = prompt('أدخل اسم المدرسة الجديد:', current);
+  if (next && next.trim()) {
+    const clean = next.trim();
+    localStorage.setItem('school_name', clean);
+    document.getElementById('school-name-display').innerText = '🏫 ' + clean;
+    const loginTitle = document.getElementById('login-school-title');
+    if (loginTitle) loginTitle.innerText = clean;
+  }
+}
+
+function editPrincipalName() {
+  const current = localStorage.getItem('principal_name') || 'مدير المدرسة';
+  const next = prompt('أدخل اسم مدير المدرسة للظهور في البطاقة الرسمية:', current);
+  if (next && next.trim()) {
+    localStorage.setItem('principal_name', next.trim());
+    alert('✅ تم تحديث اسم مدير المدرسة');
+  }
+}
+
+// ========================================================
+// 3. إدارة البوابات المعزولة والهوية البصرية وعارض الصور
 // ========================================================
 function getPortalModeFromUrl() {
   const params = new URLSearchParams(window.location.search);
@@ -341,14 +519,14 @@ function openParentPortal(st) {
 }
 
 // ========================================================
-// 3. دوال الواجهة + الحسابات العراقية + تحميل البيانات من Supabase
+// 4. دوال الواجهة والتنقل والسحب + المزامنة مع Supabase
 // ========================================================
 function showStatusBanner(msg, isError) {
   const bar = document.getElementById('db-status-bar');
   if (!bar) return;
   bar.style.display = 'block';
-  bar.style.background = isError ? '#fee2e2' : '#fef3c7';
-  bar.style.color = isError ? '#991b1b' : '#92400e';
+  bar.style.background = isError ? '#fee2e2' : '#dcfce7';
+  bar.style.color = isError ? '#991b1b' : '#166534';
   bar.innerText = msg;
 }
 
@@ -372,74 +550,24 @@ function setLayoutMode(mode) {
   }
 }
 
-function toggleHeaderExpand() { setLayoutMode(currentLayoutMode === 'split' ? 'full-left' : 'split'); }
-
-document.addEventListener('keydown', function(e) {
-  const modal = document.getElementById('gallery-lightbox-modal');
-  if (modal && modal.style.display === 'flex') {
-    if (e.key === 'Escape') { closeGalleryLightbox(); return; }
-    if (e.key === 'ArrowRight') { navigateGalleryLightbox(-1); return; }
-    if (e.key === 'ArrowLeft') { navigateGalleryLightbox(1); return; }
-  }
-  if (e.key === 'Escape') {
-    const reportCard = document.getElementById('official-report-card-container');
-    if (currentActiveTab === 'results-tab' && reportCard && reportCard.style.display !== 'none') { closeOfficialReportCard(); return; }
-    if (currentActiveTab === 'sections-tab') {
-      if (selectedAuditSection) { openStageSections(selectedAuditStage); return; }
-      if (selectedAuditStage) { showStagesOverview(); return; }
-    }
-    if (currentLayoutMode !== 'split') { setLayoutMode('split'); return; }
-  }
-});
-
-function initPanelResizer() {
-  const resizer = document.getElementById('panel-resizer');
-  const rightBox = document.getElementById('right-panel-box');
-  const workspace = document.getElementById('main-workspace');
-  if (!resizer || !rightBox || !workspace) return;
-
-  let isDragging = false;
-  resizer.addEventListener('mousedown', function(e) { isDragging = true; resizer.classList.add('active'); document.body.style.cursor = 'col-resize'; e.preventDefault(); });
-  document.addEventListener('mousemove', function(e) {
-    if (!isDragging) return;
-    const rect = workspace.getBoundingClientRect();
-    const newRightWidth = rect.right - e.clientX;
-    if (newRightWidth >= 240 && newRightWidth <= rect.width - 280) { rightBox.style.width = newRightWidth + 'px'; rightBox.style.flex = 'none'; }
-  });
-  document.addEventListener('mouseup', function() { if (isDragging) { isDragging = false; resizer.classList.remove('active'); document.body.style.cursor = ''; } });
+function toggleHeaderExpand() {
+  setLayoutMode(currentLayoutMode === 'full-left' ? 'split' : 'full-left');
 }
 
-function updateContextualExportBar() {
-  const titleEl = document.getElementById('export-context-title');
-  const noGradesBtn = document.getElementById('btn-print-no-grades');
-  if (!titleEl || !noGradesBtn) return;
-  const tabMeta = {
-    'students-tab': { title: '📄 تصدير وطباعة: سجل البطاقة المدرسية', hasGrades: true },
-    'teachers-tab': { title: '📄 تصدير وطباعة: كشف الملاك والمدرسين', hasGrades: false },
-    'sections-tab': { title: '📄 تصدير وطباعة: جرد الشعب والمراحل', hasGrades: true },
-    'subjects-tab': { title: '📄 تصدير وطباعة: المواد والجدول الأسبوعي', hasGrades: false },
-    'teacher-field-tab': { title: '📄 تصدير وطباعة: سجل المدرس المعروض', hasGrades: true },
-    'principal-tab': { title: '📄 تصدير وطباعة: سجل تدقيق المدير وحضور الملاك', hasGrades: true },
-    'supervisor-tab': { title: '📄 تصدير وطباعة: سجل الزيارات الإشرافية', hasGrades: false },
-    'results-tab': { title: '📄 تصدير وطباعة: النتائج النهائية المعتمدة', hasGrades: true },
-    'settings-tab': { title: '🛡️ لوحة الضبط وإدارة الصلاحيات', hasGrades: false }
-  };
-  const info = tabMeta[currentActiveTab] || { title: '📄 تصدير وطباعة', hasGrades: true };
-  titleEl.innerText = info.title;
-  noGradesBtn.style.display = info.hasGrades ? 'inline-flex' : 'none';
-}
-
-function switchTab(tabId, btnElement) {
+function switchTab(tabId, btnEl) {
   currentActiveTab = tabId;
-  document.querySelectorAll('.nav-btn').forEach(function(b) { b.classList.remove('active'); });
-  if (btnElement) btnElement.classList.add('active');
-  document.querySelectorAll('.tab-section').forEach(function(sec) { sec.classList.remove('active'); });
-  const rightEl = document.getElementById('right-' + tabId);
-  const leftEl = document.getElementById('left-' + tabId);
-  if (rightEl) rightEl.classList.add('active');
-  if (leftEl) leftEl.classList.add('active');
+  document.querySelectorAll('#main-nav-tabs .nav-btn').forEach(function(b) { b.classList.remove('active'); });
+  if (btnEl) btnEl.classList.add('active');
 
-  updateContextualExportBar();
+  document.querySelectorAll('.panel-right .tab-section, .panel-left .tab-section').forEach(function(s) {
+    s.classList.remove('active');
+  });
+
+  const rightSec = document.getElementById('right-' + tabId);
+  const leftSec = document.getElementById('left-' + tabId);
+  if (rightSec) rightSec.classList.add('active');
+  if (leftSec) leftSec.classList.add('active');
+
   if (tabId === 'sections-tab') showStagesOverview();
   if (tabId === 'subjects-tab') renderSubjectsSummary();
   if (tabId === 'teacher-field-tab') renderTeacherField();
@@ -459,254 +587,86 @@ function switchTfSubView(viewName) {
   document.querySelectorAll('.tf-subview').forEach(function(el) { el.style.display = 'none'; });
   const target = document.getElementById('tf-subview-' + viewName);
   if (target) target.style.display = 'block';
-  renderTeacherField();
 }
 
 function switchPrincipalSubView(viewName) {
-  document.getElementById('principal-subview-grades-audit').style.display = viewName === 'grades-audit' ? 'block' : 'none';
-  document.getElementById('principal-subview-staff-attendance').style.display = viewName === 'staff-attendance' ? 'block' : 'none';
-  document.getElementById('principal-subview-governance-log').style.display = viewName === 'governance-log' ? 'block' : 'none';
-  renderPrincipalDashboard();
+  ['grades-audit', 'staff-attendance', 'governance-log'].forEach(function(v) {
+    const el = document.getElementById('principal-subview-' + v);
+    if (el) el.style.display = (v === viewName) ? 'block' : 'none';
+  });
 }
 
 function switchSupervisorSubView(viewName) {
-  document.getElementById('supervisor-subview-visits-log').style.display = viewName === 'visits-log' ? 'block' : 'none';
-  document.getElementById('supervisor-subview-teachers-overview').style.display = viewName === 'teachers-overview' ? 'block' : 'none';
-  renderSupervisorDashboard();
-}
-
-function editSchoolName() {
-  const displayEl = document.getElementById('school-name-display');
-  const current = displayEl.innerText.replace('🏫 ', '').trim();
-  const newName = prompt('أدخل اسم المدرسة الجديد:', current);
-  if (!newName || !newName.trim()) return;
-  const cleanName = newName.trim();
-  displayEl.innerText = '🏫 ' + cleanName;
-  const loginTitle = document.getElementById('login-school-title');
-  if (loginTitle) loginTitle.innerText = cleanName;
-  localStorage.setItem('school_name', cleanName);
-}
-
-function editPrincipalName() {
-  const current = localStorage.getItem('principal_name') || 'مدير المدرسة';
-  const newName = prompt('أدخل اسم مدير المدرسة ليظهر في بطاقات الدرجات:', current);
-  if (!newName || !newName.trim()) return;
-  localStorage.setItem('principal_name', newName.trim());
-  if (currentActiveTab === 'results-tab') renderResultsTab();
-}
-
-function toEnDigits(val) {
-  if (val === null || val === undefined) return '';
-  return String(val).replace(/[٠-٩]/g, function(d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); });
-}
-
-function calculateAgeFromBirthYear() {
-  const birthInput = document.getElementById('student-birth-year');
-  const ageInput = document.getElementById('student-age');
-  if (!birthInput || !ageInput) return;
-  const yearVal = parseInt(toEnDigits(birthInput.value));
-  const currentYear = new Date().getFullYear();
-  ageInput.value = (yearVal && yearVal >= 1990 && yearVal <= currentYear) ? ((currentYear - yearVal) + ' سنة') : '';
-}
-
-function updateDefaultAvatar(type) {
-  const genderEl = document.getElementById(type + '-gender');
-  const preview = document.getElementById(type + '-photo-preview');
-  if (!genderEl || !preview) return;
-  if (!preview.dataset.customImage) preview.src = (genderEl.value === 'أنثى') ? AVATAR_GIRL : AVATAR_BOY;
-}
-
-function previewImage(input, previewId) {
-  if (input.files && input.files[0]) {
-    const reader = new FileReader();
-    reader.onload = function(e) {
-      const img = document.getElementById(previewId);
-      img.src = e.target.result;
-      img.dataset.customImage = "true";
-    };
-    reader.readAsDataURL(input.files[0]);
-  }
-}
-
-function getRubricForSubject(subjectName) {
-  const saved = subjectRubrics[subjectName];
-  return (saved && saved.length === 3) ? saved : JSON.parse(JSON.stringify(DEFAULT_RUBRIC));
-}
-
-function customizeSubjectRubric() {
-  const subjectName = getActiveSubjectForTeacherField();
-  const current = getRubricForSubject(subjectName);
-  const updated = [];
-  let sumMax = 0;
-
-  for (let i = 0; i < 3; i++) {
-    const newLabel = prompt('اسم المفردة رقم (' + (i + 1) + '):', current[i].label);
-    if (newLabel === null) return;
-    const newMaxStr = prompt('الدرجة العظمى لمفردة (' + (newLabel || current[i].label) + '):', current[i].max);
-    if (newMaxStr === null) return;
-    const maxVal = parseInt(toEnDigits(newMaxStr)) || 0;
-    sumMax += maxVal;
-    updated.push({ key: current[i].key, label: newLabel.trim() || current[i].label, max: maxVal });
-  }
-  if (sumMax !== 100 && !confirm('⚠️ مجموع الدرجات العظمى هو (' + sumMax + ') وليس 100. هل تريد الحفظ؟')) return;
-  subjectRubrics[subjectName] = updated;
-  localStorage.setItem('subject_rubrics', JSON.stringify(subjectRubrics));
-  renderTeacherField();
-}
-
-function computeIraqiSubjectRecord(rec) {
-  const r = rec || {};
-  const num = function(v) { return Number(toEnDigits(v)) || 0; };
-
-  const m1_act_sum = num(r.m1_c1) + num(r.m1_ext) + num(r.m1_beh);
-  const m1_writ = num(r.m1_writ);
-  const m1_final = (m1_act_sum > 0 || m1_writ > 0) ? Math.round((m1_act_sum + m1_writ) / 2) : 0;
-
-  const m2_act_sum = num(r.m2_c1) + num(r.m2_ext) + num(r.m2_beh);
-  const m2_writ = num(r.m2_writ);
-  const m2_final = (m2_act_sum > 0 || m2_writ > 0) ? Math.round((m2_act_sum + m2_writ) / 2) : 0;
-
-  const term1_avg = (m1_final > 0 || m2_final > 0) ? Math.round((m1_final + m2_final) / 2) : 0;
-  const midyear = num(r.midyear);
-
-  const t2_m1_act_sum = num(r.t2_m1_c1) + num(r.t2_m1_ext) + num(r.t2_m1_beh);
-  const t2_m1_writ = num(r.t2_m1_writ);
-  const t2_m1_final = (t2_m1_act_sum > 0 || t2_m1_writ > 0) ? Math.round((t2_m1_act_sum + t2_m1_writ) / 2) : 0;
-
-  const t2_m2_act_sum = num(r.t2_m2_c1) + num(r.t2_m2_ext) + num(r.t2_m2_beh);
-  const t2_m2_writ = num(r.t2_m2_writ);
-  const t2_m2_final = (t2_m2_act_sum > 0 || t2_m2_writ > 0) ? Math.round((t2_m2_act_sum + t2_m2_writ) / 2) : 0;
-
-  const term2_avg = (t2_m1_final > 0 || t2_m2_final > 0) ? Math.round((t2_m1_final + t2_m2_final) / 2) : 0;
-
-  const saee_parts = [term1_avg, midyear, term2_avg].filter(function(v) { return v > 0; });
-  const saee = saee_parts.length > 0 ? Math.round(saee_parts.reduce(function(a, b) { return a + b; }, 0) / saee_parts.length) : 0;
-
-  const hasFinalExam = r.final_exam !== '' && r.final_exam !== undefined && r.final_exam !== null;
-  const final_exam = hasFinalExam ? num(r.final_exam) : 0;
-  const total_sum = saee + final_exam;
-  const final_grade = hasFinalExam ? Math.round(total_sum / 2) : saee;
-
-  const needs_ikmal = hasFinalExam && final_grade < 50;
-  const hasIkmalExam = needs_ikmal && r.ikmal_exam !== '' && r.ikmal_exam !== undefined && r.ikmal_exam !== null;
-  const ikmal_exam = hasIkmalExam ? num(r.ikmal_exam) : 0;
-  const after_ikmal = hasIkmalExam ? Math.round((saee + ikmal_exam) / 2) : 0;
-  const effective_grade = hasIkmalExam ? after_ikmal : final_grade;
-
-  return { m1_act_sum, m1_final, m2_act_sum, m2_final, term1_avg, midyear, t2_m1_act_sum, t2_m1_final, t2_m2_act_sum, t2_m2_final, term2_avg, saee, final_exam, total_sum, final_grade, needs_ikmal, ikmal_exam, after_ikmal, effective_grade };
-}
-
-function getStudentOverallResult(st) {
-  const entries = Object.entries(st.grades || {}).filter(function(item) { return item[1] !== '' && item[1] !== null && !isNaN(Number(toEnDigits(item[1]))); });
-  if (entries.length === 0) return { total: 0, avg: '0.0', failedSubjects: [], statusText: 'لا توجد درجات', badgeColor: '#64748b' };
-
-  let total = 0, failedSubjects = [];
-  entries.forEach(function(item) {
-    const num = Number(toEnDigits(item[1]));
-    total += num;
-    if (num < 50) failedSubjects.push(item[0]);
+  ['visits-log', 'teachers-overview'].forEach(function(v) {
+    const el = document.getElementById('supervisor-subview-' + v);
+    if (el) el.style.display = (v === viewName) ? 'block' : 'none';
   });
-
-  const avg = toEnDigits((total / entries.length).toFixed(1));
-  if (failedSubjects.length === 0) return { total: Number(toEnDigits(total)), avg: avg, failedSubjects: failedSubjects, statusText: 'ناجح (الدور الأول)', badgeColor: '#16a34a' };
-  if (failedSubjects.length <= 2) return { total: Number(toEnDigits(total)), avg: avg, failedSubjects: failedSubjects, statusText: 'مكمل (' + failedSubjects.join('، ') + ')', badgeColor: '#d97706' };
-  return { total: Number(toEnDigits(total)), avg: avg, failedSubjects: failedSubjects, statusText: 'راسب (' + toEnDigits(failedSubjects.length) + ' دروس)', badgeColor: '#dc2626' };
 }
 
-document.addEventListener('DOMContentLoaded', async function() {
-  const savedSchool = localStorage.getItem('school_name');
-  if (savedSchool) {
-    document.getElementById('school-name-display').innerText = '🏫 ' + savedSchool;
-    const loginTitle = document.getElementById('login-school-title');
-    if (loginTitle) loginTitle.innerText = savedSchool;
-  }
+function initResizer() {
+  const resizer = document.getElementById('panel-resizer');
+  const rightPanel = document.getElementById('right-panel-box');
+  const workspace = document.getElementById('main-workspace');
+  if (!resizer || !rightPanel || !workspace) return;
 
-  const todayIso = new Date().toISOString().split('T')[0];
-  ['tf-attendance-date', 'staff-attendance-date', 'sup-visit-date'].forEach(function(id) {
-    const el = document.getElementById(id);
-    if (el) el.value = todayIso;
+  let isDragging = false;
+  resizer.addEventListener('mousedown', function(e) {
+    isDragging = true;
+    resizer.classList.add('active');
+    document.body.style.cursor = 'col-resize';
   });
-
-  applyPortalBrandingUI();
-  configureIsolatedLoginGate();
-  initPanelResizer();
-  updateContextualExportBar();
-  syncDynamicStagesAndSectionsUI();
-  updateDefaultAvatar('student');
-  updateDefaultAvatar('teacher');
-  renderHolidays();
-
-  try {
-    if (window.supabase && SUPABASE_URL.startsWith('http') && SUPABASE_KEY.startsWith('eyJ')) {
-      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-      await refreshAllData();
-    } else {
-      loadFromLocalFallback();
+  document.addEventListener('mousemove', function(e) {
+    if (!isDragging) return;
+    const rect = workspace.getBoundingClientRect();
+    const offsetFromRight = rect.right - e.clientX;
+    const pct = Math.min(75, Math.max(20, (offsetFromRight / rect.width) * 100));
+    rightPanel.style.width = pct + '%';
+  });
+  document.addEventListener('mouseup', function() {
+    if (isDragging) {
+      isDragging = false;
+      resizer.classList.remove('active');
+      document.body.style.cursor = '';
     }
-  } catch (err) {
-    showStatusBanner('⚠️ تعذر الاتصال بـ Supabase: ' + err.message, true);
-    loadFromLocalFallback();
-  }
-});
-
-function loadFromLocalFallback() {
-  allStudents = JSON.parse(localStorage.getItem('local_students') || '[]');
-  allTeachers = JSON.parse(localStorage.getItem('local_teachers') || '[]');
-  allSubjects = JSON.parse(localStorage.getItem('local_subjects') || '[]');
-  renderAllViews();
-}
-
-function saveToLocalFallback() {
-  localStorage.setItem('local_students', JSON.stringify(allStudents));
-  localStorage.setItem('local_teachers', JSON.stringify(allTeachers));
-  localStorage.setItem('local_subjects', JSON.stringify(allSubjects));
+  });
 }
 
 async function refreshAllData() {
-  if (!supabaseClient) { saveToLocalFallback(); renderAllViews(); return; }
+  if (!supabaseClient) {
+    renderAllViews();
+    return;
+  }
   try {
-    const [stRes, tcRes, sbRes] = await Promise.all([
+    const [stRes, tRes, subRes] = await Promise.all([
       supabaseClient.from(STUDENTS_TABLE).select('*').order('id', { ascending: false }),
       supabaseClient.from(TEACHERS_TABLE).select('*').order('id', { ascending: false }),
-      supabaseClient.from(SUBJECTS_TABLE).select('*').order('id', { ascending: true })
+      supabaseClient.from(SUBJECTS_TABLE).select('*').order('id', { ascending: false })
     ]);
 
-    if (stRes.error) showStatusBanner('⚠️ خطأ من قاعدة البيانات: ' + stRes.error.message, true);
-
-    allStudents = (stRes.data || []).map(function(s) {
-      return Object.assign({}, s, {
-        full_name: s.full_name || s.name || 'بدون اسم',
-        reg_number: toEnDigits(s.reg_number || ''),
-        stage: s.stage || schoolStages[0] || 'الأول متوسط',
-        section: s.section || schoolSections[0] || 'أ',
-        gender: s.gender || 'ذكر',
-        birth_year: toEnDigits(s.birth_year || ''),
-        status: s.status || 'مستمر بالدراسة',
-        behavior: s.behavior || 'لم يُقيّم بعد',
-        notes: s.notes || '',
-        detailed_grades: s.detailed_grades || {},
-        attendance_log: s.attendance_log || {}
-      });
-    });
-
-    allTeachers = (tcRes.data || []).map(function(t) {
-      return Object.assign({}, t, { name: t.name || 'بدون اسم', gender: t.gender || 'ذكر', stage_section: t.stage_section || 'غير محدد' });
-    });
-
-    allSubjects = sbRes.data || [];
-    renderAllViews();
-  } catch (e) {
-    loadFromLocalFallback();
+    if (stRes.error || tRes.error || subRes.error) {
+      const errMsg = (stRes.error || tRes.error || subRes.error).message;
+      showStatusBanner('⚠️ تنبيه قاعدة البيانات السحابية (' + errMsg + ') — تم تحميل البيانات المحفوظة محلياً بأمان.', true);
+    } else {
+      if (stRes.data && stRes.data.length > 0) allStudents = stRes.data;
+      if (tRes.data && tRes.data.length > 0) allTeachers = tRes.data;
+      if (subRes.data && subRes.data.length > 0) allSubjects = subRes.data;
+      saveToLocalFallback();
+      showStatusBanner('✅ متصل بقاعدة البيانات السحابية Supabase ومزامن محلياً بنجاح.', false);
+    }
+  } catch (err) {
+    showStatusBanner('⚠️ تعذر الوصول للسحابة — النظام يعمل بالوضع المحلي المحفوظ تلقائياً.', true);
   }
+  renderAllViews();
 }
 
 function renderAllViews() {
   syncDynamicStagesAndSectionsUI();
-  populateDropdowns();
   populateLoginDropdowns();
+  populateDropdowns();
   renderStudentsTable();
   renderTeachersList();
   renderSubjectsSummary();
+  renderHolidays();
   renderTeacherField();
   renderPrincipalDashboard();
   renderSupervisorDashboard();
@@ -714,13 +674,16 @@ function renderAllViews() {
   renderSettingsTab();
 }
 // ========================================================
-// 6. إدارة الطلاب + المراحل والشعب
+// 5. إدارة قيد الطلاب (حفظ مزدوج فوري محلي + Supabase)
 // ========================================================
 async function saveStudent() {
   const id = document.getElementById('student-id').value;
+  const fullName = document.getElementById('student-name').value.trim();
+  if (!fullName) return alert('⚠️ يرجى إدخال اسم الطالب الثلاثي واللقب');
+
   const preview = document.getElementById('student-photo-preview');
   const payload = {
-    full_name: document.getElementById('student-name').value.trim(),
+    full_name: fullName,
     reg_number: toEnDigits(document.getElementById('student-reg-number').value.trim()),
     gender: document.getElementById('student-gender').value,
     birth_year: toEnDigits(document.getElementById('student-birth-year').value.trim()),
@@ -728,33 +691,53 @@ async function saveStudent() {
     section: document.getElementById('student-section').value,
     status: document.getElementById('student-status').value,
     behavior: document.getElementById('student-behavior').value,
-    phone_address: toEnDigits(document.getElementById('student-phone').value.trim()),
+    phone_address: document.getElementById('student-phone').value.trim(),
     notes: document.getElementById('student-notes').value.trim(),
-    photo_url: preview.src
+    photo_url: preview ? preview.src : AVATAR_BOY
   };
 
-  if (!payload.full_name) return alert('يرجى إدخال اسم الطالب');
+  let localRecord = null;
+  if (id) {
+    const idx = allStudents.findIndex(function(s) { return s.id == id; });
+    if (idx !== -1) {
+      allStudents[idx] = Object.assign({}, allStudents[idx], payload);
+      localRecord = allStudents[idx];
+    }
+  } else {
+    localRecord = Object.assign({ id: Date.now(), grades: {}, detailed_grades: {}, attendance_log: {} }, payload);
+    allStudents.unshift(localRecord);
+  }
+  saveToLocalFallback();
+  renderAllViews();
+  resetStudentForm();
 
   if (supabaseClient) {
-    if (id) {
-      const { error } = await supabaseClient.from(STUDENTS_TABLE).update(payload).eq('id', id);
-      if (error) return alert('خطأ في التعديل: ' + error.message);
-    } else {
-      const { error } = await supabaseClient.from(STUDENTS_TABLE).insert([payload]);
-      if (error) return alert('خطأ في الحفظ: ' + error.message);
+    try {
+      if (id) {
+        const { error } = await supabaseClient.from(STUDENTS_TABLE).update(payload).eq('id', id);
+        if (error) {
+          showStatusBanner('💾 تم حفظ الطالب محلياً. (ملاحظة Supabase: ' + error.message + ')', true);
+        } else {
+          showStatusBanner('✅ تم حفظ وتحديث قيد الطالب (' + fullName + ') محلياً وفي السحابة.', false);
+        }
+      } else {
+        const insertPayload = Object.assign({}, payload, { grades: {}, detailed_grades: {}, attendance_log: {} });
+        const { data, error } = await supabaseClient.from(STUDENTS_TABLE).insert([insertPayload]).select();
+        if (error) {
+          showStatusBanner('💾 تم حفظ الطالب محلياً. (ملاحظة Supabase: ' + error.message + ')', true);
+        } else if (data && data[0] && localRecord) {
+          localRecord.id = data[0].id;
+          saveToLocalFallback();
+          renderAllViews();
+          showStatusBanner('✅ تم حفظ قيد الطالب (' + fullName + ') في السحابة بنجاح.', false);
+        }
+      }
+    } catch (e) {
+      showStatusBanner('💾 تم حفظ الطالب محلياً بنجاح (وضع عدم الاتصال بالسحابة).', true);
     }
-    await refreshAllData();
   } else {
-    if (id) {
-      const idx = allStudents.findIndex(function(s) { return s.id == id; });
-      if (idx !== -1) allStudents[idx] = Object.assign({}, allStudents[idx], payload);
-    } else {
-      allStudents.unshift(Object.assign({ id: Date.now() }, payload, { grades: {}, detailed_grades: {}, attendance_log: {} }));
-    }
-    saveToLocalFallback();
-    renderAllViews();
+    showStatusBanner('💾 تم حفظ قيد الطالب (' + fullName + ') في ذاكرة المتصفح بنجاح.', false);
   }
-  resetStudentForm();
 }
 
 function editStudentById(id) {
@@ -804,23 +787,27 @@ async function deleteStudent(id) {
   if (!st) return;
   if (!confirm('⚠️ هل أنت متأكد من حذف قيد الطالب (' + st.full_name + ') نهائياً؟')) return;
 
+  allStudents = allStudents.filter(function(s) { return s.id != id; });
+  saveToLocalFallback();
+  renderAllViews();
+
   if (supabaseClient) {
     await supabaseClient.from(STUDENTS_TABLE).delete().eq('id', id);
-    await refreshAllData();
-  } else {
-    allStudents = allStudents.filter(function(s) { return s.id != id; });
-    saveToLocalFallback();
-    renderAllViews();
   }
 }
 
 function renderStudentsTable() {
-  const q = toEnDigits(document.getElementById('search-student-input').value.trim());
+  const searchEl = document.getElementById('search-student-input');
+  const q = searchEl ? toEnDigits(searchEl.value.trim()) : '';
   const tbody = document.getElementById('students-tbody');
+  if (!tbody) return;
   tbody.innerHTML = '';
 
   const currentYear = new Date().getFullYear();
-  const filtered = allStudents.filter(function(s) { return s.full_name.includes(q) || toEnDigits(s.reg_number || '').includes(q); });
+  const filtered = allStudents.filter(function(s) {
+    return (s.full_name || '').includes(q) || toEnDigits(s.reg_number || '').includes(q);
+  });
+
   filtered.forEach(function(st) {
     const hasCustom = st.photo_url && !st.photo_url.startsWith('data:image/svg+xml');
     const avatar = hasCustom ? st.photo_url : (st.gender === 'أنثى' ? AVATAR_GIRL : AVATAR_BOY);
@@ -849,6 +836,9 @@ function renderStudentsTable() {
 
 function filterStudentsTable() { renderStudentsTable(); }
 
+// ========================================================
+// 6. إدارة المراحل والشعب والتدقيق
+// ========================================================
 function saveStagesAndSectionsToStorage() {
   localStorage.setItem('school_stages', JSON.stringify(schoolStages));
   localStorage.setItem('school_sections', JSON.stringify(schoolSections));
@@ -1023,12 +1013,15 @@ async function transferStudentSection(studentId, newSection) {
   const st = allStudents.find(function(s) { return s.id == studentId; });
   if (!st) return;
   st.section = newSection;
-  if (supabaseClient) { await supabaseClient.from(STUDENTS_TABLE).update({ section: newSection }).eq('id', studentId); await refreshAllData(); }
-  else { saveToLocalFallback(); renderAllViews(); }
+  saveToLocalFallback();
+  renderAllViews();
+  if (supabaseClient) {
+    await supabaseClient.from(STUDENTS_TABLE).update({ section: newSection }).eq('id', studentId);
+  }
 }
 
 // ========================================================
-// 7. إدارة الملاك والمدرسين
+// 7. إدارة الملاك والمدرسين (حفظ مزدوج فوري محلي + Supabase)
 // ========================================================
 function toggleAllStages(masterCb) { document.querySelectorAll('.stage-cb').forEach(function(cb) { cb.checked = masterCb.checked; }); toggleSections(); }
 function toggleAllSections(masterCb) { document.querySelectorAll('.section-cb').forEach(function(cb) { cb.checked = masterCb.checked; }); }
@@ -1077,12 +1070,15 @@ function setCheckboxesFromSavedText(text) {
 
 async function saveTeacher() {
   const id = document.getElementById('teacher-id').value;
+  const teacherName = document.getElementById('teacher-name').value.trim();
+  if (!teacherName) return alert('⚠️ يرجى إدخال اسم المدرس');
+
   const preview = document.getElementById('teacher-photo-preview');
   const usernameVal = document.getElementById('teacher-user').value.trim() || ('user_' + Date.now());
   const passVal = document.getElementById('teacher-password') ? document.getElementById('teacher-password').value.trim() : '1111';
 
   const payload = {
-    name: document.getElementById('teacher-name').value.trim(),
+    name: teacherName,
     gender: document.getElementById('teacher-gender').value,
     specialty: document.getElementById('teacher-specialty').value.trim(),
     subject: document.getElementById('teacher-subject').value.trim(),
@@ -1090,35 +1086,54 @@ async function saveTeacher() {
     degree: document.getElementById('teacher-degree').value.trim(),
     username: usernameVal,
     stage_section: getSelectedStagesAndSections(),
-    photo_url: preview.src
+    photo_url: preview ? preview.src : AVATAR_BOY
   };
-
-  if (!payload.name) return alert('يرجى إدخال اسم المدرس');
 
   const teacherPasswords = JSON.parse(localStorage.getItem('teacher_passwords') || '{}');
   teacherPasswords[usernameVal] = passVal || '1111';
   localStorage.setItem('teacher_passwords', JSON.stringify(teacherPasswords));
 
-  if (supabaseClient) {
-    if (id) {
-      const { error } = await supabaseClient.from(TEACHERS_TABLE).update(payload).eq('id', id);
-      if (error) return alert('خطأ في التعديل: ' + error.message);
-    } else {
-      const { error } = await supabaseClient.from(TEACHERS_TABLE).insert([payload]);
-      if (error) return alert('خطأ في الحفظ: ' + error.message);
+  let localTeacher = null;
+  if (id) {
+    const idx = allTeachers.findIndex(function(t) { return t.id == id; });
+    if (idx !== -1) {
+      allTeachers[idx] = Object.assign({}, allTeachers[idx], payload);
+      localTeacher = allTeachers[idx];
     }
-    await refreshAllData();
   } else {
-    if (id) {
-      const idx = allTeachers.findIndex(function(t) { return t.id == id; });
-      if (idx !== -1) allTeachers[idx] = Object.assign({}, allTeachers[idx], payload);
-    } else {
-      allTeachers.unshift(Object.assign({ id: Date.now() }, payload));
-    }
-    saveToLocalFallback();
-    renderAllViews();
+    localTeacher = Object.assign({ id: Date.now() }, payload);
+    allTeachers.unshift(localTeacher);
   }
+  saveToLocalFallback();
+  renderAllViews();
   resetTeacherForm();
+
+  if (supabaseClient) {
+    try {
+      if (id) {
+        const { error } = await supabaseClient.from(TEACHERS_TABLE).update(payload).eq('id', id);
+        if (error) {
+          showStatusBanner('💾 تم حفظ المدرس محلياً. (ملاحظة Supabase: ' + error.message + ')', true);
+        } else {
+          showStatusBanner('✅ تم حفظ وتحديث بيانات المدرس (' + teacherName + ') في السحابة.', false);
+        }
+      } else {
+        const { data, error } = await supabaseClient.from(TEACHERS_TABLE).insert([payload]).select();
+        if (error) {
+          showStatusBanner('💾 تم حفظ المدرس محلياً. (ملاحظة Supabase: ' + error.message + ')', true);
+        } else if (data && data[0] && localTeacher) {
+          localTeacher.id = data[0].id;
+          saveToLocalFallback();
+          renderAllViews();
+          showStatusBanner('✅ تم حفظ قيد المدرس (' + teacherName + ') في السحابة بنجاح.', false);
+        }
+      }
+    } catch (e) {
+      showStatusBanner('💾 تم حفظ المدرس محلياً بنجاح.', true);
+    }
+  } else {
+    showStatusBanner('💾 تم حفظ قيد المدرس (' + teacherName + ') في ذاكرة المتصفح بنجاح.', false);
+  }
 }
 
 function editTeacher(id) {
@@ -1148,7 +1163,7 @@ function resetTeacherForm() {
   document.getElementById('teacher-name').value = '';
   document.getElementById('teacher-specialty').value = '';
   document.getElementById('teacher-subject').value = '';
-  document.getElementById('teacher-lessons').value = '0';
+  document.getElementById('teacher-lessons').value = '18';
   document.getElementById('teacher-user').value = '';
   if (document.getElementById('teacher-password')) document.getElementById('teacher-password').value = '';
   document.getElementById('teacher-photo-file').value = '';
@@ -1162,18 +1177,26 @@ function resetTeacherForm() {
 async function deleteTeacher(id) {
   const t = allTeachers.find(function(x) { return x.id == id; });
   if (!t || !confirm('⚠️ هل أنت متأكد من حذف قيد المدرس (' + t.name + ')؟')) return;
-  if (supabaseClient) { await supabaseClient.from(TEACHERS_TABLE).delete().eq('id', id); await refreshAllData(); }
-  else { allTeachers = allTeachers.filter(function(x) { return x.id != id; }); saveToLocalFallback(); renderAllViews(); }
+
+  allTeachers = allTeachers.filter(function(x) { return x.id != id; });
+  saveToLocalFallback();
+  renderAllViews();
+
+  if (supabaseClient) {
+    await supabaseClient.from(TEACHERS_TABLE).delete().eq('id', id);
+  }
 }
 
 function renderTeachersList() {
-  const q = document.getElementById('search-teacher-input').value.trim();
+  const searchEl = document.getElementById('search-teacher-input');
+  const q = searchEl ? searchEl.value.trim() : '';
   const container = document.getElementById('teachers-cards-container');
+  if (!container) return;
   container.innerHTML = '';
   const isSupervisorOnly = currentSession.role === 'supervisor';
 
   allTeachers.filter(function(t) {
-    if (!(t.name.includes(q) || (t.subject || '').includes(q))) return false;
+    if (!((t.name || '').includes(q) || (t.subject || '').includes(q))) return false;
     if (isSupervisorOnly && currentSession.subjectFilter) return (t.subject || '').includes(currentSession.subjectFilter);
     return true;
   }).forEach(function(t) {
@@ -1226,27 +1249,24 @@ async function addSubject() {
     weekly_lessons: parseInt(toEnDigits(document.getElementById('new-subject-weekly-lessons').value)) || 3,
     teacher_username: document.getElementById('new-subject-teacher').value
   };
-  if (supabaseClient) {
-    await supabaseClient.from(SUBJECTS_TABLE).insert([newSub]);
-    await refreshAllData();
-  } else {
-    allSubjects.push(Object.assign({ id: Date.now() }, newSub));
-    saveToLocalFallback();
-    renderAllViews();
-  }
+  allSubjects.push(Object.assign({ id: Date.now() }, newSub));
+  saveToLocalFallback();
+  renderAllViews();
   document.getElementById('new-subject-name').value = '';
   switchSubjectSubView('subjects-list');
+
+  if (supabaseClient) {
+    await supabaseClient.from(SUBJECTS_TABLE).insert([newSub]);
+  }
 }
 
 async function deleteSubject(id) {
   if (!confirm('حذف المادة؟')) return;
+  allSubjects = allSubjects.filter(function(s) { return s.id != id; });
+  saveToLocalFallback();
+  renderAllViews();
   if (supabaseClient) {
     await supabaseClient.from(SUBJECTS_TABLE).delete().eq('id', id);
-    await refreshAllData();
-  } else {
-    allSubjects = allSubjects.filter(function(s) { return s.id != id; });
-    saveToLocalFallback();
-    renderAllViews();
   }
 }
 
@@ -1395,9 +1415,9 @@ async function updateStudentBehavior(studentId, newBehavior) {
   const st = allStudents.find(function(s) { return s.id == studentId; });
   if (!st) return;
   st.behavior = newBehavior;
-  if (supabaseClient) await supabaseClient.from(STUDENTS_TABLE).update({ behavior: newBehavior }).eq('id', studentId);
-  else saveToLocalFallback();
+  saveToLocalFallback();
   renderStudentsTable();
+  if (supabaseClient) await supabaseClient.from(STUDENTS_TABLE).update({ behavior: newBehavior }).eq('id', studentId);
 }
 
 async function updateIraqiGradeField(studentId, subjectName, fieldKey, val, inputEl) {
@@ -1418,15 +1438,14 @@ async function updateIraqiGradeField(studentId, subjectName, fieldKey, val, inpu
   const calc = computeIraqiSubjectRecord(st.detailed_grades[subjectName]);
   st.grades = Object.assign({}, st.grades || {}, { [subjectName]: Number(toEnDigits(calc.effective_grade)) });
 
-  if (supabaseClient) {
-    supabaseClient.from(STUDENTS_TABLE).update({ detailed_grades: st.detailed_grades, grades: st.grades }).eq('id', studentId).then(function() {});
-  } else {
-    saveToLocalFallback();
-  }
-
+  saveToLocalFallback();
   renderStudentsTable();
   renderPrincipalDashboard();
   renderResultsTab();
+
+  if (supabaseClient) {
+    supabaseClient.from(STUDENTS_TABLE).update({ detailed_grades: st.detailed_grades, grades: st.grades }).eq('id', studentId).then(function() {});
+  }
 }
 
 async function updateDailyAttendanceRecord(studentId, dateStr, statusVal, noteVal) {
@@ -1435,8 +1454,8 @@ async function updateDailyAttendanceRecord(studentId, dateStr, statusVal, noteVa
   if (!st.attendance_log) st.attendance_log = {};
   const ex = st.attendance_log[dateStr] || { status: 'حاضر', note: '' };
   st.attendance_log[dateStr] = { status: statusVal !== null ? statusVal : ex.status, note: noteVal !== null ? noteVal : ex.note };
+  saveToLocalFallback();
   if (supabaseClient) await supabaseClient.from(STUDENTS_TABLE).update({ attendance_log: st.attendance_log }).eq('id', studentId);
-  else saveToLocalFallback();
 }
 
 function renderTeacherField() {
@@ -1551,6 +1570,14 @@ function renderPrincipalDashboard() {
     staffTbody.innerHTML = allTeachers.map(function(t) {
       const e = (staffAttendanceLog[dt] && staffAttendanceLog[dt][t.id]) ? staffAttendanceLog[dt][t.id] : { status: 'حاضر', note: '' };
       return '<tr><td>' + t.name + '</td><td>' + (t.subject || '-') + '</td><td dir="ltr">' + toEnDigits(dt) + '</td><td><select onchange="updateStaffAttendance(' + t.id + ', \'' + dt + '\', this.value, null)"><option value="حاضر" ' + (e.status === 'حاضر' ? 'selected' : '') + '>حاضر</option><option value="غائب" ' + (e.status === 'غائب' ? 'selected' : '') + '>غائب</option><option value="مجاز" ' + (e.status === 'مجاز' ? 'selected' : '') + '>مجاز</option></select></td><td><input type="text" value="' + (e.note || '') + '" onchange="updateStaffAttendance(' + t.id + ', \'' + dt + '\', null, this.value)"></td></tr>';
+    }).join('');
+  }
+  const govTbody = document.getElementById('governance-status-tbody');
+  if (govTbody) {
+    const subNames = Array.from(new Set(allSubjects.map(function(s) { return s.subject_name; })));
+    govTbody.innerHTML = subNames.map(function(sub) {
+      const st = getSubjectGovernanceState(sub);
+      return '<tr><td><strong>' + sub + '</strong></td><td>' + st.statusLabel + '</td><td>' + (st.gov.certifiedByPrincipal ? '✅ مرحّل ومعتمد' : '⏳ قيد الإدخال') + '</td><td dir="ltr">' + (st.gov.teacherPermitUntil ? new Date(st.gov.teacherPermitUntil).toLocaleDateString('ar-IQ') : '-') + '</td></tr>';
     }).join('');
   }
 }
@@ -1790,3 +1817,46 @@ function printTable(includeGrades) {
   else document.body.classList.add('hide-grades-print');
   window.print();
 }
+
+// ========================================================
+// 14. تهيئة النظام عند التشغيل
+// ========================================================
+document.addEventListener('DOMContentLoaded', async function() {
+  const savedSchoolName = localStorage.getItem('school_name');
+  if (savedSchoolName) {
+    const disp = document.getElementById('school-name-display');
+    const loginTitle = document.getElementById('login-school-title');
+    if (disp) disp.innerText = '🏫 ' + savedSchoolName;
+    if (loginTitle) loginTitle.innerText = savedSchoolName;
+  }
+
+  const today = new Date().toISOString().split('T')[0];
+  ['tf-attendance-date', 'staff-attendance-date', 'sup-visit-date', 'exam-start-date'].forEach(function(id) {
+    const el = document.getElementById(id);
+    if (el && !el.value) el.value = today;
+  });
+
+  updateDefaultAvatar('student');
+  updateDefaultAvatar('teacher');
+  applyPortalBrandingUI();
+  configureIsolatedLoginGate();
+  initResizer();
+
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      closeGalleryLightbox();
+      if (currentLayoutMode !== 'split') setLayoutMode('split');
+    }
+  });
+
+  if (window.supabase && window.supabase.createClient) {
+    try {
+      supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    } catch (e) {
+      console.warn('Supabase init error:', e);
+    }
+  }
+
+  renderAllViews();
+  await refreshAllData();
+});
