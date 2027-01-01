@@ -368,107 +368,95 @@
           </div>
         </div>
 
-        <!-- 3. الشعب والمراحل -->
+        <!-- 3. إدارة الشعب والمراحل -->
         <div id="right-sections-tab" class="tab-section">
           <div class="card-box">
-            <h3>➕ إدارة المراحل الدراسية</h3>
-            <div style="display:flex; gap:6px;">
-              <input type="text" id="new-stage-name-input" placeholder="مثال: الأول ابتدائي أو السابع..." style="flex:1;" />
-              <button type="button" class="btn btn-primary" onclick="addNewStage()">إضافة مرحلة</button>
+            <h3>🏫 إضافة مرحلة أو شعبة جديدة</h3>
+            <div class="form-group" style="margin-bottom: 10px;">
+              <label>إضافة مرحلة دراسية جديدة:</label>
+              <div style="display:flex; gap:6px;">
+                <input type="text" id="new-stage-name-input" placeholder="مثال: السادس الإعدادي" style="flex:1;" />
+                <button type="button" class="btn btn-primary" onclick="addNewStage()">➕ إضافة</button>
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom: 10px;">
+              <label>إضافة شعبة جديدة:</label>
+              <div style="display:flex; gap:6px;">
+                <input type="text" id="new-section-name-input" placeholder="مثال: هـ" style="flex:1;" />
+                <button type="button" class="btn btn-blue" onclick="addNewSection()">➕ إضافة</button>
+              </div>
+            </div>
+            <div>
+              <label>الشعب الحالية (اضغط للتعديل أو الحذف):</label>
+              <div id="manage-sections-tags" style="display:flex; flex-wrap:wrap; gap:6px; margin-top:6px;"></div>
             </div>
           </div>
 
           <div class="card-box">
-            <h3>➕ إدارة الشعب الدراسية</h3>
-            <div style="display:flex; gap:6px; margin-bottom:10px;">
-              <input type="text" id="new-section-name-input" placeholder="مثال: هـ أو و..." style="flex:1;" />
-              <button type="button" class="btn btn-blue" onclick="addNewSection()">إضافة شعبة</button>
-            </div>
-            <div id="manage-sections-tags" style="display:flex; flex-wrap:wrap; gap:6px;"></div>
-          </div>
-
-          <div class="card-box">
-            <h3>🔍 بحث سريع عن طالب</h3>
-            <div class="form-group">
-              <label>ابحث بالاسم:</label>
-              <input type="text" id="audit-student-name" placeholder="اكتب اسم الطالب للبحث..." oninput="searchInAuditView()" />
-            </div>
-            <div style="margin-top: 10px;">
-              <button type="button" class="btn btn-blue" style="width:100%; justify-content:center;" onclick="showStagesOverview()">🏠 عرض جميع المراحل</button>
-            </div>
+            <h3>🔍 بحث سريع عن طالب في الشعب</h3>
+            <input type="text" id="audit-student-name" placeholder="اكتب اسم الطالب..." oninput="searchInAuditView()" style="width:100%;" />
           </div>
         </div>
 
-        <!-- 4. المواد والجدول -->
+        <!-- 4. المواد والجداول -->
         <div id="right-subjects-tab" class="tab-section">
           <div class="card-box">
-            <h3>📚 إضافة مادة دراسية جديدة</h3>
+            <h3>📚 إضافة مادة دراسية</h3>
             <div class="form-grid">
               <div class="form-group full">
                 <label>اسم المادة:</label>
-                <input type="text" id="new-subject-name" placeholder="مثال: الاجتماعيات" />
+                <input type="text" id="new-subject-name" placeholder="مثال: الرياضيات" />
               </div>
               <div class="form-group">
                 <label>المرحلة:</label>
                 <select id="new-subject-stage" class="dynamic-stage-select"></select>
               </div>
               <div class="form-group">
-                <label>عدد الحصص بالجدول:</label>
-                <input type="number" id="new-subject-weekly-lessons" value="3" min="1" max="10" />
+                <label>الحصص الأسبوعية:</label>
+                <input type="number" id="new-subject-weekly-lessons" value="4" />
               </div>
               <div class="form-group full">
-                <label>المدرس المسؤول:</label>
+                <label>مدرس المادة:</label>
                 <select id="new-subject-teacher"></select>
               </div>
             </div>
-            <button type="button" class="btn btn-primary" style="margin-top: 10px; width: 100%; justify-content: center;" onclick="addSubject()">➕ إضافة المادة</button>
+            <button type="button" class="btn btn-primary" style="width:100%; margin-top:10px; justify-content:center;" onclick="addSubject()">➕ إضافة المادة</button>
           </div>
 
           <div class="card-box">
-            <h3>🗓️ توليد الجدول الأسبوعي</h3>
-            <div class="form-group">
-              <label>اختر المرحلة:</label>
-              <select id="sched-stage" class="dynamic-stage-select"></select>
-            </div>
-            <button type="button" class="btn btn-blue" style="margin-top: 10px; width: 100%; justify-content: center;" onclick="generateWeeklySchedule()">⚡ توليد جدول كافة الشعب</button>
-          </div>
-
-          <div class="card-box">
-            <h3>📝 جدول الامتحانات والعطل</h3>
+            <h3>🗓️ توليد الجدول الأسبوعي والامتحاني</h3>
             <div class="form-grid">
               <div class="form-group">
-                <label>نوع الامتحان:</label>
-                <select id="exam-type">
-                  <option value="امتحانات نصف السنة">نصف السنة</option>
-                  <option value="امتحانات أخير السنة (الدور الأول)">أخير السنة (د1)</option>
-                  <option value="امتحانات الدور الثاني">الدور الثاني</option>
-                </select>
+                <label>المرحلة للجدول الأسبوعي:</label>
+                <select id="sched-stage" class="dynamic-stage-select"></select>
+              </div>
+              <div class="form-group" style="justify-content:flex-end;">
+                <button type="button" class="btn btn-blue" onclick="generateWeeklySchedule()">⚡ توليد الجدول</button>
               </div>
               <div class="form-group">
-                <label>الصف:</label>
+                <label>المرحلة للامتحانات:</label>
                 <select id="exam-stage" class="dynamic-stage-select"></select>
               </div>
-              <div class="form-group full">
-                <label>تاريخ بدء الامتحانات:</label>
+              <div class="form-group">
+                <label>تاريخ بدء الامتحان:</label>
                 <input type="date" id="exam-start-date" />
               </div>
             </div>
+            <button type="button" class="btn btn-dark" style="width:100%; margin-top:8px; justify-content:center;" onclick="generateExamSchedule()">📝 توليد جدول الامتحانات</button>
 
-            <div style="margin-top: 10px; padding: 8px; background: #f8fafc; border-radius: 6px; border: 1px solid #cbd5e1;">
-              <label style="color: #dc2626;">📅 إضافة عطلة رسمية (لتخطيها تلقائياً):</label>
-              <div style="display: flex; gap: 5px; margin-top: 5px;">
-                <input type="date" id="holiday-date" style="flex: 1;" />
-                <input type="text" id="holiday-name" placeholder="اسم العطلة" style="flex: 1;" />
+            <div style="margin-top:12px; border-top:1px solid #e2e8f0; padding-top:8px;">
+              <label>العطل الرسمية (تُستثنى من الامتحانات):</label>
+              <div style="display:flex; gap:5px; margin-top:5px;">
+                <input type="date" id="holiday-date" />
+                <input type="text" id="holiday-name" placeholder="اسم العطلة" style="flex:1;" />
                 <button type="button" class="btn btn-warning" onclick="addHoliday()">+</button>
               </div>
-              <div id="holidays-list-tags" style="margin-top: 6px; display: flex; flex-wrap: wrap; gap: 5px;"></div>
+              <div id="holidays-list-tags" style="display:flex; flex-wrap:wrap; gap:5px; margin-top:6px;"></div>
             </div>
-
-            <button type="button" class="btn btn-dark" style="margin-top: 10px; width: 100%; justify-content: center;" onclick="generateExamSchedule()">📅 توليد جدول الامتحانات</button>
           </div>
         </div>
 
-        <!-- 5. حقل المدرس -->
+        <!-- 5. فلترة حقل المدرس -->
         <div id="right-teacher-field-tab" class="tab-section">
           <div class="card-box">
             <h3>👨‍🏫 إعدادات سجل المدرس</h3>
@@ -478,129 +466,111 @@
                 <select id="tf-viewer-role" onchange="handleTfRoleChange()"></select>
               </div>
               <div class="form-group full" id="tf-admin-subject-box">
-                <label>المادة الدراسية النشطة:</label>
+                <label>المادة الدراسية:</label>
                 <select id="tf-selected-subject" onchange="renderTeacherField()"></select>
               </div>
-              <div class="form-group full">
-                <label>الفترة الدراسية:</label>
-                <select id="tf-term-selector" onchange="renderTeacherField()">
-                  <option value="full_year">الجدول السنوي الموحد (الفصل الأول + نصف السنة + الفصل الثاني)</option>
-                  <option value="term1">الفصل الأول ونصف السنة فقط</option>
-                  <option value="term2">الفصل الثاني وأخير السنة فقط</option>
-                </select>
-              </div>
               <div class="form-group">
-                <label>تحديد المرحلة:</label>
+                <label>المرحلة:</label>
                 <select id="tf-stage-filter" class="dynamic-stage-select-with-all" onchange="renderTeacherField()"></select>
               </div>
               <div class="form-group">
-                <label>تحديد الشعبة:</label>
+                <label>الشعبة:</label>
                 <select id="tf-section-filter" class="dynamic-section-select-with-all" onchange="renderTeacherField()"></select>
               </div>
               <div class="form-group full">
                 <label>بحث عن طالب:</label>
-                <input type="text" id="tf-student-search" placeholder="اكتب اسم الطالب..." oninput="renderTeacherField()" />
+                <input type="text" id="tf-student-search" placeholder="اسم الطالب..." oninput="renderTeacherField()" />
               </div>
             </div>
           </div>
 
           <div class="card-box">
-            <h3>📋 أسماء طلاب النطاق المحدد</h3>
-            <div class="table-wrapper" style="max-height: 250px; overflow-y: auto;">
+            <h3>👥 قائمة طلاب الشعبة</h3>
+            <div class="table-wrapper" style="max-height:260px; overflow-y:auto;">
               <table>
-                <thead>
-                  <tr><th>اسم الطالب</th><th>الصف والشعبة</th></tr>
-                </thead>
+                <thead><tr><th>اسم الطالب</th><th>الصف والشعبة</th></tr></thead>
                 <tbody id="tf-mini-students-tbody"></tbody>
               </table>
             </div>
           </div>
         </div>
-        <!-- 6. نافذة المدير -->
+
+        <!-- 6. أدوات المدير -->
         <div id="right-principal-tab" class="tab-section">
           <div class="card-box">
-            <h3>👔 تدقيق درجات الطلاب وترحيلها للنتائج</h3>
-            <div class="form-grid">
-              <div class="form-group">
-                <label>فلتر المرحلة:</label>
-                <select id="prin-stage-filter" class="dynamic-stage-select-with-all" onchange="renderPrincipalDashboard()"></select>
-              </div>
-              <div class="form-group">
-                <label>فلتر الشعبة:</label>
-                <select id="prin-section-filter" class="dynamic-section-select-with-all" onchange="renderPrincipalDashboard()"></select>
-              </div>
-              <div class="form-group full">
-                <label>بحث عن طالب (بالاسم أو رقم القيد):</label>
-                <input type="text" id="prin-student-search" placeholder="اكتب اسم الطالب أو رقم قيده..." oninput="renderPrincipalDashboard()" />
-              </div>
-            </div>
-
-            <hr style="margin: 12px 0; border-color: #e2e8f0;" />
-
-            <div class="form-group" style="margin-bottom: 10px;">
-              <label>اختر المادة الدراسية لاتخاذ القرار الإداري:</label>
+            <h3>👔 صلاحيات الترحيل والتفويض للمواد</h3>
+            <div class="form-group" style="margin-bottom:10px;">
+              <label>اختر المادة الدراسية:</label>
               <select id="principal-auth-subject"></select>
             </div>
-            <div style="display: flex; flex-direction: column; gap: 8px;">
-              <button type="button" class="btn btn-warning" style="justify-content: center;" onclick="grantTeacherModificationPermit()">
-                🔓 منح المدرس تصريح تعديل (3 أيام)
-              </button>
-              <button type="button" class="btn btn-primary" style="justify-content: center;" onclick="principalCertifyAndPublishResults()">
-                ✅ مصادقة المدير وترحيل الدرجات للنتائج والمشرف
-              </button>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <button type="button" class="btn btn-warning" style="justify-content:center;" onclick="grantTeacherModificationPermit()">🔓 منح المدرس مهلة تعديل (3 أيام)</button>
+              <button type="button" class="btn btn-primary" style="justify-content:center;" onclick="principalCertifyAndPublishResults()">✅ مصادقة وترحيل الدرجات للنتائج</button>
             </div>
           </div>
 
           <div class="card-box">
-            <h3>🕒 سجل الدوام اليومي للمدرسين والموظفين</h3>
-            <div class="form-group">
-              <label>تاريخ اليوم الدراسي:</label>
-              <input type="date" id="staff-attendance-date" onchange="renderPrincipalDashboard()" />
+            <h3>🔍 فلترة سجل التدقيق ودوام الملاك</h3>
+            <div class="form-grid">
+              <div class="form-group">
+                <label>المرحلة:</label>
+                <select id="prin-stage-filter" class="dynamic-stage-select-with-all" onchange="renderPrincipalDashboard()"></select>
+              </div>
+              <div class="form-group">
+                <label>الشعبة:</label>
+                <select id="prin-section-filter" class="dynamic-section-select-with-all" onchange="renderPrincipalDashboard()"></select>
+              </div>
+              <div class="form-group full">
+                <label>بحث عن طالب:</label>
+                <input type="text" id="prin-student-search" placeholder="الاسم أو رقم القيد..." oninput="renderPrincipalDashboard()" />
+              </div>
+              <div class="form-group full">
+                <label>تاريخ سجل دوام الملاك:</label>
+                <input type="date" id="staff-attendance-date" onchange="renderPrincipalDashboard()" />
+              </div>
             </div>
           </div>
         </div>
 
-        <!-- 7. حقل الإشراف -->
+        <!-- 7. أدوات الإشراف -->
         <div id="right-supervisor-tab" class="tab-section">
           <div class="card-box">
             <h3>📋 تسجيل زيارة إشرافية</h3>
             <div class="form-grid">
               <div class="form-group full">
                 <label>اسم المشرف التربوي:</label>
-                <input type="text" id="sup-name" placeholder="أ. عبد الله محمود" />
+                <input type="text" id="sup-name" placeholder="د. أحمد كريم" />
               </div>
               <div class="form-group">
-                <label>صفة الإشراف:</label>
+                <label>نوع الإشراف:</label>
                 <select id="sup-type" onchange="toggleSupervisorSubjectInput()">
-                  <option value="إداري عام">مشرف إداري عام</option>
+                  <option value="إداري">مشرف إداري</option>
                   <option value="اختصاص مادة">مشرف اختصاص مادة</option>
                 </select>
               </div>
-              <div class="form-group" id="sup-subject-box" style="display:none;">
-                <label>المادة المختص بها:</label>
-                <input type="text" id="sup-subject" placeholder="مثال: الفيزياء" />
-              </div>
-              <div class="form-group full">
+              <div class="form-group">
                 <label>تاريخ الزيارة:</label>
                 <input type="date" id="sup-visit-date" />
               </div>
+              <div class="form-group full" id="sup-subject-box" style="display:none;">
+                <label>مادة الاختصاص:</label>
+                <input type="text" id="sup-subject" placeholder="مثال: الفيزياء" />
+              </div>
               <div class="form-group full">
-                <label>توجيهات وملاحظات المشرف:</label>
-                <textarea id="sup-notes" rows="2" placeholder="اكتب التوجيهات التربوية والإدارية..."></textarea>
+                <label>التوجيهات والملاحظات:</label>
+                <textarea id="sup-notes" rows="2"></textarea>
               </div>
             </div>
-            <button type="button" class="btn btn-primary" style="width: 100%; margin-top: 10px; justify-content: center;" onclick="saveSupervisorVisit()">💾 حفظ سجل الزيارة</button>
+            <button type="button" class="btn btn-primary" style="width:100%; margin-top:10px; justify-content:center;" onclick="saveSupervisorVisit()">💾 حفظ الزيارة الإشرافية</button>
           </div>
 
           <div class="card-box">
-            <h3>🔑 فك ترحيل مادة (موافقة المشرف 3 أيام للمدير)</h3>
-            <div class="form-group" style="margin-bottom: 10px;">
-              <label>اختر المادة المُرحّلة المطلوب تعديلها:</label>
+            <h3>🔑 تفويض مدير المدرسة بفتح مادة مرحّلة</h3>
+            <div class="form-group" style="margin-bottom:8px;">
+              <label>المادة:</label>
               <select id="sup-auth-subject"></select>
             </div>
-            <button type="button" class="btn btn-danger" style="width: 100%; justify-content: center;" onclick="supervisorGrantPrincipalPermit()">
-              🔓 موافقة المشرف وتفويض المدير (3 أيام)
-            </button>
+            <button type="button" class="btn btn-warning" style="width:100%; justify-content:center;" onclick="supervisorGrantPrincipalPermit()">🔓 تفويض المدير بالتعديل (3 أيام)</button>
           </div>
         </div>
 
@@ -1044,14 +1014,14 @@
         <!-- 9. الضبط والصلاحيات -->
         <div id="left-settings-tab" class="tab-section">
           <div class="card-box">
-            <h3>🔗 الروابط المباشرة للبوابات المعزولة (انسخ الرابط وأرسله للفئة المختصة)</h3>
+            <h3>🔗 روابط البوابات المعزولة للمدرسة</h3>
             <div class="table-wrapper">
               <table>
                 <thead>
                   <tr>
-                    <th>اسم البوابة</th>
+                    <th>البوابة</th>
                     <th>الفئة المستهدفة</th>
-                    <th>الرابط المباشر</th>
+                    <th>الرابط</th>
                     <th>نسخ</th>
                   </tr>
                 </thead>
@@ -1061,12 +1031,12 @@
           </div>
 
           <div class="card-box">
-            <h3>🛡️ مصفوفة صلاحيات الوصول للتبويبات لكل فئة</h3>
+            <h3>🛡️ مصفوفة صلاحيات الوصول للتبويبات</h3>
             <div class="table-wrapper">
               <table>
                 <thead>
                   <tr>
-                    <th>الفئة / الدور</th>
+                    <th>الصفة</th>
                     <th>1. الطلاب</th>
                     <th>2. الملاك</th>
                     <th>3. الشعب</th>
@@ -1080,11 +1050,11 @@
                 <tbody id="role-permissions-tbody"></tbody>
               </table>
             </div>
-            <button type="button" class="btn btn-primary" style="margin-top: 10px;" onclick="savePermissionsMatrix()">💾 حفظ وتطبيق الصلاحيات</button>
+            <button type="button" class="btn btn-primary" style="margin-top:10px;" onclick="savePermissionsMatrix()">💾 حفظ مصفوفة الصلاحيات</button>
           </div>
 
           <div class="card-box">
-            <h3>👨‍🏫 إدارة كلمات مرور المدرسين</h3>
+            <h3>🔑 كلمات مرور المدرسين</h3>
             <div class="table-wrapper">
               <table>
                 <thead>
